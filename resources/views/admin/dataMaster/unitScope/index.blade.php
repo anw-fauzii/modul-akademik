@@ -49,7 +49,11 @@
                                     @foreach ($users as $u)
                                         @continue($u->hasRole('super admin'))
                                         @php
-                                            $unitLabel = $u->karyawan?->unit ? ' • HR: '.$u->karyawan->unit : '';
+                                            $hrSekolah = ($u->relationLoaded('karyawan') && $u->karyawan && $u->karyawan->relationLoaded('sekolah'))
+                                                ? $u->karyawan->sekolah
+                                                : null;
+                                            $hrUnitText = $hrSekolah ? ($hrSekolah->kode_unit ?: $hrSekolah->jenjang_kelas) : null;
+                                            $unitLabel = $hrUnitText ? ' • HR: '.$hrUnitText : '';
                                             $nipyLabel = $u->no_induk ? ' ('.$u->no_induk.')' : '';
                                         @endphp
                                         <option value="{{ $u->sqid }}" @selected(old('user_id') == $u->id || old('user_id') == $u->sqid)>
@@ -141,6 +145,9 @@
                                             $isSa = $u->hasRole('super admin');
                                             $roleNames = $u->roles->pluck('name')->values()->all();
                                             $scopes = $u->unitScopes;
+                                            $rowHrSekolah = ($u->relationLoaded('karyawan') && $u->karyawan && $u->karyawan->relationLoaded('sekolah'))
+                                                ? $u->karyawan->sekolah
+                                                : null;
                                         @endphp
                                         <tr>
                                             <td>
@@ -148,9 +155,9 @@
                                                 <div class="text-muted" style="font-size: 0.72rem;">
                                                     {{ $u->email }}{{ $u->no_induk ? ' • NIPY: '.$u->no_induk : '' }}
                                                 </div>
-                                                @if ($u->karyawan?->unit)
+                                                @if ($rowHrSekolah)
                                                     <div class="text-muted" style="font-size: 0.7rem;">
-                                                        Homebase HR: <strong>{{ $u->karyawan->unit }}</strong>
+                                                        Homebase HR: <strong>{{ $rowHrSekolah->display_label }}</strong>
                                                     </div>
                                                 @endif
                                             </td>

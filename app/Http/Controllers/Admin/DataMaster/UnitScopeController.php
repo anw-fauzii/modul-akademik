@@ -38,7 +38,8 @@ class UnitScopeController extends Controller
             ->select(['id', 'name', 'email', 'no_induk'])
             ->with([
                 'roles:id,name',
-                'karyawan:nipy,nama_lengkap,gelar,unit,jabatan',
+                'karyawan:nipy,nama_lengkap,gelar,akademik_master_sekolah_id,jabatan',
+                'karyawan.sekolah:id,kode_unit,jenjang_kelas,nama_sekolah',
                 'unitScopes:id,user_id,akademik_master_sekolah_id,is_default',
                 'unitScopes.sekolah:id,kode_unit,jenjang_kelas,nama_sekolah',
             ])
@@ -145,4 +146,3 @@ class UnitScopeController extends Controller
             ->with('success', "Seluruh penugasan Admin Unit milik {$user->name} telah dihapus.");
     }
 }
-

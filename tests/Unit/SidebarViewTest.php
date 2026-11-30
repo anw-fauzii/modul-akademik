@@ -55,8 +55,8 @@ class SidebarViewTest extends TestCase
     #[TestWith(['/data-master/target-capaian', 'master-t2q'])]
     #[TestWith(['/data-master/bank-komentar', 'master-t2q'])]
     #[TestWith(['/data-pelengkap/pekerjaan', 'data-pelengkap'])]
-    #[TestWith(['/informasi/agenda-sekolah', 'informasi'])]
-    #[TestWith(['/informasi/pengumuman', 'informasi'])]
+    #[TestWith(['/informasi/agenda-sekolah', 'agenda-sekolah'])]
+    #[TestWith(['/informasi/pengumuman', 'pengumuman'])]
     #[TestWith(['/pelajaran/kelompok-pelajaran', 'pelajaran'])]
     #[TestWith(['/pelajaran/mata-pelajaran', 'pelajaran'])]
     #[TestWith(['/pelajaran/jam-pelajaran', 'pelajaran'])]
@@ -100,9 +100,13 @@ class SidebarViewTest extends TestCase
             $xpath,
             '//nav//button[@data-sidebar-toggle="submenu-data-pelengkap"]'
         );
-        $informasiButton = $this->querySingleElement(
+        $agendaLink = $this->querySingleElement(
             $xpath,
-            '//nav//button[@data-sidebar-toggle="submenu-informasi"]'
+            sprintf('//nav//a[@href="%s"]', route('agenda-sekolah.index'))
+        );
+        $pengumumanLink = $this->querySingleElement(
+            $xpath,
+            sprintf('//nav//a[@href="%s"]', route('pengumuman.index'))
         );
         $pelajaranButton = $this->querySingleElement(
             $xpath,
@@ -134,12 +138,21 @@ class SidebarViewTest extends TestCase
         $this->assertMenuState($xpath, $masterProgramButton, $expectedActiveMenu === 'master-program', true);
         $this->assertMenuState($xpath, $masterT2qButton, $expectedActiveMenu === 'master-t2q', true);
         $this->assertMenuState($xpath, $dataPelengkapButton, $expectedActiveMenu === 'data-pelengkap', true);
-        $this->assertMenuState($xpath, $informasiButton, $expectedActiveMenu === 'informasi', true);
+        $this->assertMenuState($xpath, $agendaLink, $expectedActiveMenu === 'agenda-sekolah', false);
+        $this->assertMenuState($xpath, $pengumumanLink, $expectedActiveMenu === 'pengumuman', false);
         $this->assertMenuState($xpath, $pelajaranButton, $expectedActiveMenu === 'pelajaran', true);
         $this->assertMenuState($xpath, $tujuanPembelajaranButton, $expectedActiveMenu === 'tujuan-pembelajaran', true);
         $this->assertMenuState($xpath, $penilaianButton, $expectedActiveMenu === 'penilaian', true);
         $this->assertMenuState($xpath, $t2qButton, $expectedActiveMenu === 't2q', true);
         $this->assertMenuState($xpath, $prestasiLink, $expectedActiveMenu === 'prestasi', false);
+
+        if ($uri === '/home') {
+            $headings = [];
+            foreach ($xpath->query('//p[contains(@class, "menu-heading")]') as $node) {
+                $headings[] = trim($node->textContent);
+            }
+            $this->assertSame(['Menu Utama', 'Data Master', 'Akademik & Kesiswaan'], $headings);
+        }
     }
 
     public function test_siswa_mutasi_submenu_active_state_does_not_collide_with_siswa_menu(): void
@@ -188,6 +201,12 @@ class SidebarViewTest extends TestCase
         );
 
         $this->assertMenuState($xpath, $catatanLink, true, false);
+
+        $headings = [];
+        foreach ($xpath->query('//p[contains(@class, "menu-heading")]') as $node) {
+            $headings[] = trim($node->textContent);
+        }
+        $this->assertSame(['Menu Utama', 'Kelas & Pembelajaran', 'Penilaian & Rapor'], $headings);
     }
 
     public function test_guru_t2q_sidebar_renders_and_highlights_catatan_rapor_t2q_menu(): void
@@ -214,6 +233,12 @@ class SidebarViewTest extends TestCase
         );
 
         $this->assertMenuState($xpath, $catatanLink, true, false);
+
+        $headings = [];
+        foreach ($xpath->query('//p[contains(@class, "menu-heading")]') as $node) {
+            $headings[] = trim($node->textContent);
+        }
+        $this->assertSame(['Menu Utama', 'Yaumiyah T2Q', 'Rapor & Ekstrakurikuler'], $headings);
     }
 
     /**

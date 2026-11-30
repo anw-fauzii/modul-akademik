@@ -29,7 +29,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'jk',
     'jabatan',
     'golongan',
-    'unit',
+    'akademik_master_sekolah_id',
     'mulai_tugas',
     'akademik_pelengkap_jenjang_pendidikan_id',
     'prodi',
@@ -39,7 +39,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'sertifikasi',
     'nik',
     'kepegawaian_master_jam_kerja_id',
-
 ])]
 #[Table('kepegawaian_master_karyawan')]
 class Karyawan extends Model
@@ -56,6 +55,7 @@ class Karyawan extends Model
     protected function casts(): array
     {
         return [
+            'akademik_master_sekolah_id' => 'integer',
             'tanggal_lahir' => 'date',
             'mulai_tugas' => 'date',
             'sertifikasi' => 'boolean',
@@ -127,6 +127,11 @@ class Karyawan extends Model
     public function jenjangPendidikan(): BelongsTo
     {
         return $this->belongsTo(JenjangPendidikan::class, 'akademik_pelengkap_jenjang_pendidikan_id');
+    }
+
+    public function sekolah(): BelongsTo
+    {
+        return $this->belongsTo(Sekolah::class, 'akademik_master_sekolah_id');
     }
 
     /**

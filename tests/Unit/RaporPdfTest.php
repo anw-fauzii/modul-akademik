@@ -364,12 +364,20 @@ class RaporPdfTest extends TestCase
         Model::preventLazyLoading(true);
         try {
             $adminIndexHtml = $adminIndexView->render();
+            $emptyKelasHtml = view('admin.penilaian.rapor.index', [
+                'periode' => PeriodeTp::PERIODE_MID,
+            ])->render();
             $adminSidebarHtml = view('layouts.sidebar')->render();
         } finally {
             Model::preventLazyLoading(false);
         }
 
         $this->assertStringContainsString('Cetak PDF Rapor Hasil Pembelajaran', $adminIndexHtml);
+        $this->assertStringContainsString('filter-card', $adminIndexHtml);
+        $this->assertStringContainsString('Filter Konteks Cetak Rapor', $adminIndexHtml);
+        $this->assertStringContainsString('rp-filter-grid', $adminIndexHtml);
+        $this->assertStringContainsString('rp-periode-tabs', $adminIndexHtml);
+        $this->assertStringContainsString('Belum ada data kelas pada Tahun Ajaran ini', $emptyKelasHtml);
         $this->assertStringContainsString(route('penilaian-rapor.identitas.kelas', sqidFor('penilaian-rapor.identitas.kelas', 10)), $adminIndexHtml);
         $this->assertStringContainsString(e(route('penilaian-rapor.nilai.kelas', ['kelas' => sqidFor('penilaian-rapor.nilai.kelas', 10), 'periode' => 'semester'])), $adminIndexHtml);
         $this->assertStringContainsString(route('penilaian-rapor.identitas.siswa', sqidFor('penilaian-rapor.identitas.siswa', 301)), $adminIndexHtml);

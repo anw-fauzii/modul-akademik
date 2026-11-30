@@ -111,9 +111,15 @@
                 @endif
             </div>
             <div class="col-md text-center text-md-left">
+                @php
+                    $karyawanSekolah = $karyawan->relationLoaded('sekolah') ? $karyawan->sekolah : null;
+                    $karyawanUnitBadge = $karyawanSekolah
+                        ? ($karyawanSekolah->kode_unit ?: $karyawanSekolah->jenjang_kelas)
+                        : null;
+                @endphp
                 <div class="d-flex flex-wrap align-items-center justify-content-center justify-content-md-start gap-2 mb-2">
                     <span class="badge badge-info px-2 py-1 font-weight-bold">
-                        {{ $karyawan->unit ?? 'Yayasan' }}
+                        {{ $karyawanUnitBadge ?? 'Yayasan' }}
                     </span>
                     @php
                         $badge = $karyawan->status_pegawai_badge;
@@ -168,7 +174,7 @@
                         <div class="col-sm-6">
                             <div class="detail-label">Unit Kerja</div>
                             <div class="detail-value">
-                                <span class="badge badge-secondary px-2 py-1">{{ $karyawan->unit ?? '-' }}</span>
+                                <span class="badge badge-secondary px-2 py-1">{{ $karyawanSekolah?->display_label ?? '-' }}</span>
                             </div>
                         </div>
                         <div class="col-sm-6">

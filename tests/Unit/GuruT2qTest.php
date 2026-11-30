@@ -668,14 +668,17 @@ class GuruT2qTest extends TestCase
             Model::preventLazyLoading(false);
         }
 
-        // Sidebar khusus Guru T2Q: ada Yaumiyah & Penilaian Ekskul, tanpa menu kelas/mapel/admin
-        $this->assertStringContainsString('Yaumiyah Tahsin', $sidebarHtml);
-        $this->assertStringContainsString('Yaumiyah Tahfizh', $sidebarHtml);
-        $this->assertStringContainsString('Matriks (Sen–Kam)', $sidebarHtml);
-        $this->assertStringContainsString('Statistik T2Q', $sidebarHtml);
+        // Sidebar khusus Guru T2Q: terkelompok dalam section Yaumiyah T2Q & Rapor & Ekstrakurikuler, tanpa menu kelas/mapel/admin
+        $this->assertStringContainsString('Yaumiyah T2Q', $sidebarHtml);
+        $this->assertStringContainsString('Input Tahsin', $sidebarHtml);
+        $this->assertStringContainsString('Input Tahfizh', $sidebarHtml);
+        $this->assertStringContainsString('Matriks Pekanan (Sen–Kam)', $sidebarHtml);
+        $this->assertStringContainsString('Statistik &amp; Target', $sidebarHtml);
+        $this->assertStringContainsString('Rapor &amp; Ekstrakurikuler', $sidebarHtml);
         $this->assertStringContainsString('Rekap Rapor T2Q', $sidebarHtml);
         $this->assertStringContainsString('/guru-t2q/rapor', $sidebarHtml);
-        $this->assertStringContainsString('Penilaian Ekstrakurikuler', $sidebarHtml);
+        $this->assertStringContainsString('Catatan Rapor', $sidebarHtml);
+        $this->assertStringContainsString('Nilai Ekstrakurikuler', $sidebarHtml);
         $this->assertStringContainsString('/guru-t2q/ekstrakurikuler', $sidebarHtml);
         $this->assertStringNotContainsString('Anggota Kelas', $sidebarHtml);
         $this->assertStringNotContainsString('Jadwal Pelajaran', $sidebarHtml);

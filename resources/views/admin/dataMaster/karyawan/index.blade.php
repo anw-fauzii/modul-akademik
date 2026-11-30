@@ -35,7 +35,6 @@
                                 <th>Nama Guru / Karyawan</th>
                                 <th>Jabatan</th>
                                 <th class="text-center" style="width: 10%;">JK</th>
-                                <th class="text-center" style="width: 12%;">Unit</th>
                                 <th class="text-center" style="width: 15%;">Sertifikasi</th>
                                 <th class="text-center" style="width: 72px;">Aksi</th>
                             </tr>
@@ -45,12 +44,22 @@
                                 <tr>
                                     <td>{{ $loop->iteration }}</td>
                                     <td>
+                                        @php
+                                            $sekolahItem = $item->relationLoaded('sekolah') ? $item->sekolah : null;
+                                            $sekolahNama = $sekolahItem?->nama_sekolah
+                                                ?: ($sekolahItem?->kode_unit ?: ($sekolahItem?->jenjang_kelas ?: 'Yayasan Prima Insani'));
+                                        @endphp
                                         <strong>{{ $item->nama_gelar }}</strong>
-                                        @if ($item->nipy)
-                                            <div class="text-muted small" style="font-size: 11px;">
-                                                NIPY: {{ $item->nipy }}
-                                            </div>
-                                        @endif
+                                        <div class="text-muted d-flex flex-wrap align-items-center" style="font-size: 11px; gap: 0.35rem;">
+                                            @if ($item->nipy)
+                                                <span style="font-size: 10px;">NIPY: {{ $item->nipy }}</span>
+
+                                            @endif
+                                            &nbsp; | &nbsp; <i class="pe-7s-map-marker text-danger"></i>
+                                            <span class="font-weight-semibold {{ $sekolahItem ? 'text-slate-600' : 'text-primary' }}">
+                                                {{ $sekolahNama }}
+                                            </span>
+                                        </div>
                                     </td>
                                     <td>
                                         <span class="font-weight-medium text-slate-700">
@@ -64,15 +73,6 @@
                                             <span class="badge text-white px-2 py-1" style="background-color: #ec4899;">Perempuan</span>
                                         @else
                                             <span class="badge badge-secondary px-2 py-1">{{ $item->jk ?? '-' }}</span>
-                                        @endif
-                                    </td>
-                                    <td class="text-center">
-                                        @if ($item->unit)
-                                            <span class="badge badge-secondary font-weight-bold px-2 py-1">
-                                                {{ $item->unit }}
-                                            </span>
-                                        @else
-                                            <span class="text-muted">-</span>
                                         @endif
                                     </td>
                                     <td class="text-center">

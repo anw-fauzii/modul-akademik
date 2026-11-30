@@ -214,13 +214,30 @@ class UnitScopeService
     public function getOrderedEmployees(?User $user = null, ?string $priorityJenjang = null): EloquentCollection
     {
         $context = $this->resolveContext($user);
+        $activeSekolahId = $context['activeSekolahId'] ?? null;
         $jenjang = strtoupper(trim((string) ($priorityJenjang ?? $context['activeJenjang'] ?? '')));
 
         $query = Karyawan::query()
-            ->select(['nipy', 'nama_lengkap', 'gelar', 'jabatan', 'unit']);
+            ->select(['nipy', 'nama_lengkap', 'gelar', 'jabatan', 'akademik_master_sekolah_id'])
+            ->with('sekolah:id,kode_unit,jenjang_kelas,nama_sekolah');
 
-        if ($jenjang !== '' && $jenjang !== '__EMPTY__') {
-            $query->orderByRaw('CASE WHEN UPPER(TRIM(COALESCE(unit, ""))) = ? THEN 0 ELSE 1 END', [$jenjang]);
+        if ($activeSekolahId !== null && $activeSekolahId > 0) {
+            if ($jenjang !== '' && $jenjang !== '__EMPTY__') {
+                $query->orderByRaw(
+                    'CASE WHEN akademik_master_sekolah_id = ? THEN 0 WHEN EXISTS (SELECT 1 FROM akademik_master_sekolah s WHERE s.id = kepegawaian_master_karyawan.akademik_master_sekolah_id AND UPPER(TRIM(s.jenjang_kelas)) = ?) THEN 1 ELSE 2 END',
+                    [$activeSekolahId, $jenjang]
+                );
+            } else {
+                $query->orderByRaw(
+                    'CASE WHEN akademik_master_sekolah_id = ? THEN 0 ELSE 1 END',
+                    [$activeSekolahId]
+                );
+            }
+        } elseif ($jenjang !== '' && $jenjang !== '__EMPTY__') {
+            $query->orderByRaw(
+                'CASE WHEN EXISTS (SELECT 1 FROM akademik_master_sekolah s WHERE s.id = kepegawaian_master_karyawan.akademik_master_sekolah_id AND UPPER(TRIM(s.jenjang_kelas)) = ?) THEN 0 ELSE 1 END',
+                [$jenjang]
+            );
         }
 
         return $query->orderBy('nama_lengkap')->get();

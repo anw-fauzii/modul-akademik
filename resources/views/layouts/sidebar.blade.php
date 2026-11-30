@@ -328,7 +328,8 @@
                 );
                 $isMasterT2qActive = request()->is('data-master/anggota-t2q*', 'data-master/daftar-jilid*', 'data-master/target-capaian*', 'data-master/bank-komentar*');
                 $isDataPelengkapActive = request()->is('data-pelengkap*');
-                $isInformasiActive = request()->is('informasi*');
+                $isAgendaSekolahActive = request()->is('informasi/agenda-sekolah*');
+                $isPengumumanActive = request()->is('informasi/pengumuman*');
                 $isPelajaranActive = request()->is('pelajaran*');
                 $isTujuanPembelajaranActive = request()->is('tujuan-pembelajaran*');
                 $isPenilaianActive = request()->is('penilaian*');
@@ -357,156 +358,38 @@
                     <div class="sidebar-tooltip">Dashboard</div>
                 </div>
 
-                @if ($showWaliMenus)
-                    @php
-                        $waliSingleLinks = [
-                            [
-                                'label' => 'Anggota Kelas',
-                                'route' => 'wali-kelas.anggota-kelas.index',
-                                'active' => $isWaliAnggotaActive,
-                                'icon' => 'M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z',
-                            ],
-                            [
-                                'label' => 'Jadwal Pelajaran',
-                                'route' => 'wali-kelas.jadwal-pelajaran.index',
-                                'active' => $isWaliJadwalActive,
-                                'icon' => 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z',
-                            ],
-                            [
-                                'label' => 'Perkembangan Siswa',
-                                'route' => 'wali-kelas.perkembangan-siswa.index',
-                                'active' => $isWaliPerkembanganActive,
-                                'icon' => 'M13 7h8m0 0v8m0-8l-8 8-4-4-6 6',
-                            ],
-                            [
-                                'label' => 'Catatan Rapor',
-                                'route' => 'wali-kelas.catatan-rapor.index',
-                                'active' => $isWaliCatatanActive,
-                                'icon' => 'M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z',
-                            ],
-                            [
-                                'label' => 'Penilaian Ekstrakurikuler',
-                                'route' => 'wali-kelas.ekstrakurikuler.index',
-                                'active' => $isWaliEkskulActive,
-                                'icon' => 'M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z',
-                            ],
-                        ];
-                        $waliDropdownGroups = [
-                            [
-                                'id' => 'submenu-wali-penilaian',
-                                'label' => 'Penilaian (SD)',
-                                'active' => $isWaliPenilaianActive,
-                                'icon' => 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01',
-                                'items' => [
-                                    [
-                                        'label' => 'Input Nilai TP',
-                                        'route' => 'wali-kelas.penilaian-tp.index',
-                                        'active' => request()->routeIs('wali-kelas.penilaian-tp.*'),
-                                    ],
-                                    [
-                                        'label' => 'Rekap & Deskripsi',
-                                        'route' => 'wali-kelas.penilaian-rekap.index',
-                                        'active' => request()->routeIs('wali-kelas.penilaian-rekap.*'),
-                                    ],
-                                ],
-                            ],
-                            [
-                                'id' => 'submenu-wali-presensi',
-                                'label' => 'Presensi Siswa',
-                                'active' => $isWaliPresensiActive,
-                                'icon' => 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4',
-                                'items' => [
-                                    [
-                                        'label' => 'Matriks & Log Presensi',
-                                        'route' => 'wali-kelas.presensi-siswa.index',
-                                        'active' => request()->routeIs('wali-kelas.presensi-siswa.index', 'wali-kelas.presensi-siswa.edit'),
-                                    ],
-                                    [
-                                        'label' => 'Input Presensi Massal',
-                                        'route' => 'wali-kelas.presensi-siswa.bulk',
-                                        'active' => request()->routeIs('wali-kelas.presensi-siswa.bulk*'),
-                                    ],
-                                    [
-                                        'label' => 'Rekap & Persentase',
-                                        'route' => 'wali-kelas.presensi-siswa.rekap',
-                                        'active' => request()->routeIs('wali-kelas.presensi-siswa.rekap'),
-                                    ],
-                                    [
-                                        'label' => 'Statistik Tahunan',
-                                        'route' => 'wali-kelas.presensi-siswa.tahunan',
-                                        'active' => request()->routeIs('wali-kelas.presensi-siswa.tahunan'),
-                                    ],
-                                ],
-                            ],
-                            [
-                                'id' => 'submenu-wali-t2q',
-                                'label' => 'Yaumiyah T2Q',
-                                'active' => $isWaliT2qActive,
-                                'icon' => 'M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253',
-                                'items' => [
-                                    [
-                                        'label' => 'Matriks (Sen–Kam)',
-                                        'route' => 'wali-kelas.t2q.yaumiyah-tahsin.matriks',
-                                        'active' => request()->routeIs('wali-kelas.t2q.yaumiyah-tahsin.matriks', 'wali-kelas.t2q.yaumiyah-tahfizh.matriks'),
-                                    ],
-                                    [
-                                        'label' => 'Statistik Tahun Ajaran',
-                                        'route' => 'wali-kelas.t2q.yaumiyah-tahsin.statistik',
-                                        'active' => request()->routeIs('wali-kelas.t2q.yaumiyah-tahsin.statistik', 'wali-kelas.t2q.yaumiyah-tahfizh.statistik'),
-                                    ],
-                                ],
-                            ],
-                        ];
-                    @endphp
-                    @foreach ($waliSingleLinks as $singleLink)
-                        <div class="relative group/tooltip">
-                            <a href="{{ route($singleLink['route']) }}"
-                                class="group flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all {{ $singleLink['active'] ? $menuActiveClass : $menuInactiveClass }}">
-                                <div class="flex items-center gap-3">
-                                    <svg class="h-4 w-4 shrink-0 {{ $singleLink['active'] ? $menuIconActiveClass : $menuIconInactiveClass }}"
-                                        fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                            d="{{ $singleLink['icon'] }}" />
-                                    </svg>
-                                    <span class="menu-text">{{ $singleLink['label'] }}</span>
-                                </div>
-                            </a>
-                            <div class="sidebar-tooltip">{{ $singleLink['label'] }}</div>
-                        </div>
-                    @endforeach
-
-                    @foreach ($waliDropdownGroups as $dropdownGroup)
-                        <div class="has-submenu relative group/submenu">
-                            <button type="button" data-sidebar-toggle="{{ $dropdownGroup['id'] }}"
-                                aria-expanded="{{ $dropdownGroup['active'] ? 'true' : 'false' }}"
-                                class="w-full group flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all {{ $dropdownGroup['active'] ? $menuActiveClass : $menuInactiveClass }}">
-                                <div class="flex items-center gap-3">
-                                    <svg class="h-4 w-4 shrink-0 {{ $dropdownGroup['active'] ? $menuIconActiveClass : $menuIconInactiveClass }}"
-                                        fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                            d="{{ $dropdownGroup['icon'] }}" />
-                                    </svg>
-                                    <span class="menu-text">{{ $dropdownGroup['label'] }}</span>
-                                </div>
-                                <svg class="menu-chevron h-3.5 w-3.5 transition-transform duration-200 {{ $dropdownGroup['active'] ? 'text-white rotate-180' : 'text-slate-400 group-hover:text-white' }}"
+                @if ($showAdminMenus)
+                    <!-- Agenda Sekolah -->
+                    <div class="relative group/tooltip">
+                        <a href="{{ route('agenda-sekolah.index') }}"
+                            class="group flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all {{ $isAgendaSekolahActive ? $menuActiveClass : $menuInactiveClass }}">
+                            <div class="flex items-center gap-3">
+                                <svg class="h-4 w-4 shrink-0 {{ $isAgendaSekolahActive ? $menuIconActiveClass : $menuIconInactiveClass }}"
                                     fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                                 </svg>
-                            </button>
-                            <div id="{{ $dropdownGroup['id'] }}"
-                                class="{{ $dropdownGroup['active'] ? '' : 'hidden' }} submenu-flyout mt-1 space-y-1 pl-4 border-l border-slate-800 ml-5 py-1">
-                                <div class="flyout-header hidden">
-                                    <span>{{ $dropdownGroup['label'] }}</span>
-                                </div>
-                                @foreach ($dropdownGroup['items'] as $submenuItem)
-                                    <a href="{{ route($submenuItem['route']) }}"
-                                        class="block px-3 py-1.5 rounded-lg text-xs font-medium transition-colors {{ $submenuItem['active'] ? 'text-orange-400 bg-orange-500/10 font-bold' : 'text-slate-400 hover:text-white hover:bg-slate-800/50' }}">
-                                        {{ $submenuItem['label'] }}
-                                    </a>
-                                @endforeach
+                                <span class="menu-text">Agenda Sekolah</span>
                             </div>
-                        </div>
-                    @endforeach
+                        </a>
+                        <div class="sidebar-tooltip">Agenda Sekolah</div>
+                    </div>
+
+                    <!-- Pengumuman -->
+                    <div class="relative group/tooltip">
+                        <a href="{{ route('pengumuman.index') }}"
+                            class="group flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all {{ $isPengumumanActive ? $menuActiveClass : $menuInactiveClass }}">
+                            <div class="flex items-center gap-3">
+                                <svg class="h-4 w-4 shrink-0 {{ $isPengumumanActive ? $menuIconActiveClass : $menuIconInactiveClass }}"
+                                    fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+                                </svg>
+                                <span class="menu-text">Pengumuman</span>
+                            </div>
+                        </a>
+                        <div class="sidebar-tooltip">Pengumuman</div>
+                    </div>
                 @endif
 
                 @if ($showGuruMapelMenus)
@@ -582,34 +465,214 @@
                         </div>
                     </div>
                 @endif
+            </nav>
+        </div>
 
-                @if ($showGuruT2qMenus)
-                    @php
-                        $guruT2qSingleLinks = [
+        @if ($showWaliMenus)
+            @php
+                $waliSections = [
+                    [
+                        'heading' => 'Kelas & Pembelajaran',
+                        'items' => [
                             [
-                                'label' => 'Yaumiyah Tahsin',
+                                'label' => 'Anggota Kelas',
+                                'route' => 'wali-kelas.anggota-kelas.index',
+                                'active' => $isWaliAnggotaActive,
+                                'icon' => 'M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z',
+                            ],
+                            [
+                                'label' => 'Jadwal Pelajaran',
+                                'route' => 'wali-kelas.jadwal-pelajaran.index',
+                                'active' => $isWaliJadwalActive,
+                                'icon' => 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z',
+                            ],
+                            [
+                                'id' => 'submenu-wali-presensi',
+                                'label' => 'Presensi Siswa',
+                                'active' => $isWaliPresensiActive,
+                                'icon' => 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4',
+                                'children' => [
+                                    [
+                                        'label' => 'Input Presensi Massal',
+                                        'route' => 'wali-kelas.presensi-siswa.bulk',
+                                        'active' => request()->routeIs('wali-kelas.presensi-siswa.bulk*'),
+                                    ],
+                                    [
+                                        'label' => 'Matriks & Log Presensi',
+                                        'route' => 'wali-kelas.presensi-siswa.index',
+                                        'active' => request()->routeIs('wali-kelas.presensi-siswa.index', 'wali-kelas.presensi-siswa.edit'),
+                                    ],
+                                    [
+                                        'label' => 'Rekap & Persentase',
+                                        'route' => 'wali-kelas.presensi-siswa.rekap',
+                                        'active' => request()->routeIs('wali-kelas.presensi-siswa.rekap'),
+                                    ],
+                                    [
+                                        'label' => 'Statistik Tahunan',
+                                        'route' => 'wali-kelas.presensi-siswa.tahunan',
+                                        'active' => request()->routeIs('wali-kelas.presensi-siswa.tahunan'),
+                                    ],
+                                ],
+                            ],
+                            [
+                                'id' => 'submenu-wali-t2q',
+                                'label' => 'Yaumiyah T2Q',
+                                'active' => $isWaliT2qActive,
+                                'icon' => 'M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253',
+                                'children' => [
+                                    [
+                                        'label' => 'Matriks (Sen–Kam)',
+                                        'route' => 'wali-kelas.t2q.yaumiyah-tahsin.matriks',
+                                        'active' => request()->routeIs('wali-kelas.t2q.yaumiyah-tahsin.matriks', 'wali-kelas.t2q.yaumiyah-tahfizh.matriks'),
+                                    ],
+                                    [
+                                        'label' => 'Statistik Tahun Ajaran',
+                                        'route' => 'wali-kelas.t2q.yaumiyah-tahsin.statistik',
+                                        'active' => request()->routeIs('wali-kelas.t2q.yaumiyah-tahsin.statistik', 'wali-kelas.t2q.yaumiyah-tahfizh.statistik'),
+                                    ],
+                                ],
+                            ],
+                        ],
+                    ],
+                    [
+                        'heading' => 'Penilaian & Rapor',
+                        'items' => [
+                            [
+                                'id' => 'submenu-wali-penilaian',
+                                'label' => 'Penilaian (SD)',
+                                'active' => $isWaliPenilaianActive,
+                                'icon' => 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01',
+                                'children' => [
+                                    [
+                                        'label' => 'Input Nilai TP',
+                                        'route' => 'wali-kelas.penilaian-tp.index',
+                                        'active' => request()->routeIs('wali-kelas.penilaian-tp.*'),
+                                    ],
+                                    [
+                                        'label' => 'Rekap & Deskripsi',
+                                        'route' => 'wali-kelas.penilaian-rekap.index',
+                                        'active' => request()->routeIs('wali-kelas.penilaian-rekap.*'),
+                                    ],
+                                ],
+                            ],
+                            [
+                                'label' => 'Nilai Ekstrakurikuler',
+                                'route' => 'wali-kelas.ekstrakurikuler.index',
+                                'active' => $isWaliEkskulActive,
+                                'icon' => 'M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z',
+                            ],
+                            [
+                                'label' => 'Perkembangan Siswa',
+                                'route' => 'wali-kelas.perkembangan-siswa.index',
+                                'active' => $isWaliPerkembanganActive,
+                                'icon' => 'M13 7h8m0 0v8m0-8l-8 8-4-4-6 6',
+                            ],
+                            [
+                                'label' => 'Catatan Rapor',
+                                'route' => 'wali-kelas.catatan-rapor.index',
+                                'active' => $isWaliCatatanActive,
+                                'icon' => 'M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z',
+                            ],
+                        ],
+                    ],
+                ];
+            @endphp
+
+            @foreach ($waliSections as $waliSection)
+                <div>
+                    <p class="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2 menu-heading">
+                        {{ $waliSection['heading'] }}
+                    </p>
+                    <nav class="space-y-1">
+                        @foreach ($waliSection['items'] as $waliItem)
+                            @if (! empty($waliItem['children']))
+                                <div class="has-submenu relative group/submenu">
+                                    <button type="button" data-sidebar-toggle="{{ $waliItem['id'] }}"
+                                        aria-expanded="{{ $waliItem['active'] ? 'true' : 'false' }}"
+                                        class="w-full group flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all {{ $waliItem['active'] ? $menuActiveClass : $menuInactiveClass }}">
+                                        <div class="flex items-center gap-3">
+                                            <svg class="h-4 w-4 shrink-0 {{ $waliItem['active'] ? $menuIconActiveClass : $menuIconInactiveClass }}"
+                                                fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                    d="{{ $waliItem['icon'] }}" />
+                                            </svg>
+                                            <span class="menu-text">{{ $waliItem['label'] }}</span>
+                                        </div>
+                                        <svg class="menu-chevron h-3.5 w-3.5 transition-transform duration-200 {{ $waliItem['active'] ? 'text-white rotate-180' : 'text-slate-400 group-hover:text-white' }}"
+                                            fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                                        </svg>
+                                    </button>
+                                    <div id="{{ $waliItem['id'] }}"
+                                        class="{{ $waliItem['active'] ? '' : 'hidden' }} submenu-flyout mt-1 space-y-1 pl-4 border-l border-slate-800 ml-5 py-1">
+                                        <div class="flyout-header hidden">
+                                            <span>{{ $waliItem['label'] }}</span>
+                                        </div>
+                                        @foreach ($waliItem['children'] as $submenuItem)
+                                            <a href="{{ route($submenuItem['route']) }}"
+                                                class="block px-3 py-1.5 rounded-lg text-xs font-medium transition-colors {{ $submenuItem['active'] ? 'text-orange-400 bg-orange-500/10 font-bold' : 'text-slate-400 hover:text-white hover:bg-slate-800/50' }}">
+                                                {{ $submenuItem['label'] }}
+                                            </a>
+                                        @endforeach
+                                    </div>
+                                </div>
+                            @else
+                                <div class="relative group/tooltip">
+                                    <a href="{{ route($waliItem['route']) }}"
+                                        class="group flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all {{ $waliItem['active'] ? $menuActiveClass : $menuInactiveClass }}">
+                                        <div class="flex items-center gap-3">
+                                            <svg class="h-4 w-4 shrink-0 {{ $waliItem['active'] ? $menuIconActiveClass : $menuIconInactiveClass }}"
+                                                fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                    d="{{ $waliItem['icon'] }}" />
+                                            </svg>
+                                            <span class="menu-text">{{ $waliItem['label'] }}</span>
+                                        </div>
+                                    </a>
+                                    <div class="sidebar-tooltip">{{ $waliItem['label'] }}</div>
+                                </div>
+                            @endif
+                        @endforeach
+                    </nav>
+                </div>
+            @endforeach
+        @endif
+
+        @if ($showGuruT2qMenus)
+            @php
+                $guruT2qSections = [
+                    [
+                        'heading' => 'Yaumiyah T2Q',
+                        'items' => [
+                            [
+                                'label' => 'Input Tahsin',
                                 'route' => 'guru-t2q.yaumiyah-tahsin.index',
                                 'active' => $isGuruT2qTahsinActive,
                                 'icon' => 'M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253',
                             ],
                             [
-                                'label' => 'Yaumiyah Tahfizh',
+                                'label' => 'Input Tahfizh',
                                 'route' => 'guru-t2q.yaumiyah-tahfizh.index',
                                 'active' => $isGuruT2qTahfizhActive,
                                 'icon' => 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z',
                             ],
                             [
-                                'label' => 'Matriks (Sen–Kam)',
+                                'label' => 'Matriks Pekanan (Sen–Kam)',
                                 'route' => 'guru-t2q.yaumiyah-tahsin.matriks',
                                 'active' => $isGuruT2qMatriksActive,
                                 'icon' => 'M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z',
                             ],
                             [
-                                'label' => 'Statistik T2Q',
+                                'label' => 'Statistik & Target',
                                 'route' => 'guru-t2q.yaumiyah-tahsin.statistik',
                                 'active' => $isGuruT2qStatistikActive,
                                 'icon' => 'M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z',
                             ],
+                        ],
+                    ],
+                    [
+                        'heading' => 'Rapor & Ekstrakurikuler',
+                        'items' => [
                             [
                                 'label' => 'Rekap Rapor T2Q',
                                 'route' => 'guru-t2q.rapor.index',
@@ -617,45 +680,55 @@
                                 'icon' => 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4',
                             ],
                             [
-                                'label' => 'Catatan Rapor T2Q',
+                                'label' => 'Catatan Rapor',
                                 'route' => 'guru-t2q.catatan-rapor.index',
                                 'active' => $isGuruT2qCatatanActive,
                                 'icon' => 'M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z',
                             ],
                             [
-                                'label' => 'Penilaian Ekstrakurikuler',
+                                'label' => 'Nilai Ekstrakurikuler',
                                 'route' => 'guru-t2q.ekstrakurikuler.index',
                                 'active' => $isGuruT2qEkskulActive,
                                 'icon' => 'M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z',
                             ],
-                        ];
-                    @endphp
-                    @foreach ($guruT2qSingleLinks as $gtLink)
-                        <div class="relative group/tooltip">
-                            <a href="{{ route($gtLink['route']) }}"
-                                class="group flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all {{ $gtLink['active'] ? $menuActiveClass : $menuInactiveClass }}">
-                                <div class="flex items-center gap-3">
-                                    <svg class="h-4 w-4 shrink-0 {{ $gtLink['active'] ? $menuIconActiveClass : $menuIconInactiveClass }}"
-                                        fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                            d="{{ $gtLink['icon'] }}" />
-                                    </svg>
-                                    <span class="menu-text">{{ $gtLink['label'] }}</span>
-                                </div>
-                            </a>
-                            <div class="sidebar-tooltip">{{ $gtLink['label'] }}</div>
-                        </div>
-                    @endforeach
-                @endif
-            </nav>
-        </div>
+                        ],
+                    ],
+                ];
+            @endphp
+
+            @foreach ($guruT2qSections as $t2qSection)
+                <div>
+                    <p class="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2 menu-heading">
+                        {{ $t2qSection['heading'] }}
+                    </p>
+                    <nav class="space-y-1">
+                        @foreach ($t2qSection['items'] as $gtLink)
+                            <div class="relative group/tooltip">
+                                <a href="{{ route($gtLink['route']) }}"
+                                    class="group flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all {{ $gtLink['active'] ? $menuActiveClass : $menuInactiveClass }}">
+                                    <div class="flex items-center gap-3">
+                                        <svg class="h-4 w-4 shrink-0 {{ $gtLink['active'] ? $menuIconActiveClass : $menuIconInactiveClass }}"
+                                            fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                d="{{ $gtLink['icon'] }}" />
+                                        </svg>
+                                        <span class="menu-text">{{ $gtLink['label'] }}</span>
+                                    </div>
+                                </a>
+                                <div class="sidebar-tooltip">{{ $gtLink['label'] }}</div>
+                            </div>
+                        @endforeach
+                    </nav>
+                </div>
+            @endforeach
+        @endif
 
         @if ($showAdminMenus)
             @php
                 $dataMasterGroups = [
                     [
                         'id' => 'submenu-master-sekolah',
-                        'label' => 'Sekolah & Periode',
+                        'label' => 'Sekolah & Pengaturan',
                         'active' => $isMasterSekolahActive,
                         'icon' => 'M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4',
                         'items' => [
@@ -672,21 +745,21 @@
                                 'visible' => $isGlobalSuperAdminView,
                             ],
                             [
-                                'label' => 'Titimangsa Rapor',
-                                'route' => 'titimangsa.index',
-                                'active' => request()->is('data-master/titimangsa*'),
-                            ],
-                            [
                                 'label' => 'Akses Admin Unit',
                                 'route' => 'unit-scope.index',
                                 'active' => request()->is('data-master/unit-akses*'),
                                 'visible' => $isGlobalSuperAdminView,
                             ],
+                            [
+                                'label' => 'Titimangsa Rapor',
+                                'route' => 'titimangsa.index',
+                                'active' => request()->is('data-master/titimangsa*'),
+                            ],
                         ],
                     ],
                     [
                         'id' => 'submenu-master-sdm',
-                        'label' => 'SDM & Siswa',
+                        'label' => 'Siswa & SDM',
                         'active' => $isMasterSdmActive,
                         'icon' => 'M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z',
                         'items' => [
@@ -734,15 +807,10 @@
                     ],
                     [
                         'id' => 'submenu-master-t2q',
-                        'label' => 'T2Q',
+                        'label' => 'Master T2Q',
                         'active' => $isMasterT2qActive,
                         'icon' => 'M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253',
                         'items' => [
-                            [
-                                'label' => 'Anggota T2Q',
-                                'route' => 'anggota-t2q.index',
-                                'active' => request()->is('data-master/anggota-t2q*'),
-                            ],
                             [
                                 'label' => 'Daftar Jilid',
                                 'route' => 'daftar-jilid.index',
@@ -754,6 +822,11 @@
                                 'route' => 'target-capaian.index',
                                 'active' => request()->is('data-master/target-capaian*'),
                                 'visible' => $isGlobalSuperAdminView,
+                            ],
+                            [
+                                'label' => 'Anggota T2Q',
+                                'route' => 'anggota-t2q.index',
+                                'active' => request()->is('data-master/anggota-t2q*'),
                             ],
                             [
                                 'label' => 'Bank Komentar Rapor',
@@ -863,46 +936,12 @@
                 </nav>
             </div>
 
-            <!-- Section 3: Akademik & Informasi -->
+            <!-- Section 3: Akademik & Kesiswaan -->
             <div>
                 <p class="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2 menu-heading">
-                    Akademik &amp; Informasi
+                    Akademik &amp; Kesiswaan
                 </p>
                 <nav class="space-y-1">
-
-                <!-- Informasi Dropdown -->
-                <div class="has-submenu relative group/submenu">
-                    <button type="button" data-sidebar-toggle="submenu-informasi"
-                        aria-expanded="{{ $isInformasiActive ? 'true' : 'false' }}"
-                        class="w-full group flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all {{ $isInformasiActive ? $menuActiveClass : $menuInactiveClass }}">
-                        <div class="flex items-center gap-3">
-                            <svg class="h-4 w-4 shrink-0 {{ $isInformasiActive ? $menuIconActiveClass : $menuIconInactiveClass }}" fill="none"
-                                stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                            </svg>
-                            <span class="menu-text">Informasi</span>
-                        </div>
-                        <svg class="menu-chevron h-3.5 w-3.5 transition-transform duration-200 {{ $isInformasiActive ? 'text-white rotate-180' : 'text-slate-400 group-hover:text-white' }}"
-                            fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-                        </svg>
-                    </button>
-                    <div id="submenu-informasi"
-                        class="{{ $isInformasiActive ? '' : 'hidden' }} submenu-flyout mt-1 space-y-1 pl-4 border-l border-slate-800 ml-5 py-1">
-                        <div class="flyout-header hidden">
-                            <span>Informasi</span>
-                        </div>
-                        <a href="{{ route('agenda-sekolah.index') }}"
-                            class="block px-3 py-1.5 rounded-lg text-xs font-medium transition-colors {{ request()->is('informasi/agenda-sekolah*') ? 'text-orange-400 bg-orange-500/10 font-bold' : 'text-slate-400 hover:text-white hover:bg-slate-800/50' }}">
-                            Agenda Sekolah
-                        </a>
-                        <a href="{{ route('pengumuman.index') }}"
-                            class="block px-3 py-1.5 rounded-lg text-xs font-medium transition-colors {{ request()->is('informasi/pengumuman*') ? 'text-orange-400 bg-orange-500/10 font-bold' : 'text-slate-400 hover:text-white hover:bg-slate-800/50' }}">
-                            Pengumuman
-                        </a>
-                    </div>
-                </div>
 
                 <!-- Pelajaran Dropdown -->
                 <div class="has-submenu relative group/submenu">
@@ -1045,13 +1084,13 @@
                         <div class="flyout-header hidden">
                             <span>Presensi Siswa</span>
                         </div>
-                        <a href="{{ route('presensi-siswa.index') }}"
-                            class="block px-3 py-1.5 rounded-lg text-xs font-medium transition-colors {{ request()->routeIs('presensi-siswa.index', 'presensi-siswa.edit') ? 'text-orange-400 bg-orange-500/10 font-bold' : 'text-slate-400 hover:text-white hover:bg-slate-800/50' }}">
-                            Matriks &amp; Log Presensi
-                        </a>
                         <a href="{{ route('presensi-siswa.bulk') }}"
                             class="block px-3 py-1.5 rounded-lg text-xs font-medium transition-colors {{ request()->routeIs('presensi-siswa.bulk*') ? 'text-orange-400 bg-orange-500/10 font-bold' : 'text-slate-400 hover:text-white hover:bg-slate-800/50' }}">
                             Input Presensi Massal
+                        </a>
+                        <a href="{{ route('presensi-siswa.index') }}"
+                            class="block px-3 py-1.5 rounded-lg text-xs font-medium transition-colors {{ request()->routeIs('presensi-siswa.index', 'presensi-siswa.edit') ? 'text-orange-400 bg-orange-500/10 font-bold' : 'text-slate-400 hover:text-white hover:bg-slate-800/50' }}">
+                            Matriks &amp; Log Presensi
                         </a>
                         <a href="{{ route('presensi-siswa.rekap') }}"
                             class="block px-3 py-1.5 rounded-lg text-xs font-medium transition-colors {{ request()->routeIs('presensi-siswa.rekap') ? 'text-orange-400 bg-orange-500/10 font-bold' : 'text-slate-400 hover:text-white hover:bg-slate-800/50' }}">
@@ -1089,11 +1128,11 @@
                         </div>
                         <a href="{{ route('t2q.yaumiyah-tahsin.index') }}"
                             class="block px-3 py-1.5 rounded-lg text-xs font-medium transition-colors {{ request()->routeIs('t2q.yaumiyah-tahsin.index') ? 'text-orange-400 bg-orange-500/10 font-bold' : 'text-slate-400 hover:text-white hover:bg-slate-800/50' }}">
-                            Yaumiyah Tahsin
+                            Input Tahsin
                         </a>
                         <a href="{{ route('t2q.yaumiyah-tahfizh.index') }}"
                             class="block px-3 py-1.5 rounded-lg text-xs font-medium transition-colors {{ request()->routeIs('t2q.yaumiyah-tahfizh.index') ? 'text-orange-400 bg-orange-500/10 font-bold' : 'text-slate-400 hover:text-white hover:bg-slate-800/50' }}">
-                            Yaumiyah Tahfizh
+                            Input Tahfizh
                         </a>
                         <a href="{{ route('t2q.yaumiyah-tahsin.matriks') }}"
                             class="block px-3 py-1.5 rounded-lg text-xs font-medium transition-colors {{ request()->routeIs('t2q.yaumiyah-*.matriks') ? 'text-orange-400 bg-orange-500/10 font-bold' : 'text-slate-400 hover:text-white hover:bg-slate-800/50' }}">

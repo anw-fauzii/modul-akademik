@@ -37,7 +37,10 @@ class KaryawanController extends Controller
      */
     public function index(): View
     {
-        $karyawan = Karyawan::orderBy('nama_lengkap', 'asc')->get();
+        $karyawan = Karyawan::query()
+            ->with('sekolah:id,kode_unit,jenjang_kelas,nama_sekolah')
+            ->orderBy('nama_lengkap', 'asc')
+            ->get();
 
         return view('admin.dataMaster.karyawan.index', compact('karyawan'));
     }
@@ -47,7 +50,7 @@ class KaryawanController extends Controller
      */
     public function show(Karyawan $karyawan): View
     {
-        $karyawan->load(['user', 'jenjangPendidikan']);
+        $karyawan->load(['user', 'jenjangPendidikan', 'sekolah:id,kode_unit,jenjang_kelas,nama_sekolah']);
 
         return view('admin.dataMaster.karyawan.show', compact('karyawan'));
     }

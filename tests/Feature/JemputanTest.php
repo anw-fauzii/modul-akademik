@@ -36,7 +36,7 @@ class JemputanTest extends TestCase
                 $table->string('nama_lengkap');
                 $table->string('gelar')->nullable();
                 $table->string('jabatan')->nullable();
-                $table->string('unit')->nullable();
+                $table->unsignedBigInteger('akademik_master_sekolah_id')->nullable();
                 $table->timestamps();
             });
         }

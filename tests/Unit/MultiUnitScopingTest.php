@@ -63,6 +63,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Facade;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\ViewErrorBag;
 use ReflectionMethod;
 use ReflectionProperty;
 use Spatie\Permission\Models\Role;
@@ -596,5 +597,63 @@ class MultiUnitScopingTest extends TestCase
 
         $this->assertStringContainsString('PANEL ADMIN UNIT', $homeHtml);
         $this->assertStringContainsString('SD Prima Insani 1', $homeHtml);
+    }
+
+    public function test_karyawan_uses_akademik_master_sekolah_id_without_lazy_loading(): void
+    {
+        $karyawan = new Karyawan;
+        $this->assertContains('akademik_master_sekolah_id', $karyawan->getFillable());
+        $this->assertNotContains('unit', $karyawan->getFillable());
+        $this->assertSame('akademik_master_sekolah_id', $karyawan->sekolah()->getForeignKeyName());
+
+        $sd1 = $this->makeSekolah(10, 'SD-1', 'SD', 'SD Prima Insani 1', 30);
+        $guru = Karyawan::make([
+            'nipy' => 'NIPY-SD1-01',
+            'nama_lengkap' => 'Ahmad Fauzi',
+            'gelar' => 'S.Pd',
+            'jabatan' => 'Guru Kelas',
+            'akademik_master_sekolah_id' => 10,
+            'sertifikasi' => true,
+        ]);
+        $guru->setRelation('sekolah', $sd1);
+        $guru->setRelation('user', null);
+        $guru->setRelation('jenjangPendidikan', null);
+
+        $guruNoSchool = Karyawan::make([
+            'nipy' => 'NIPY-YYS-01',
+            'nama_lengkap' => 'Staf Yayasan',
+            'jabatan' => 'Admin Yayasan',
+            'akademik_master_sekolah_id' => null,
+            'sertifikasi' => false,
+        ]);
+
+        $unitUser = $this->makeAdminUnitUser(305, [$sd1], 10);
+        $unitUser->setRelation('karyawan', $guru);
+
+        Model::preventLazyLoading(true);
+        try {
+            $indexHtml = view('admin.dataMaster.karyawan.index', [
+                'karyawan' => new Collection([$guru, $guruNoSchool]),
+            ])->render();
+
+            $showHtml = view('admin.dataMaster.karyawan.show', [
+                'karyawan' => $guru,
+            ])->render();
+
+            $scopeHtml = view('admin.dataMaster.unitScope.index', [
+                'users' => new Collection([$unitUser]),
+                'sekolahList' => new Collection([$sd1]),
+                'search' => '',
+            ])->with('errors', new ViewErrorBag)->render();
+        } finally {
+            Model::preventLazyLoading(false);
+        }
+
+        $this->assertStringContainsString('SD Prima Insani 1', $indexHtml);
+        $this->assertStringContainsString('Yayasan Prima Insani', $indexHtml);
+        $this->assertStringContainsString('SD-1', $showHtml);
+        $this->assertStringContainsString($sd1->display_label, $showHtml);
+        $this->assertStringContainsString('HR: SD-1', $scopeHtml);
+        $this->assertStringContainsString($sd1->display_label, $scopeHtml);
     }
 }

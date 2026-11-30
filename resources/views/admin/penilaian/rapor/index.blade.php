@@ -4,10 +4,88 @@
     <title>Cetak PDF Rapor (Identitas &amp; Nilai)</title>
 @endsection
 
+@push('css')
+    <style>
+        .rp-filter-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+            gap: 0.85rem;
+            align-items: end;
+        }
+
+        @media (min-width: 640px) {
+            .rp-filter-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+
+            .rp-filter-field--periode {
+                grid-column: 1 / -1;
+            }
+        }
+
+        @media (min-width: 1024px) {
+            .rp-filter-grid {
+                grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.3fr) auto;
+            }
+
+            .rp-filter-field--periode {
+                grid-column: auto;
+            }
+        }
+
+        .rp-periode-tabs {
+            display: flex;
+            align-items: center;
+            width: 100%;
+            height: 2.5rem;
+            min-height: 2.5rem;
+            padding: 0.22rem;
+            background: #f1f5f9;
+            border: 1px solid #cbd5e1;
+            border-radius: 0.625rem;
+            gap: 0.22rem;
+            box-sizing: border-box;
+        }
+
+        .rp-periode-tab {
+            flex: 1 1 0;
+            height: 100%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.38rem;
+            padding: 0 0.85rem;
+            border-radius: 0.45rem;
+            border: 0;
+            background: transparent;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: #475569;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            white-space: nowrap;
+        }
+
+        .rp-periode-tab:hover {
+            color: #0f172a;
+            background: rgba(255, 255, 255, 0.55);
+        }
+
+        .rp-periode-tab.is-active {
+            background: #ffffff;
+            color: #c2410c;
+            font-weight: 700;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+        }
+    </style>
+@endpush
+
 @section('content')
     @php
         $tahunAjaranOptions = $tahunAjaranOptions ?? collect();
         $kelasOptions = $kelasOptions ?? collect();
+        $selectedTahunAjaranId = $selectedTahunAjaranId ?? null;
+        $selectedKelas = $selectedKelas ?? null;
         $periodeOptions = $periodeOptions ?? \App\Models\Admin\Penilaian\PeriodeTp::PERIODE_OPTIONS;
         $periode = $periode ?? \App\Models\Admin\Penilaian\PeriodeTp::PERIODE_MID;
         $students = $students ?? collect();
@@ -21,6 +99,14 @@
         $readiness = $readiness ?? null;
         $canPrintNilai = $readiness === null || (bool) ($readiness['is_ready'] ?? false);
         $pendingCountRapor = (int) ($readiness['pending_count'] ?? 0);
+        $selectedKelasUnitLabel = $selectedKelas
+            ? ($selectedKelas->relationLoaded('sekolah') && $selectedKelas->sekolah
+                ? trim((string) ($selectedKelas->sekolah->kode_unit ?: $selectedKelas->jenjang_kelas))
+                : strtoupper(trim((string) $selectedKelas->jenjang_kelas)))
+            : '';
+        $hasCustomFilter = request()->filled('tahun_ajaran_id')
+            || request()->filled('kelas_id')
+            || $periode !== \App\Models\Admin\Penilaian\PeriodeTp::PERIODE_MID;
     @endphp
 
     <div class="app-main__inner">
@@ -69,26 +155,67 @@
         </div>
 
         <!-- FILTER KONTEKS -->
-        <div class="main-card card mb-3 shadow-sm border-0" style="border-radius: 14px;">
-            <div class="card-body py-3">
-                <form method="GET" action="{{ route('penilaian-rapor.index') }}" class="row align-items-end">
-                    <div class="col-md-4 mb-2 mb-md-0">
-                        <label for="rapor_ta" class="small font-weight-bold text-muted mb-1">Tahun Ajaran</label>
-                        <select name="tahun_ajaran_id" id="rapor_ta" class="form-control form-control-sm" onchange="this.form.submit()">
-                            @foreach ($tahunAjaranOptions as $ta)
+        <div class="filter-card">
+            <div class="filter-card-header">
+                <div class="filter-card-title">
+                    <span class="filter-card-icon"><i class="fa fa-sliders-h"></i></span>
+                    <span>Filter Konteks Cetak Rapor</span>
+                    @if ($selectedKelas)
+                        <span class="badge {{ $isSd ? 'badge-primary' : 'badge-info' }}">
+                            {{ $selectedKelasUnitLabel }}
+                        </span>
+                    @endif
+                </div>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <span class="filter-count-pill">
+                        @if ($selectedKelas)
+                            <i class="fa fa-users text-primary"></i>
+                            Kelas <strong>{{ $selectedKelas->nama_kelas }}</strong> &bull;
+                            <strong>{{ $students->count() }}</strong> Siswa
+                        @else
+                            <i class="fa fa-info-circle text-muted"></i>
+                            Belum ada kelas terpilih
+                        @endif
+                    </span>
+                    @if ($hasCustomFilter)
+                        <a href="{{ route('penilaian-rapor.index') }}"
+                            class="filter-btn filter-btn-secondary"
+                            style="height: 1.9rem; min-height: 1.9rem; padding: 0 0.7rem; font-size: 0.75rem;">
+                            <i class="fa fa-undo"></i> Reset
+                        </a>
+                    @endif
+                </div>
+            </div>
+            <div class="filter-card-body">
+                <form method="GET" action="{{ route('penilaian-rapor.index') }}" id="raporContextFilterForm"
+                    class="rp-filter-grid">
+                    <input type="hidden" name="periode" id="rapor_periode" value="{{ $periode }}">
+
+                    <div>
+                        <label for="rapor_ta" class="filter-label">Tahun Ajaran / Semester</label>
+                        <select name="tahun_ajaran_id" id="rapor_ta" class="filter-control"
+                            onchange="var k=document.getElementById('rapor_kelas'); if(k){k.disabled=true;} this.form.submit()">
+                            @forelse ($tahunAjaranOptions as $ta)
                                 <option value="{{ $ta->sqid }}" @selected((int) $selectedTahunAjaranId === (int) $ta->id)>
                                     {{ $ta->full_label }}{{ $ta->is_active ? ' (Aktif)' : '' }}
                                 </option>
-                            @endforeach
+                            @empty
+                                <option value="">Belum ada tahun ajaran</option>
+                            @endforelse
                         </select>
                     </div>
 
-                    <div class="col-md-4 mb-2 mb-md-0">
-                        <label for="rapor_kelas" class="small font-weight-bold text-muted mb-1">Kelas</label>
-                        <select name="kelas_id" id="rapor_kelas" class="form-control form-control-sm" onchange="this.form.submit()">
+                    <div>
+                        <label for="rapor_kelas" class="filter-label">Kelas / Unit</label>
+                        <select name="kelas_id" id="rapor_kelas" class="filter-control" onchange="this.form.submit()">
                             @forelse ($kelasOptions as $kls)
+                                @php
+                                    $klsUnitTag = $kls->relationLoaded('sekolah') && $kls->sekolah
+                                        ? trim((string) ($kls->sekolah->kode_unit ?: $kls->jenjang_kelas))
+                                        : strtoupper(trim((string) $kls->jenjang_kelas));
+                                @endphp
                                 <option value="{{ $kls->sqid }}" @selected($selectedKelas && (int) $selectedKelas->id === (int) $kls->id)>
-                                    [{{ strtoupper((string) $kls->jenjang_kelas) }}] {{ $kls->nama_kelas }}
+                                    [{{ $klsUnitTag }}] {{ $kls->nama_kelas }}@if (! empty($kls->tingkatan_kelas)) (Tingkat {{ $kls->tingkatan_kelas }})@endif
                                 </option>
                             @empty
                                 <option value="">Belum ada kelas di TA ini</option>
@@ -96,15 +223,23 @@
                         </select>
                     </div>
 
-                    <div class="col-md-4">
-                        <label for="rapor_periode" class="small font-weight-bold text-muted mb-1">Periode Nilai Rapor</label>
-                        <select name="periode" id="rapor_periode" class="form-control form-control-sm" onchange="this.form.submit()">
+                    <div class="rp-filter-field--periode">
+                        <span class="filter-label">Periode Nilai Rapor</span>
+                        <div class="rp-periode-tabs" role="group" aria-label="Periode Nilai Rapor">
                             @foreach ($periodeOptions as $kode => $label)
-                                <option value="{{ $kode }}" @selected($periode === $kode)>
-                                    {{ $label }}
-                                </option>
+                                @php
+                                    $isActivePeriode = $periode === $kode;
+                                @endphp
+                                <button type="button"
+                                    class="rp-periode-tab {{ $isActivePeriode ? 'is-active' : '' }}"
+                                    aria-pressed="{{ $isActivePeriode ? 'true' : 'false' }}"
+                                    onclick="var p=document.getElementById('rapor_periode'); if(p){p.value='{{ $kode }}';} this.form.submit();">
+                                    <i class="fa {{ $kode === 'mid' ? 'fa-clock' : 'fa-calendar-check' }}"
+                                        style="font-size: 0.72rem; opacity: {{ $isActivePeriode ? '1' : '0.65' }};"></i>
+                                    <span>{{ $label }}</span>
+                                </button>
                             @endforeach
-                        </select>
+                        </div>
                     </div>
                 </form>
             </div>
@@ -270,6 +405,19 @@
                                 @endforeach
                             </tbody>
                         </table>
+                    </div>
+                </div>
+            </div>
+        @else
+            <div class="main-card card mb-3 shadow-sm border-0" style="border-radius: 14px;">
+                <div class="card-body py-4 text-center">
+                    <div class="d-inline-flex align-items-center justify-content-center mb-2"
+                        style="width: 44px; height: 44px; border-radius: 12px; background: #fff7ed; color: #ea580c;">
+                        <i class="fa fa-folder-open"></i>
+                    </div>
+                    <div class="font-weight-bold text-dark">Belum ada data kelas pada Tahun Ajaran ini</div>
+                    <div class="small text-muted mt-1">
+                        Pilih Tahun Ajaran lain atau tambahkan rombongan belajar terlebih dahulu pada menu Data Kelas.
                     </div>
                 </div>
             </div>
