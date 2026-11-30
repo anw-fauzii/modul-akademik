@@ -16,7 +16,7 @@ class SiswaController extends Controller
     public function __construct(
         protected SiswaService $service
     ) {
-        $this->middleware('role:super admin');
+        $this->middleware('role:super admin|admin unit');
         $this->authorizeResource(Siswa::class, 'siswa');
     }
 
@@ -29,20 +29,20 @@ class SiswaController extends Controller
         $hasActiveFilter = $this->service->hasActiveFilters($filters);
 
         return view('admin.dataMaster.siswa.index', [
-            'siswa' => $hasActiveFilter ? $this->service->getFiltered($filters) : new Collection,
-            'statistics' => $this->service->getStatistics(),
+            'siswa' => $hasActiveFilter ? $this->service->getFiltered($filters, $request->user()) : new Collection,
+            'statistics' => $this->service->getStatistics($request->user()),
             'filters' => $filters,
             'hasActiveFilter' => $hasActiveFilter,
-            ...$this->service->getIndexFilterOptions(),
+            ...$this->service->getIndexFilterOptions($request->user()),
         ]);
     }
 
     /**
      * Menampilkan form tambah siswa baru.
      */
-    public function create(): View
+    public function create(Request $request): View
     {
-        return view('admin.dataMaster.siswa.create', $this->service->getFormOptions());
+        return view('admin.dataMaster.siswa.create', $this->service->getFormOptions($request->user()));
     }
 
     /**
@@ -50,7 +50,7 @@ class SiswaController extends Controller
      */
     public function store(SiswaRequest $request): RedirectResponse
     {
-        $this->service->store($request->validated(), $request->file('avatar'));
+        $this->service->store($request->validated(), $request->file('avatar'), $request->user());
 
         return redirect()->route('siswa.index')
             ->with('success', 'Data Siswa berhasil disimpan.');
@@ -69,11 +69,11 @@ class SiswaController extends Controller
     /**
      * Menampilkan form edit data siswa.
      */
-    public function edit(Siswa $siswa): View
+    public function edit(Request $request, Siswa $siswa): View
     {
         return view('admin.dataMaster.siswa.edit', [
             'siswa' => $siswa,
-            ...$this->service->getFormOptions(),
+            ...$this->service->getFormOptions($request->user()),
         ]);
     }
 
@@ -86,7 +86,8 @@ class SiswaController extends Controller
             $siswa,
             $request->validated(),
             $request->file('avatar'),
-            $request->boolean('remove_avatar')
+            $request->boolean('remove_avatar'),
+            $request->user()
         );
 
         return redirect()->route('siswa.index')

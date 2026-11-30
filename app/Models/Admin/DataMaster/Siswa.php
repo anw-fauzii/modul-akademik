@@ -28,6 +28,7 @@ use Illuminate\Support\Facades\Storage;
 #[Fillable([
     'nis',
     'akademik_master_kelas_id',
+    'akademik_master_sekolah_id',
     'karyawan_nipy',
     'akademik_master_ekstrakuler_id',
     'akademik_master_jemputan_id',
@@ -252,6 +253,7 @@ class Siswa extends Model
     {
         return [
             'akademik_master_kelas_id' => 'integer',
+            'akademik_master_sekolah_id' => 'integer',
             'akademik_master_ekstrakuler_id' => 'integer',
             'akademik_master_jemputan_id' => 'integer',
             'akademik_pelengkap_berkebutuhan_khusus_id' => 'integer',
@@ -414,6 +416,11 @@ class Siswa extends Model
     public function guru(): BelongsTo
     {
         return $this->karyawan();
+    }
+
+    public function sekolah(): BelongsTo
+    {
+        return $this->belongsTo(Sekolah::class, 'akademik_master_sekolah_id');
     }
 
     /**

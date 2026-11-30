@@ -26,6 +26,7 @@ class JamPelajaranModelAndViewTest extends TestCase
         $this->assertSame([
             'jam_ke',
             'unit',
+            'akademik_master_sekolah_id',
             'jam_mulai',
             'jam_selesai',
             'keterangan',
@@ -77,6 +78,7 @@ class JamPelajaranModelAndViewTest extends TestCase
         $query = $builder->getQuery();
         $this->assertSame([
             'id',
+            'akademik_master_sekolah_id',
             'jam_ke',
             'unit',
             'jam_mulai',
@@ -222,10 +224,10 @@ class JamPelajaranModelAndViewTest extends TestCase
         $indexView = $controller->index(Request::create('/pelajaran/jam-pelajaran?unit=SD', 'GET'));
         $this->assertSame('admin.pelajaran.jamPelajaran.index', $indexView->name());
 
-        $createView = $controller->create();
+        $createView = $controller->create(Request::create('/pelajaran/jam-pelajaran/create', 'GET'));
         $this->assertSame('admin.pelajaran.jamPelajaran.create', $createView->name());
 
-        $editView = $controller->edit($jamPelajaran);
+        $editView = $controller->edit(Request::create('/pelajaran/jam-pelajaran/1/edit', 'GET'), $jamPelajaran);
         $this->assertSame('admin.pelajaran.jamPelajaran.edit', $editView->name());
 
         $formRequest = JamPelajaranRequest::create('/pelajaran/jam-pelajaran', 'POST', [

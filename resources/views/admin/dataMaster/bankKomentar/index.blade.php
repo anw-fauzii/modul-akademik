@@ -238,6 +238,8 @@
         $t2qTotal = $t2qTotal ?? $t2qComments->count();
         $jenjangOptions = $jenjangOptions ?? ['PG', 'TK', 'SD'];
         $kategoriOptions = $kategoriOptions ?? \App\Models\Admin\DataMaster\KomentarRapor::KATEGORI_OPTIONS;
+        $canManageT2q = $canManageT2q ?? (auth()->user() === null || auth()->user()->can('create', \App\Models\Admin\DataMaster\KomentarT2q::class));
+        $isGlobalJenjangMode = $isGlobalJenjangMode ?? (auth()->user() === null || auth()->user()->hasRole('super admin'));
     @endphp
 
     <div class="app-main__inner">
@@ -258,12 +260,14 @@
                 </div>
 
                 <div class="page-title-actions d-flex align-items-center" style="gap: 0.5rem;">
-                    <button type="button" id="openCreateBankModalBtn"
-                        class="btn text-white shadow-sm font-weight-bold"
-                        style="background: linear-gradient(135deg, #ea580c 0%, #d97706 100%) !important; border-radius: 9px; border: none;">
-                        <i class="fa fa-plus mr-1"></i>
-                        {{ $tab === 'wali' ? 'Tambah Template Wali Kelas' : 'Tambah Poin T2Q' }}
-                    </button>
+                    @if ($tab === 'wali' || $canManageT2q)
+                        <button type="button" id="openCreateBankModalBtn"
+                            class="btn text-white shadow-sm font-weight-bold"
+                            style="background: linear-gradient(135deg, #ea580c 0%, #d97706 100%) !important; border-radius: 9px; border: none;">
+                            <i class="fa fa-plus mr-1"></i>
+                            {{ $tab === 'wali' ? 'Tambah Template Wali Kelas' : 'Tambah Poin T2Q' }}
+                        </button>
+                    @endif
                 </div>
             </div>
         </div>
@@ -477,36 +481,56 @@
                                             <td style="font-size: 0.84rem; line-height: 1.5; color: #334155;">
                                                 {{ $tpl->isi_komentar }}
                                             </td>
+                                            @php
+                                                $canUpdateTpl = auth()->user() === null || auth()->user()->can('update', $tpl);
+                                                $canDeleteTpl = auth()->user() === null || auth()->user()->can('delete', $tpl);
+                                            @endphp
                                             <td class="text-center">
-                                                <form method="POST" action="{{ route('bank-komentar.wali.toggle', $tpl) }}">
-                                                    @csrf
-                                                    <button type="submit"
-                                                        class="bk-status-pill-btn {{ $tpl->is_active ? 'is-active' : '' }}"
-                                                        title="Klik untuk ubah status">
+                                                @if ($canUpdateTpl)
+                                                    <form method="POST" action="{{ route('bank-komentar.wali.toggle', $tpl) }}">
+                                                        @csrf
+                                                        <button type="submit"
+                                                            class="bk-status-pill-btn {{ $tpl->is_active ? 'is-active' : '' }}"
+                                                            title="Klik untuk ubah status">
+                                                            <span class="bk-dot" style="background: {{ $tpl->is_active ? '#10b981' : '#94a3b8' }};"></span>
+                                                            {{ $tpl->is_active ? 'Aktif' : 'Nonaktif' }}
+                                                        </button>
+                                                    </form>
+                                                @else
+                                                    <span class="bk-status-pill-btn {{ $tpl->is_active ? 'is-active' : '' }}">
                                                         <span class="bk-dot" style="background: {{ $tpl->is_active ? '#10b981' : '#94a3b8' }};"></span>
                                                         {{ $tpl->is_active ? 'Aktif' : 'Nonaktif' }}
-                                                    </button>
-                                                </form>
+                                                    </span>
+                                                @endif
                                             </td>
                                             <td class="text-center text-nowrap">
-                                                <button type="button"
-                                                    class="btn btn-sm btn-outline-primary py-0 px-2 js-edit-wali-tpl"
-                                                    data-action="{{ route('bank-komentar.wali.update', $tpl) }}"
-                                                    data-judul="{{ $tpl->judul }}"
-                                                    data-kategori="{{ $tpl->kategori }}"
-                                                    data-jenjang="{{ $tpl->jenjang ?? '' }}"
-                                                    data-urutan="{{ $tpl->urutan }}"
-                                                    data-isi="{{ $tpl->isi_komentar }}"
-                                                    title="Edit Template">
-                                                    <i class="fa fa-edit"></i>
-                                                </button>
-                                                <form method="POST" action="{{ route('bank-komentar.wali.destroy', $tpl) }}" class="d-inline js-confirm-delete-form">
-                                                    @csrf
-                                                    @method('DELETE')
-                                                    <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-2" title="Hapus">
-                                                        <i class="fa fa-trash"></i>
+                                                @if ($canUpdateTpl)
+                                                    <button type="button"
+                                                        class="btn btn-sm btn-outline-primary py-0 px-2 js-edit-wali-tpl"
+                                                        data-action="{{ route('bank-komentar.wali.update', $tpl) }}"
+                                                        data-judul="{{ $tpl->judul }}"
+                                                        data-kategori="{{ $tpl->kategori }}"
+                                                        data-jenjang="{{ $tpl->jenjang ?? '' }}"
+                                                        data-urutan="{{ $tpl->urutan }}"
+                                                        data-isi="{{ $tpl->isi_komentar }}"
+                                                        title="Edit Template">
+                                                        <i class="fa fa-edit"></i>
                                                     </button>
-                                                </form>
+                                                @endif
+                                                @if ($canDeleteTpl)
+                                                    <form method="POST" action="{{ route('bank-komentar.wali.destroy', $tpl) }}" class="d-inline js-confirm-delete-form">
+                                                        @csrf
+                                                        @method('DELETE')
+                                                        <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-2" title="Hapus">
+                                                            <i class="fa fa-trash"></i>
+                                                        </button>
+                                                    </form>
+                                                @endif
+                                                @if (! $canUpdateTpl && ! $canDeleteTpl)
+                                                    <span class="badge badge-light border text-muted" title="Template global hanya dapat diubah oleh Super Admin Yayasan">
+                                                        <i class="fa fa-globe mr-1"></i>Global
+                                                    </span>
+                                                @endif
                                             </td>
                                         </tr>
                                     @endforeach
@@ -522,7 +546,9 @@
                                 <tr>
                                     <th class="text-center" style="width: 8%;">No</th>
                                     <th>Poin Komentar Aspek T2Q (Kelebihan &amp; Peningkatan)</th>
-                                    <th style="width: 14%;" class="text-center">Aksi</th>
+                                    @if ($canManageT2q)
+                                        <th style="width: 14%;" class="text-center">Aksi</th>
+                                    @endif
                                 </tr>
                             </thead>
                             <tbody>
@@ -530,22 +556,24 @@
                                     <tr>
                                         <td class="text-center font-weight-bold text-muted">{{ $idx + 1 }}</td>
                                         <td style="font-size: 0.86rem; color: #1e293b;">{{ $itemT2q->komentar }}</td>
-                                        <td class="text-center text-nowrap">
-                                            <button type="button"
-                                                class="btn btn-sm btn-outline-primary py-0 px-2 js-edit-t2q-btn"
-                                                data-action="{{ route('bank-komentar.t2q.update', $itemT2q) }}"
-                                                data-komentar="{{ $itemT2q->komentar }}"
-                                                title="Edit Poin">
-                                                <i class="fa fa-edit"></i>
-                                            </button>
-                                            <form method="POST" action="{{ route('bank-komentar.t2q.destroy', $itemT2q) }}" class="d-inline js-confirm-delete-form">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-2" title="Hapus">
-                                                    <i class="fa fa-trash"></i>
+                                        @if ($canManageT2q)
+                                            <td class="text-center text-nowrap">
+                                                <button type="button"
+                                                    class="btn btn-sm btn-outline-primary py-0 px-2 js-edit-t2q-btn"
+                                                    data-action="{{ route('bank-komentar.t2q.update', $itemT2q) }}"
+                                                    data-komentar="{{ $itemT2q->komentar }}"
+                                                    title="Edit Poin">
+                                                    <i class="fa fa-edit"></i>
                                                 </button>
-                                            </form>
-                                        </td>
+                                                <form method="POST" action="{{ route('bank-komentar.t2q.destroy', $itemT2q) }}" class="d-inline js-confirm-delete-form">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-2" title="Hapus">
+                                                        <i class="fa fa-trash"></i>
+                                                    </button>
+                                                </form>
+                                            </td>
+                                        @endif
                                     </tr>
                                 @endforeach
                             </tbody>
@@ -557,6 +585,7 @@
     </div>
 
     <!-- MODAL TAMBAH TEMPLATE WALI KELAS / POIN T2Q -->
+    @if ($tab === 'wali' || $canManageT2q)
     <div id="createBankModalOverlay" class="bk-modal-overlay {{ (isset($errors) && $errors->any()) ? 'is-open' : '' }}">
         <div class="bk-modal-dialog">
             <div class="px-4 py-3 border-bottom d-flex justify-content-between align-items-center bg-light">
@@ -587,11 +616,15 @@
                                 </select>
                             </div>
                             <div class="col-md-4 form-group">
-                                <label for="modal_jenjang" class="small font-weight-bold">Jenjang</label>
-                                <select name="jenjang" id="modal_jenjang" class="form-control form-control-sm">
-                                    <option value="">Semua Jenjang</option>
+                                <label for="modal_jenjang" class="small font-weight-bold">
+                                    Jenjang @if (! $isGlobalJenjangMode) <span class="text-danger">*</span> @endif
+                                </label>
+                                <select name="jenjang" id="modal_jenjang" class="form-control form-control-sm" @required(! $isGlobalJenjangMode)>
+                                    @if ($isGlobalJenjangMode)
+                                        <option value="">Semua Jenjang</option>
+                                    @endif
                                     @foreach ($jenjangOptions as $j)
-                                        <option value="{{ $j }}" @selected(old('jenjang') === $j)>{{ $j }}</option>
+                                        <option value="{{ $j }}" @selected(old('jenjang', (! $isGlobalJenjangMode && count($jenjangOptions) === 1) ? $jenjangOptions[0] : '') === $j)>{{ $j }}</option>
                                     @endforeach
                                 </select>
                             </div>
@@ -620,7 +653,7 @@
                             </button>
                         </div>
                     </form>
-                @else
+                @elseif ($canManageT2q)
                     <form method="POST" action="{{ route('bank-komentar.t2q.store') }}">
                         @csrf
                         <div class="form-group">
@@ -645,6 +678,7 @@
             </div>
         </div>
     </div>
+    @endif
 
     <form id="bankKomentarEditWaliForm" method="POST" style="display: none;">
         @csrf
@@ -720,10 +754,10 @@
                         '</select>' +
                         '<label class="small font-weight-bold">Jenjang</label>' +
                         '<select id="swalWaliJenjang" class="form-control form-control-sm mb-2">' +
-                        '<option value=""' + (jenjang === '' ? ' selected' : '') + '>Semua Jenjang</option>' +
-                        '<option value="PG"' + (jenjang === 'PG' ? ' selected' : '') + '>PG</option>' +
-                        '<option value="TK"' + (jenjang === 'TK' ? ' selected' : '') + '>TK</option>' +
-                        '<option value="SD"' + (jenjang === 'SD' ? ' selected' : '') + '>SD</option>' +
+                        (@json($isGlobalJenjangMode) ? ('<option value=""' + (jenjang === '' ? ' selected' : '') + '>Semua Jenjang</option>') : '') +
+                        (@json($jenjangOptions)).map(function(optJenjang) {
+                            return '<option value="' + escapeHtml(optJenjang) + '"' + (jenjang === optJenjang ? ' selected' : '') + '>' + escapeHtml(optJenjang) + '</option>';
+                        }).join('') +
                         '</select>' +
                         '<label class="small font-weight-bold">Isi Komentar</label>' +
                         '<textarea id="swalWaliIsi" rows="4" class="form-control form-control-sm">' + escapeHtml(isi) + '</textarea>' +

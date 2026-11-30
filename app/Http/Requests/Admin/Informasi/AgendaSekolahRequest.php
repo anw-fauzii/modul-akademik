@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests\Admin\Informasi;
 
+use App\Models\Admin\DataMaster\Sekolah;
 use App\Models\Admin\Informasi\AgendaSekolah;
+use App\Support\Sqid;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -27,10 +29,38 @@ class AgendaSekolahRequest extends FormRequest
             $rawJam = $matches[1];
         }
 
+        $rawSekolah = trim((string) $this->input('akademik_master_sekolah_id', ''));
+        $decodedSekolahId = null;
+        if ($rawSekolah !== '') {
+            $decodedSekolahId = ctype_digit($rawSekolah) && (int) $rawSekolah > 0
+                ? (int) $rawSekolah
+                : Sqid::decodeFor(Sekolah::class, $rawSekolah);
+        }
+
+        $rawUnit = trim((string) $this->input('unit', ''));
+        $unit = $rawUnit;
+        if (strcasecmp($rawUnit, 'Semua Unit') === 0) {
+            $unit = 'Semua Unit';
+            $decodedSekolahId = null;
+        } else {
+            if ($decodedSekolahId !== null) {
+                try {
+                    $sekolah = Sekolah::query()->select(['id', 'jenjang_kelas'])->find($decodedSekolahId);
+                    if ($sekolah instanceof Sekolah) {
+                        $unit = strtoupper(trim((string) $sekolah->jenjang_kelas));
+                    }
+                } catch (\Throwable) {
+                }
+            } elseif ($rawUnit !== '') {
+                $unit = strtoupper($rawUnit);
+            }
+        }
+
         $this->merge([
+            'akademik_master_sekolah_id' => $decodedSekolahId,
             'nama_agenda' => trim((string) $this->input('nama_agenda', '')),
             'jam' => $rawJam,
-            'unit' => trim((string) $this->input('unit', '')),
+            'unit' => $unit,
             'jenis' => AgendaSekolah::JENIS_SISWA,
         ]);
     }
@@ -43,12 +73,18 @@ class AgendaSekolahRequest extends FormRequest
     public function rules(): array
     {
         $agendaSekolah = $this->route('agenda_sekolah');
+        $sekolahId = $this->input('akademik_master_sekolah_id');
 
         return [
             'akademik_master_tahun_ajaran_id' => [
                 'required',
                 'integer',
                 'exists:akademik_master_tahun_ajaran,id',
+            ],
+            'akademik_master_sekolah_id' => [
+                'nullable',
+                'integer',
+                'exists:akademik_master_sekolah,id',
             ],
             'nama_agenda' => [
                 'required',
@@ -61,6 +97,11 @@ class AgendaSekolahRequest extends FormRequest
                         ->where('tanggal', $this->input('tanggal'))
                         ->where('jam', $this->input('jam'))
                         ->where('unit', $this->input('unit'))
+                        ->when(
+                            is_numeric($sekolahId) && (int) $sekolahId > 0,
+                            fn ($q) => $q->where('akademik_master_sekolah_id', (int) $sekolahId),
+                            fn ($q) => $q->whereNull('akademik_master_sekolah_id')
+                        )
                     )
                     ->ignore($agendaSekolah),
             ],
@@ -76,7 +117,7 @@ class AgendaSekolahRequest extends FormRequest
                 'required',
                 'string',
                 'max:100',
-                Rule::in(AgendaSekolah::UNIT_OPTIONS),
+                Rule::in(array_values(array_unique(array_merge(AgendaSekolah::UNIT_OPTIONS, ['SMP'])))),
             ],
             'jenis' => [
                 'required',

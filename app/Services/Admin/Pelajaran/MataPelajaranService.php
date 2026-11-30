@@ -4,12 +4,25 @@ namespace App\Services\Admin\Pelajaran;
 
 use App\Models\Admin\Pelajaran\KelompokPelajaran;
 use App\Models\Admin\Pelajaran\MataPelajaran;
+use App\Models\User;
+use App\Services\Admin\UnitScopeService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 
 class MataPelajaranService
 {
     public const string FILTER_ALL = 'all';
+
+    public function __construct(
+        protected ?UnitScopeService $unitScopeService = null
+    ) {
+        $this->unitScopeService ??= app(UnitScopeService::class);
+    }
+
+    private function scopeService(): UnitScopeService
+    {
+        return $this->unitScopeService ??= app(UnitScopeService::class);
+    }
 
     /**
      * Membangun query daftar mata pelajaran beserta eager loading kelompok pelajaran tanpa N+1.
@@ -23,7 +36,7 @@ class MataPelajaranService
      * }  $filters
      * @return Builder<MataPelajaran>
      */
-    public function buildIndexQuery(array $filters = []): Builder
+    public function buildIndexQuery(array $filters = [], ?User $user = null): Builder
     {
         $unit = strtoupper(trim((string) ($filters['unit'] ?? '')));
         $kelompokId = $this->resolvePositiveInt($filters['kelompok_pelajaran_id'] ?? null);
@@ -31,7 +44,7 @@ class MataPelajaranService
         $status = trim((string) ($filters['status'] ?? self::FILTER_ALL));
         $search = trim((string) ($filters['search'] ?? ''));
 
-        return MataPelajaran::query()
+        $query = MataPelajaran::query()
             ->select([
                 'id',
                 'akademik_pelajaran_kelompok_pelajaran_id',
@@ -73,7 +86,10 @@ class MataPelajaranService
                         ->orWhere($nested->qualifyColumn('nama_mata_pelajaran'), 'like', $likePattern)
                         ->orWhere($nested->qualifyColumn('keterangan'), 'like', $likePattern);
                 });
-            })
+            });
+
+        return $this->scopeService()
+            ->scopeByJenjang($query, $user, 'unit')
             ->ordered();
     }
 
@@ -89,9 +105,9 @@ class MataPelajaranService
      * }  $filters
      * @return Collection<int, MataPelajaran>
      */
-    public function getAll(array $filters = []): Collection
+    public function getAll(array $filters = [], ?User $user = null): Collection
     {
-        return $this->buildIndexQuery($filters)->get();
+        return $this->buildIndexQuery($filters, $user)->get();
     }
 
     /**
@@ -107,7 +123,7 @@ class MataPelajaranService
      *     sifatOptions: list<string>
      * }
      */
-    public function getIndexData(array $input = []): array
+    public function getIndexData(array $input = [], ?User $user = null): array
     {
         $rawStatus = trim((string) ($input['status'] ?? self::FILTER_ALL));
         $filters = [
@@ -119,11 +135,11 @@ class MataPelajaranService
         ];
 
         return [
-            'mataPelajaran' => $this->getAll($filters),
-            'summary' => $this->getUnitStatistics(),
+            'mataPelajaran' => $this->getAll($filters, $user),
+            'summary' => $this->getUnitStatistics($user),
             'filters' => $filters,
             'kelompokPelajaranOptions' => $this->getKelompokPelajaranOptions(),
-            'unitOptions' => MataPelajaran::UNIT_OPTIONS,
+            'unitOptions' => $this->resolveAllowedUnits($user),
             'sifatOptions' => MataPelajaran::SIFAT_OPTIONS,
         ];
     }
@@ -138,11 +154,11 @@ class MataPelajaranService
      *     nextUrutan: int
      * }
      */
-    public function getFormOptions(): array
+    public function getFormOptions(?User $user = null): array
     {
         return [
             'kelompokPelajaran' => $this->getKelompokPelajaranOptions(),
-            'unitOptions' => MataPelajaran::UNIT_OPTIONS,
+            'unitOptions' => $this->resolveAllowedUnits($user),
             'sifatOptions' => MataPelajaran::SIFAT_OPTIONS,
             'nextUrutan' => $this->getNextUrutan(),
         ];
@@ -153,8 +169,12 @@ class MataPelajaranService
      *
      * @param  array<string, mixed>  $data
      */
-    public function store(array $data): MataPelajaran
+    public function store(array $data, ?User $user = null): MataPelajaran
     {
+        if ($user !== null) {
+            $this->scopeService()->authorizeJenjang($user, $data['unit'] ?? null);
+        }
+
         return MataPelajaran::create($data);
     }
 
@@ -163,8 +183,12 @@ class MataPelajaranService
      *
      * @param  array<string, mixed>  $data
      */
-    public function update(MataPelajaran $mataPelajaran, array $data): bool
+    public function update(MataPelajaran $mataPelajaran, array $data, ?User $user = null): bool
     {
+        if ($user !== null) {
+            $this->scopeService()->authorizeJenjang($user, $data['unit'] ?? null);
+        }
+
         return $mataPelajaran->update($data);
     }
 
@@ -191,9 +215,10 @@ class MataPelajaranService
      *
      * @return array{total: int, aktif: int, nonaktif: int, per_unit: array<string, array{total: int, aktif: int}>}
      */
-    private function getUnitStatistics(): array
+    private function getUnitStatistics(?User $user = null): array
     {
-        $rows = MataPelajaran::query()
+        $rows = $this->scopeService()
+            ->scopeByJenjang(MataPelajaran::query(), $user, 'unit')
             ->selectRaw('unit, COUNT(*) as total, SUM(CASE WHEN status = 1 THEN 1 ELSE 0 END) as total_aktif')
             ->groupBy('unit')
             ->get();
@@ -260,5 +285,24 @@ class MataPelajaranService
         }
 
         return null;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function resolveAllowedUnits(?User $user = null): array
+    {
+        $context = $this->scopeService()->resolveContext($user);
+        $activeJenjang = $context['activeJenjang'];
+
+        if ($activeJenjang !== null && $activeJenjang !== '__EMPTY__') {
+            return [$activeJenjang];
+        }
+
+        if ($context['isAdminUnit']) {
+            return $context['allowedJenjangs'];
+        }
+
+        return MataPelajaran::UNIT_OPTIONS;
     }
 }

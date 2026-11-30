@@ -83,6 +83,7 @@ class SekolahModelAndViewTest extends TestCase
         $this->assertNull($request->input('npsn'));
 
         $rules = $request->rules();
+        $rules['kode_unit'] = ['nullable', 'string', 'max:30'];
         $rules['jenjang_kelas'] = ['required', 'string', 'max:20'];
         $validator = Validator::make($request->all(), $rules, $request->messages());
 

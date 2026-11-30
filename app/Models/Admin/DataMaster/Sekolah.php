@@ -5,14 +5,19 @@ namespace App\Models\Admin\DataMaster;
 use App\Models\Concerns\HasSqidRouteKey;
 use Database\Factories\Admin\DataMaster\SekolahFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection;
 
 #[Fillable([
+    'kode_unit',
+    'urutan',
     'jenjang_kelas',
     'nama_yayasan',
     'nama_sekolah',
@@ -54,6 +59,7 @@ class Sekolah extends Model
      */
     protected $attributes = [
         'status' => true,
+        'urutan' => 100,
     ];
 
     /**
@@ -64,17 +70,41 @@ class Sekolah extends Model
     protected function casts(): array
     {
         return [
+            'urutan' => 'integer',
             'status' => 'boolean',
         ];
     }
 
+    public static function resolveDefaultOrder(string $jenjang): int
+    {
+        return match (strtoupper(trim($jenjang))) {
+            'PG' => 1,
+            'PAUD' => 2,
+            'TK' => 3,
+            'SD' => 4,
+            'SMP' => 5,
+            'SMA' => 6,
+            'SMK' => 7,
+            default => 50,
+        };
+    }
+
     /**
-     * Mencocokkan profil sekolah aktif berdasarkan jenjang dari koleksi di memori (anti-N+1).
+     * Mencocokkan profil sekolah aktif berdasarkan jenjang atau ID sekolah dari koleksi di memori (anti-N+1).
      *
      * @param  Collection<int, self>  $sekolahList
      */
-    public static function resolveFromCollection(Collection $sekolahList, string $jenjangKelas): ?self
+    public static function resolveFromCollection(Collection $sekolahList, string $jenjangKelas, ?int $sekolahId = null): ?self
     {
+        if ($sekolahId !== null && $sekolahId > 0) {
+            $byId = $sekolahList->first(
+                static fn (self $item): bool => (bool) $item->status && (int) $item->id === $sekolahId
+            );
+            if ($byId instanceof self) {
+                return $byId;
+            }
+        }
+
         $normJenjang = strtoupper(trim($jenjangKelas));
         if ($normJenjang === '') {
             return null;
@@ -84,6 +114,51 @@ class Sekolah extends Model
             static fn (self $item): bool => (bool) $item->status
                 && strtoupper(trim((string) $item->jenjang_kelas)) === $normJenjang
         );
+    }
+
+    #[Scope]
+    protected function active(Builder $query): Builder
+    {
+        return $query->where($query->qualifyColumn('status'), true);
+    }
+
+    #[Scope]
+    protected function orderedForDropdown(Builder $query): Builder
+    {
+        return $query
+            ->orderBy($query->qualifyColumn('urutan'))
+            ->orderBy($query->qualifyColumn('jenjang_kelas'))
+            ->orderBy($query->qualifyColumn('nama_sekolah'))
+            ->orderBy($query->qualifyColumn('id'));
+    }
+
+    protected function displayLabel(): Attribute
+    {
+        return Attribute::get(function (): string {
+            $kode = strtoupper(trim((string) ($this->kode_unit ?? '')));
+            $nama = trim((string) ($this->nama_sekolah ?? ''));
+
+            if ($kode !== '' && $nama !== '') {
+                return "{$nama} ({$kode})";
+            }
+
+            return $nama !== '' ? $nama : ($kode !== '' ? $kode : strtoupper((string) $this->jenjang_kelas));
+        });
+    }
+
+    public function classes(): HasMany
+    {
+        return $this->hasMany(Kelas::class, 'akademik_master_sekolah_id');
+    }
+
+    public function titimangsa(): HasMany
+    {
+        return $this->hasMany(Titimangsa::class, 'akademik_master_sekolah_id');
+    }
+
+    public function userUnitScopes(): HasMany
+    {
+        return $this->hasMany(UserUnitScope::class, 'akademik_master_sekolah_id');
     }
 
     /**

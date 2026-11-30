@@ -7,8 +7,10 @@ use App\Models\Admin\DataMaster\AnggotaT2q;
 use App\Models\Admin\DataMaster\Karyawan;
 use App\Models\Admin\DataMaster\Kelas;
 use App\Models\Admin\DataMaster\TahunAjaran;
+use App\Models\User;
 use App\Services\Admin\DataMaster\Concerns\ManagesTahunAjaranMembership;
 use App\Services\Admin\Penilaian\PenilaianFinalisasiService;
+use App\Services\Admin\UnitScopeService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
@@ -37,7 +39,8 @@ class AnggotaT2qService
         ?int $tahunAjaranId = null,
         ?string $karyawanNipy = null,
         ?string $tingkat = null,
-        ?int $kelasId = null
+        ?int $kelasId = null,
+        ?User $user = null
     ): Builder {
         $normalizedNipy = trim((string) $karyawanNipy);
         $normalizedTingkat = AnggotaT2q::normalizeTingkat($tingkat);
@@ -52,6 +55,10 @@ class AnggotaT2qService
                 'keterangan',
             ])
             ->withMasterRelations()
+            ->when(
+                $user !== null,
+                static fn (Builder $query) => app(UnitScopeService::class)->scopeByKelasSekolah($query, $user, 'anggotaKelas.kelas')
+            )
             ->when($tahunAjaranId !== null, fn (Builder $query) => $query->forTahunAjaran($tahunAjaranId))
             ->when($normalizedNipy !== '', fn (Builder $query) => $query->forKaryawan($normalizedNipy))
             ->when($normalizedTingkat !== '', fn (Builder $query) => $query->forTingkat($normalizedTingkat))
@@ -71,9 +78,10 @@ class AnggotaT2qService
         ?int $tahunAjaranId = null,
         ?string $karyawanNipy = null,
         ?string $tingkat = null,
-        ?int $kelasId = null
+        ?int $kelasId = null,
+        ?User $user = null
     ): Collection {
-        return $this->buildIndexQuery($tahunAjaranId, $karyawanNipy, $tingkat, $kelasId)->get();
+        return $this->buildIndexQuery($tahunAjaranId, $karyawanNipy, $tingkat, $kelasId, $user)->get();
     }
 
     /**
@@ -86,12 +94,12 @@ class AnggotaT2qService
      *     tingkatOptions: list<string>
      * }
      */
-    public function getFilterOptions(): array
+    public function getFilterOptions(?User $user = null): array
     {
         return [
-            ...$this->buildSharedMembershipFilterOptions(),
-            'karyawan' => $this->getKaryawanOptions(),
-            'tingkatOptions' => $this->getTingkatOptions(),
+            ...$this->buildSharedMembershipFilterOptions($user),
+            'karyawan' => $this->getKaryawanOptions($user),
+            'tingkatOptions' => $this->getTingkatOptions($user),
         ];
     }
 
@@ -104,11 +112,11 @@ class AnggotaT2qService
      *     anggotaKelas: Collection<int, AnggotaKelas>
      * }
      */
-    public function getFormOptions(?AnggotaT2q $anggotaT2q = null): array
+    public function getFormOptions(?AnggotaT2q $anggotaT2q = null, ?User $user = null): array
     {
         $tahunAjaranId = $anggotaT2q?->anggotaKelas?->kelas?->akademik_master_tahun_ajaran_id;
 
-        $anggotaKelas = $this->baseAnggotaKelasFormQuery()
+        $anggotaKelas = $this->scopeAnggotaKelasByUser($this->baseAnggotaKelasFormQuery(), $user)
             ->when(
                 $tahunAjaranId !== null,
                 fn (Builder $query) => $query->whereHas(
@@ -119,9 +127,9 @@ class AnggotaT2qService
             ->get();
 
         return [
-            'karyawan' => $this->getKaryawanOptions(),
+            'karyawan' => $this->getKaryawanOptions($user),
             'tingkatOptions' => AnggotaT2q::buildTingkatOptions(array_merge(
-                $this->getTingkatOptions(),
+                $this->getTingkatOptions($user),
                 [$anggotaT2q?->tingkat]
             )),
             'anggotaKelas' => $anggotaKelas,
@@ -143,7 +151,7 @@ class AnggotaT2qService
      *     hiddenWithoutKelasCount: int
      * }
      */
-    public function getCreateFormOptions(?int $targetTahunAjaranId = null): array
+    public function getCreateFormOptions(?int $targetTahunAjaranId = null, ?User $user = null): array
     {
         $tahunAjaran = TahunAjaran::query()
             ->select(['id', 'nama_tahun_ajaran', 'semester', 'is_active'])
@@ -167,12 +175,13 @@ class AnggotaT2qService
         return [
             'tahunAjaran' => $tahunAjaran,
             'selectedTahunAjaranId' => $selectedTahunAjaranId,
-            'karyawan' => $this->getKaryawanOptions(),
-            'tingkatOptions' => $this->getTingkatOptions(),
+            'karyawan' => $this->getKaryawanOptions($user),
+            'tingkatOptions' => $this->getTingkatOptions($user),
             ...$this->buildCandidateAnggotaKelasPayloadFor(
                 $targetTahunAjaranIds,
-                $this->buildCreateAnggotaKelasQuery($targetTahunAjaranIds),
-                self::NESTED_SISWA_MEMBERSHIP_RELATION
+                $this->buildCreateAnggotaKelasQuery($targetTahunAjaranIds, $user),
+                self::NESTED_SISWA_MEMBERSHIP_RELATION,
+                $user
             ),
         ];
     }
@@ -183,12 +192,15 @@ class AnggotaT2qService
      * @param  list<int>  $targetTahunAjaranIds
      * @return Builder<AnggotaKelas>
      */
-    public function buildCreateAnggotaKelasQuery(array $targetTahunAjaranIds = []): Builder
+    public function buildCreateAnggotaKelasQuery(array $targetTahunAjaranIds = [], ?User $user = null): Builder
     {
-        return $this->applyCandidateAnggotaKelasFilters(
-            $this->baseAnggotaKelasFormQuery(),
-            $targetTahunAjaranIds,
-            self::NESTED_SISWA_MEMBERSHIP_RELATION
+        return $this->scopeAnggotaKelasByUser(
+            $this->applyCandidateAnggotaKelasFilters(
+                $this->baseAnggotaKelasFormQuery(),
+                $targetTahunAjaranIds,
+                self::NESTED_SISWA_MEMBERSHIP_RELATION
+            ),
+            $user
         );
     }
 
@@ -231,7 +243,7 @@ class AnggotaT2qService
      * @param  array<string, mixed>  $data
      * @return Collection<int, AnggotaT2q>
      */
-    public function store(array $data): Collection
+    public function store(array $data, ?User $user = null): Collection
     {
         $anggotaKelasIds = array_values(array_unique(array_map(
             'intval',
@@ -253,14 +265,17 @@ class AnggotaT2qService
             $pendaftaran,
             $keterangan,
             $requestedTahunAjaranId,
-            $forSemesterUpdate
+            $forSemesterUpdate,
+            $user
         ): Collection {
             $anggotaKelasRows = AnggotaKelas::query()
                 ->select(['id', 'siswa_nis', 'akademik_master_kelas_id'])
-                ->with(['kelas:id,akademik_master_tahun_ajaran_id,tingkatan_kelas'])
+                ->with(['kelas:id,akademik_master_tahun_ajaran_id,akademik_master_sekolah_id,jenjang_kelas,tingkatan_kelas'])
                 ->whereIn('id', $anggotaKelasIds)
                 ->get()
                 ->keyBy('id');
+
+            $this->authorizeAnggotaKelasForUser($anggotaKelasRows, $user);
 
             foreach ($anggotaKelasRows as $row) {
                 $kls = $row->kelas;
@@ -338,7 +353,7 @@ class AnggotaT2qService
      *
      * @param  array<string, mixed>  $data
      */
-    public function update(AnggotaT2q $anggotaT2q, array $data): bool
+    public function update(AnggotaT2q $anggotaT2q, array $data, ?User $user = null): bool
     {
         $newAnggotaKelasId = (int) $data['anggota_kelas_id'];
         $karyawanNipy = trim((string) $data['karyawan_nipy']);
@@ -353,7 +368,8 @@ class AnggotaT2qService
             $karyawanNipy,
             $rawTingkat,
             $keterangan,
-            $forSemesterUpdate
+            $forSemesterUpdate,
+            $user
         ): bool {
             $anggotaT2q->loadMissing('anggotaKelas.kelas:id,akademik_master_tahun_ajaran_id');
             $origKelas = $anggotaT2q->anggotaKelas?->kelas;
@@ -367,8 +383,10 @@ class AnggotaT2qService
 
             $targetAnggotaKelas = AnggotaKelas::query()
                 ->select(['id', 'siswa_nis', 'akademik_master_kelas_id'])
-                ->with(['kelas:id,akademik_master_tahun_ajaran_id,tingkatan_kelas'])
+                ->with(['kelas:id,akademik_master_tahun_ajaran_id,akademik_master_sekolah_id,jenjang_kelas,tingkatan_kelas'])
                 ->findOrFail($newAnggotaKelasId);
+
+            $this->authorizeAnggotaKelasForUser([$targetAnggotaKelas], $user);
 
             $targetTahunAjaranId = (int) ($targetAnggotaKelas->kelas?->akademik_master_tahun_ajaran_id ?? 0);
             if ($targetAnggotaKelas->kelas !== null) {
@@ -472,13 +490,9 @@ class AnggotaT2qService
      *
      * @return Collection<int, Karyawan>
      */
-    private function getKaryawanOptions(): Collection
+    private function getKaryawanOptions(?User $user = null): Collection
     {
-        return Karyawan::query()
-            ->select(['nipy', 'nama_lengkap', 'gelar'])
-            ->orderBy('nama_lengkap')
-            ->orderBy('nipy')
-            ->get();
+        return app(UnitScopeService::class)->getOrderedEmployees($user);
     }
 
     /**
@@ -486,16 +500,24 @@ class AnggotaT2qService
      *
      * @return list<string>
      */
-    private function getTingkatOptions(): array
+    private function getTingkatOptions(?User $user = null): array
     {
         $kelasTingkat = Kelas::query()
             ->select(['tingkatan_kelas'])
+            ->when(
+                $user !== null,
+                static fn (Builder $query) => app(UnitScopeService::class)->scopeBySekolah($query, $user)
+            )
             ->whereNotNull('tingkatan_kelas')
             ->distinct()
             ->pluck('tingkatan_kelas');
 
         $t2qTingkat = AnggotaT2q::query()
             ->select(['tingkat'])
+            ->when(
+                $user !== null,
+                static fn (Builder $query) => app(UnitScopeService::class)->scopeByKelasSekolah($query, $user, 'anggotaKelas.kelas')
+            )
             ->whereNotNull('tingkat')
             ->distinct()
             ->pluck('tingkat');

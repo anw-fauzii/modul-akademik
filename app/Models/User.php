@@ -4,10 +4,15 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Models\Admin\DataMaster\Karyawan;
+use App\Models\Admin\DataMaster\Sekolah;
+use App\Models\Admin\DataMaster\UserUnitScope;
+use App\Models\Concerns\HasSqidRouteKey;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -20,7 +25,7 @@ use Spatie\Permission\Traits\HasRoles;
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, HasRoles, Notifiable;
+    use HasFactory, HasRoles, HasSqidRouteKey, Notifiable;
 
     /**
      * Get the attributes that should be cast.
@@ -64,5 +69,32 @@ class User extends Authenticatable
     public function karyawan(): HasOne
     {
         return $this->hasOne(Karyawan::class, 'nipy', 'no_induk');
+    }
+
+    public function unitScopes(): HasMany
+    {
+        return $this->hasMany(UserUnitScope::class, 'user_id');
+    }
+
+    public function scopedSekolahs(): BelongsToMany
+    {
+        return $this->belongsToMany(Sekolah::class, 'akademik_user_unit_scopes', 'user_id', 'akademik_master_sekolah_id')
+            ->withPivot('is_default')
+            ->withTimestamps();
+    }
+
+    public function isSuperAdmin(): bool
+    {
+        return $this->hasRole('super admin');
+    }
+
+    public function isAdminUnit(): bool
+    {
+        return ! $this->isSuperAdmin() && $this->hasRole('admin unit');
+    }
+
+    public function hasAdminPortalAccess(): bool
+    {
+        return $this->hasAnyRole(['super admin', 'admin unit']);
     }
 }

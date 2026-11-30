@@ -41,7 +41,7 @@
                         <thead>
                             <tr>
                                 <th style="width: 5%;">No</th>
-                                <th class="text-center" style="width: 10%;">Jenjang</th>
+                                <th class="text-center" style="width: 13%;">Unit &amp; Jenjang</th>
                                 <th>Nama Sekolah &amp; Yayasan</th>
                                 <th style="width: 16%;">NPSN / NSS</th>
                                 <th>Alamat &amp; Kontak</th>
@@ -55,8 +55,9 @@
                                     <td>{{ $loop->iteration }}</td>
                                     <td class="text-center">
                                         <span class="badge {{ $item->jenjang_badge_class }} px-2 py-1" style="font-size: 0.75rem;">
-                                            {{ strtoupper((string) $item->jenjang_kelas) }}
+                                            {{ strtoupper((string) ($item->kode_unit ?: $item->jenjang_kelas)) }}
                                         </span>
+                                        <div class="small text-muted mt-1">{{ strtoupper((string) $item->jenjang_kelas) }}</div>
                                     </td>
                                     <td>
                                         <div class="font-weight-bold text-slate-800">{{ $item->nama_sekolah }}</div>

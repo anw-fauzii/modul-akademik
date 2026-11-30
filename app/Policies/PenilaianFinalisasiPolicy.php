@@ -16,13 +16,17 @@ class PenilaianFinalisasiPolicy extends BasePolicy
 {
     public function viewAny(User $user): Response
     {
-        return ($this->isGuruPengajar($user) || $this->isGuruT2q($user))
+        return ($this->isAdminUnit($user) || $this->isGuruPengajar($user) || $this->isGuruT2q($user))
             ? Response::allow()
             : Response::deny('Akses ditolak.');
     }
 
     public function view(User $user, PenilaianFinalisasi $finalisasi): Response
     {
+        if ($this->isAdminUnit($user)) {
+            return $this->allowIfAdminUnit($user, $finalisasi, 'Data finalisasi ini berada di luar unit sekolah Anda.');
+        }
+
         return ($this->isGuruPengajar($user) || $this->isGuruT2q($user))
             ? Response::allow()
             : Response::deny('Akses ditolak.');
@@ -35,6 +39,12 @@ class PenilaianFinalisasiPolicy extends BasePolicy
      */
     public function manageComponent(User $user, array $context): Response
     {
+        if ($this->isAdminUnit($user)) {
+            return $this->checkScope(static function () use ($user, $context): void {
+                app(PenilaianFinalisasiService::class)->authorizeActorForComponent($user, $context);
+            });
+        }
+
         $isPengajar = $this->isGuruPengajar($user);
         $isT2q = $this->isGuruT2q($user);
 

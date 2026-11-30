@@ -10,31 +10,31 @@ class TujuanPembelajaranPolicy extends BasePolicy
 {
     public function viewAny(User $user): Response
     {
-        return Response::deny('Akses daftar master Tujuan Pembelajaran khusus Super Admin.');
+        return $this->allowIfAdminUnit($user, null, 'Akses daftar master Tujuan Pembelajaran khusus Super Admin atau Admin Unit.');
     }
 
     public function view(User $user, TujuanPembelajaran $tujuanPembelajaran): Response
     {
-        return Response::deny('Akses detail Tujuan Pembelajaran khusus Super Admin.');
+        return $this->allowIfAdminUnit($user, $tujuanPembelajaran, 'Tujuan Pembelajaran ini berada di luar jenjang unit Anda.');
     }
 
     public function create(User $user): Response
     {
-        return Response::deny('Penambahan Tujuan Pembelajaran khusus Super Admin.');
+        return $this->allowIfAdminUnit($user, null, 'Penambahan Tujuan Pembelajaran khusus Super Admin atau Admin Unit.');
     }
 
     public function update(User $user, TujuanPembelajaran $tujuanPembelajaran): Response
     {
-        return Response::deny('Perubahan Tujuan Pembelajaran khusus Super Admin.');
+        return $this->allowIfAdminUnit($user, $tujuanPembelajaran, 'Perubahan Tujuan Pembelajaran ini berada di luar jenjang unit Anda.');
     }
 
     public function delete(User $user, TujuanPembelajaran $tujuanPembelajaran): Response
     {
-        return Response::deny('Penghapusan Tujuan Pembelajaran khusus Super Admin.');
+        return $this->allowIfAdminUnit($user, $tujuanPembelajaran, 'Penghapusan Tujuan Pembelajaran ini berada di luar jenjang unit Anda.');
     }
 
     public function toggleStatus(User $user, TujuanPembelajaran $tujuanPembelajaran): Response
     {
-        return Response::deny('Perubahan status Tujuan Pembelajaran khusus Super Admin.');
+        return $this->allowIfAdminUnit($user, $tujuanPembelajaran, 'Perubahan status Tujuan Pembelajaran ini berada di luar jenjang unit Anda.');
     }
 }

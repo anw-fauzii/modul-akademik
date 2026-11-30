@@ -8,7 +8,9 @@ use App\Models\Admin\DataMaster\Ekstrakurikuler;
 use App\Models\Admin\DataMaster\Karyawan;
 use App\Models\Admin\DataMaster\Siswa;
 use App\Models\Admin\DataMaster\TahunAjaran;
+use App\Models\User;
 use App\Services\Admin\DataMaster\Concerns\ManagesTahunAjaranMembership;
+use App\Services\Admin\UnitScopeService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -21,7 +23,7 @@ class EkstrakurikulerService
      *
      * @return Builder<Ekstrakurikuler>
      */
-    public function buildIndexQuery(): Builder
+    public function buildIndexQuery(?User $user = null): Builder
     {
         return Ekstrakurikuler::query()
             ->select([
@@ -35,8 +37,18 @@ class EkstrakurikulerService
                 'kkm',
                 'materi',
             ])
+            ->when(
+                $user !== null,
+                static fn (Builder $query) => app(UnitScopeService::class)->scopeByJenjang($query, $user, 'unit')
+            )
             ->withMasterRelations()
-            ->withCount('anggotaEkstrakurikuler')
+            ->withCount([
+                'anggotaEkstrakurikuler' => static function (Builder $query) use ($user): void {
+                    if ($user !== null) {
+                        app(UnitScopeService::class)->scopeByKelasSekolah($query, $user, 'anggotaKelas.kelas');
+                    }
+                },
+            ])
             ->orderBy('unit')
             ->orderBy('nama_ekstrakurikuler')
             ->orderBy('id');
@@ -47,9 +59,9 @@ class EkstrakurikulerService
      *
      * @return Collection<int, Ekstrakurikuler>
      */
-    public function getAll(): Collection
+    public function getAll(?User $user = null): Collection
     {
-        return $this->buildIndexQuery()->get();
+        return $this->buildIndexQuery($user)->get();
     }
 
     /**
@@ -66,7 +78,7 @@ class EkstrakurikulerService
      *     hiddenWithoutKelasCount: int
      * }
      */
-    public function getShowData(Ekstrakurikuler $ekstrakurikuler): array
+    public function getShowData(Ekstrakurikuler $ekstrakurikuler, ?User $user = null): array
     {
         $ekstrakurikuler->loadMissing([
             'tahunAjaran:id,nama_tahun_ajaran,semester,is_active',
@@ -83,16 +95,20 @@ class EkstrakurikulerService
                 'predikat',
                 'keterangan',
             ])
+            ->when(
+                $user !== null,
+                static fn (Builder $query) => app(UnitScopeService::class)->scopeByKelasSekolah($query, $user, 'anggotaKelas.kelas')
+            )
             ->with([
                 'anggotaKelas:id,siswa_nis,akademik_master_kelas_id,pendaftaran',
                 'anggotaKelas.siswa:nis,nama_lengkap,nisn,jenis_kelamin,status',
-                'anggotaKelas.kelas:id,akademik_master_tahun_ajaran_id,nama_kelas,jenjang_kelas,tingkatan_kelas',
+                'anggotaKelas.kelas:id,akademik_master_tahun_ajaran_id,akademik_master_sekolah_id,nama_kelas,jenjang_kelas,tingkatan_kelas',
             ])
             ->orderBy('anggota_kelas_id')
             ->orderBy('id')
             ->get();
 
-        $candidatePayload = $this->anggotaService()->getCandidateAnggotaKelasForEkstrakurikuler($ekstrakurikuler);
+        $candidatePayload = $this->anggotaService()->getCandidateAnggotaKelasForEkstrakurikuler($ekstrakurikuler, $user);
 
         return [
             'ekstrakurikuler' => $ekstrakurikuler,
@@ -122,21 +138,28 @@ class EkstrakurikulerService
      *
      * @return array{
      *     tahunAjaran: Collection<int, TahunAjaran>,
-     *     karyawan: Collection<int, Karyawan>
+     *     karyawan: Collection<int, Karyawan>,
+     *     unitOptions: list<string>
      * }
      */
-    public function getFormOptions(): array
+    public function getFormOptions(?User $user = null): array
     {
+        $unitScope = app(UnitScopeService::class);
+        $context = $unitScope->resolveContext($user);
+        $unitOptions = match (true) {
+            ($context['activeSekolahId'] ?? null) === UnitScopeService::EMPTY_SCOPE_SENTINEL => [],
+            ($context['activeJenjang'] ?? null) !== null => [$context['activeJenjang']],
+            default => Ekstrakurikuler::UNIT_OPTIONS,
+        };
+
         return [
             'tahunAjaran' => TahunAjaran::query()
                 ->select(['id', 'nama_tahun_ajaran', 'semester', 'is_active'])
                 ->orderByDesc('nama_tahun_ajaran')
                 ->orderBy('semester')
                 ->get(),
-            'karyawan' => Karyawan::query()
-                ->select(['nipy', 'nama_lengkap', 'gelar'])
-                ->orderBy('nama_lengkap')
-                ->get(),
+            'karyawan' => $unitScope->getOrderedEmployees($user),
+            'unitOptions' => $unitOptions,
         ];
     }
 
@@ -145,8 +168,10 @@ class EkstrakurikulerService
      *
      * @param  array<string, mixed>  $data
      */
-    public function store(array $data): Ekstrakurikuler
+    public function store(array $data, ?User $user = null): Ekstrakurikuler
     {
+        $this->authorizeUnitWrite($user, $data['unit'] ?? null);
+
         return Ekstrakurikuler::create($data);
     }
 
@@ -156,8 +181,10 @@ class EkstrakurikulerService
      *
      * @param  array<string, mixed>  $data
      */
-    public function update(Ekstrakurikuler $ekstrakurikuler, array $data): bool
+    public function update(Ekstrakurikuler $ekstrakurikuler, array $data, ?User $user = null): bool
     {
+        $this->authorizeUnitWrite($user, $data['unit'] ?? null);
+
         $updated = $ekstrakurikuler->update($data);
 
         if ($updated) {
@@ -192,5 +219,25 @@ class EkstrakurikulerService
     public function delete(Ekstrakurikuler $ekstrakurikuler): bool
     {
         return (bool) $ekstrakurikuler->delete();
+    }
+
+    /**
+     * Memastikan unit ekstrakurikuler sesuai cakupan jenjang user aktif.
+     */
+    private function authorizeUnitWrite(?User $user, mixed $unit): void
+    {
+        if ($user === null) {
+            return;
+        }
+
+        $unitScope = app(UnitScopeService::class);
+        $unitScope->authorizeJenjang($user, is_string($unit) ? $unit : null);
+
+        $context = $unitScope->resolveContext($user);
+        if ($context['isSuperAdmin'] && ! $context['isAllUnitsMode'] && $context['activeJenjang'] !== null) {
+            if (strtoupper(trim((string) $unit)) !== $context['activeJenjang']) {
+                abort(403, 'Unit ekstrakurikuler berada di luar unit yang sedang Anda pilih di switcher.');
+            }
+        }
     }
 }

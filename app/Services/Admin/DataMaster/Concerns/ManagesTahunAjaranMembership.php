@@ -7,6 +7,8 @@ use App\Models\Admin\DataMaster\Ekstrakurikuler;
 use App\Models\Admin\DataMaster\Kelas;
 use App\Models\Admin\DataMaster\Siswa;
 use App\Models\Admin\DataMaster\TahunAjaran;
+use App\Models\User;
+use App\Services\Admin\UnitScopeService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -97,7 +99,7 @@ trait ManagesTahunAjaranMembership
      *     kelas: Collection<int, Kelas>
      * }
      */
-    private function buildSharedMembershipFilterOptions(): array
+    private function buildSharedMembershipFilterOptions(?User $user = null): array
     {
         return [
             'tahunAjaran' => TahunAjaran::query()
@@ -106,8 +108,12 @@ trait ManagesTahunAjaranMembership
                 ->orderBy('semester')
                 ->get(),
             'kelas' => Kelas::query()
-                ->select(['id', 'akademik_master_tahun_ajaran_id', 'nama_kelas', 'jenjang_kelas', 'tingkatan_kelas'])
+                ->select(['id', 'akademik_master_tahun_ajaran_id', 'akademik_master_sekolah_id', 'nama_kelas', 'jenjang_kelas', 'tingkatan_kelas'])
                 ->with(['tahunAjaran:id,nama_tahun_ajaran,semester,is_active'])
+                ->when(
+                    $user !== null,
+                    static fn (Builder $query) => app(UnitScopeService::class)->scopeBySekolah($query, $user)
+                )
                 ->orderByDesc('akademik_master_tahun_ajaran_id')
                 ->orderBy('jenjang_kelas')
                 ->orderBy('nama_kelas')
@@ -131,13 +137,14 @@ trait ManagesTahunAjaranMembership
     private function buildCandidateAnggotaKelasPayloadFor(
         array $targetTahunAjaranIds,
         Builder $candidateQuery,
-        string $siswaMembershipNestedRelation
+        string $siswaMembershipNestedRelation,
+        ?User $user = null
     ): array {
         $anggotaKelas = $candidateQuery->get();
 
         $hiddenRegisteredCount = $targetTahunAjaranIds === []
             ? 0
-            : AnggotaKelas::query()
+            : $this->scopeAnggotaKelasByUser(AnggotaKelas::query(), $user)
                 ->whereHas('siswa', fn (Builder $siswaQuery) => $siswaQuery->active())
                 ->whereHas('kelas', fn (Builder $kelasQuery) => $kelasQuery->whereIn('akademik_master_tahun_ajaran_id', $targetTahunAjaranIds))
                 ->whereHas(
@@ -149,7 +156,7 @@ trait ManagesTahunAjaranMembership
                 )
                 ->count();
 
-        $hiddenInactiveCount = AnggotaKelas::query()
+        $hiddenInactiveCount = $this->scopeAnggotaKelasByUser(AnggotaKelas::query(), $user)
             ->whereHas('siswa', fn (Builder $siswaQuery) => $siswaQuery->inactive())
             ->when(
                 $targetTahunAjaranIds !== [],
@@ -164,6 +171,10 @@ trait ManagesTahunAjaranMembership
             ? 0
             : Siswa::query()
                 ->active()
+                ->when(
+                    $user !== null,
+                    static fn (Builder $query) => app(UnitScopeService::class)->scopeSiswaQuery($query, $user)
+                )
                 ->whereDoesntHave(
                     'anggotaKelas.kelas',
                     fn (Builder $kelasQuery) => $kelasQuery->whereIn('akademik_master_tahun_ajaran_id', $targetTahunAjaranIds)
@@ -357,7 +368,8 @@ trait ManagesTahunAjaranMembership
         string $membershipModelClass,
         string $groupModelClass,
         string $groupForeignKey,
-        string $entityLabel
+        string $entityLabel,
+        ?User $user = null
     ): Collection {
         $anggotaKelasIds = array_values(array_unique(array_map(
             'intval',
@@ -375,7 +387,8 @@ trait ManagesTahunAjaranMembership
             $anggotaKelasIds,
             $groupId,
             $pendaftaran,
-            $keterangan
+            $keterangan,
+            $user
         ): Collection {
             $group = $groupModelClass::query()
                 ->with(['tahunAjaran:id,is_active'])
@@ -383,10 +396,13 @@ trait ManagesTahunAjaranMembership
 
             $anggotaKelasRows = AnggotaKelas::query()
                 ->select(['id', 'siswa_nis', 'akademik_master_kelas_id'])
-                ->with(['kelas:id,akademik_master_tahun_ajaran_id'])
+                ->with(['kelas:id,akademik_master_tahun_ajaran_id,akademik_master_sekolah_id,jenjang_kelas'])
                 ->whereIn('id', $anggotaKelasIds)
                 ->get()
                 ->keyBy('id');
+
+            $this->authorizeGroupMembershipWrite($user, $group);
+            $this->authorizeAnggotaKelasForUser($anggotaKelasRows, $user);
 
             $ekstrakurikulerSifat = $group instanceof Ekstrakurikuler
                 ? ($group->sifat ?: Ekstrakurikuler::SIFAT_PILIHAN)
@@ -447,7 +463,8 @@ trait ManagesTahunAjaranMembership
         string $groupModelClass,
         string $groupRelation,
         string $groupForeignKey,
-        string $entityLabel
+        string $entityLabel,
+        ?User $user = null
     ): bool {
         $newAnggotaKelasId = (int) $data['anggota_kelas_id'];
         $newGroupId = (int) $data[$groupForeignKey];
@@ -463,7 +480,8 @@ trait ManagesTahunAjaranMembership
             $entityLabel,
             $newAnggotaKelasId,
             $newGroupId,
-            $keterangan
+            $keterangan,
+            $user
         ): bool {
             $membership->loadMissing([
                 'anggotaKelas:id,siswa_nis',
@@ -477,8 +495,11 @@ trait ManagesTahunAjaranMembership
 
             $targetAnggotaKelas = AnggotaKelas::query()
                 ->select(['id', 'siswa_nis', 'akademik_master_kelas_id'])
-                ->with(['kelas:id,akademik_master_tahun_ajaran_id'])
+                ->with(['kelas:id,akademik_master_tahun_ajaran_id,akademik_master_sekolah_id,jenjang_kelas'])
                 ->findOrFail($newAnggotaKelasId);
+
+            $this->authorizeGroupMembershipWrite($user, $targetGroup);
+            $this->authorizeAnggotaKelasForUser([$targetAnggotaKelas], $user);
 
             $ekstrakurikulerSifat = $targetGroup instanceof Ekstrakurikuler
                 ? ($targetGroup->sifat ?: Ekstrakurikuler::SIFAT_PILIHAN)
@@ -563,5 +584,69 @@ trait ManagesTahunAjaranMembership
         $trimmed = trim((string) $value);
 
         return $trimmed === '' ? null : $trimmed;
+    }
+
+    /**
+     * Menyaring query AnggotaKelas agar sesuai unit sekolah user (no-op jika $user null / mode Global).
+     *
+     * @param  Builder<AnggotaKelas>  $query
+     * @return Builder<AnggotaKelas>
+     */
+    private function scopeAnggotaKelasByUser(Builder $query, ?User $user): Builder
+    {
+        if ($user === null) {
+            return $query;
+        }
+
+        return $query->whereHas(
+            'kelas',
+            static fn (Builder $kelasQuery) => app(UnitScopeService::class)->scopeBySekolah($kelasQuery, $user)
+        );
+    }
+
+    /**
+     * Memastikan seluruh AnggotaKelas berasal dari sekolah yang diizinkan untuk user aktif (anti-IDOR).
+     *
+     * @param  iterable<int|string, AnggotaKelas>  $anggotaKelasRows
+     */
+    private function authorizeAnggotaKelasForUser(iterable $anggotaKelasRows, ?User $user): void
+    {
+        if ($user === null) {
+            return;
+        }
+
+        $unitScope = app(UnitScopeService::class);
+        foreach ($anggotaKelasRows as $row) {
+            $kelas = $row->kelas;
+            if (! $kelas instanceof Kelas) {
+                abort(403, 'Kelas anggota tidak ditemukan atau berada di luar unit Anda.');
+            }
+
+            $unitScope->authorizeSekolahId(
+                $user,
+                $kelas->akademik_master_sekolah_id !== null ? (int) $kelas->akademik_master_sekolah_id : null,
+                $kelas->jenjang_kelas
+            );
+        }
+    }
+
+    /**
+     * Memastikan target group keanggotaan (misal Ekstrakurikuler) sesuai jenjang unit user aktif.
+     */
+    private function authorizeGroupMembershipWrite(?User $user, Model $group): void
+    {
+        if ($user === null || ! $group instanceof Ekstrakurikuler) {
+            return;
+        }
+
+        $unitScope = app(UnitScopeService::class);
+        $unitScope->authorizeJenjang($user, $group->unit);
+
+        $context = $unitScope->resolveContext($user);
+        if ($context['isSuperAdmin'] && ! $context['isAllUnitsMode'] && $context['activeJenjang'] !== null) {
+            if (strtoupper(trim((string) $group->unit)) !== $context['activeJenjang']) {
+                abort(403, 'Ekstrakurikuler ini berada di luar unit yang sedang Anda pilih di switcher.');
+            }
+        }
     }
 }

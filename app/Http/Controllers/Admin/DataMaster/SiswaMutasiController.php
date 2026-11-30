@@ -18,7 +18,7 @@ class SiswaMutasiController extends Controller
     public function __construct(
         protected SiswaMutasiService $service
     ) {
-        $this->middleware('role:super admin');
+        $this->middleware('role:super admin|admin unit');
     }
 
     /**
@@ -37,7 +37,7 @@ class SiswaMutasiController extends Controller
                 'kategori',
                 'status_log',
                 'show_all',
-            ]))
+            ]), $request->user())
         );
     }
 
@@ -53,7 +53,7 @@ class SiswaMutasiController extends Controller
             $this->service->getKelulusanFormData($request->only([
                 'tahun_ajaran_id',
                 'kelas_id',
-            ]))
+            ]), $request->user())
         );
     }
 
@@ -74,13 +74,13 @@ class SiswaMutasiController extends Controller
     /**
      * Menampilkan form Mutasi Keluar (Pindah Sekolah, Keluar, atau Nonaktif).
      */
-    public function mutasiKeluarForm(): View
+    public function mutasiKeluarForm(Request $request): View
     {
         $this->authorize('create', SiswaMutasi::class);
 
         return view(
             'admin.dataMaster.siswaMutasi.mutasi-keluar',
-            $this->service->getMutasiKeluarFormOptions()
+            $this->service->getMutasiKeluarFormOptions($request->user())
         );
     }
 
@@ -102,13 +102,13 @@ class SiswaMutasiController extends Controller
     /**
      * Menampilkan form pencatatan Siswa Pindahan Masuk (Mutasi Masuk).
      */
-    public function mutasiMasukForm(): View
+    public function mutasiMasukForm(Request $request): View
     {
         $this->authorize('create', SiswaMutasi::class);
 
         return view(
             'admin.dataMaster.siswaMutasi.mutasi-masuk',
-            $this->service->getMutasiMasukFormOptions()
+            $this->service->getMutasiMasukFormOptions($request->user())
         );
     }
 
@@ -146,4 +146,3 @@ class SiswaMutasiController extends Controller
         return back()->with('success', 'Catatan mutasi berhasil dibatalkan dan status siswa telah dipulihkan.');
     }
 }
-

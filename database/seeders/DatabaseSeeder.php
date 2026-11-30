@@ -23,6 +23,7 @@ class DatabaseSeeder extends Seeder
             SurahAlquranSeeder::class,
             KomentarT2qSeeder::class,
             KomentarRaporSeeder::class,
+            UnitScopeSeeder::class,
         ]);
     }
 }

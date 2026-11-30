@@ -17,6 +17,8 @@ use App\Models\Admin\Penilaian\RekapMapel;
 use App\Models\Admin\Penilaian\RekapTp;
 use App\Models\Admin\Penilaian\SumatifBab;
 use App\Models\Admin\TujuanPembelajaran\TujuanPembelajaran;
+use App\Models\User;
+use App\Services\Admin\UnitScopeService;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -266,7 +268,8 @@ class PenilaianTpService
     public function getMatrixData(
         array $input = [],
         ?EloquentCollection $scopedKelasOptions = null,
-        ?EloquentCollection $scopedMapelOptions = null
+        ?EloquentCollection $scopedMapelOptions = null,
+        ?User $user = null
     ): array {
         if ($scopedKelasOptions !== null) {
             $tahunAjaranOptions = new EloquentCollection(
@@ -309,7 +312,7 @@ class PenilaianTpService
                         ->values()
                         ->all()
                 )
-                : $this->getSdKelasOptions($tahunAjaranId);
+                : $this->getSdKelasOptions($tahunAjaranId, $user);
         } else {
             $kelasOptions = new EloquentCollection;
         }
@@ -551,9 +554,10 @@ class PenilaianTpService
     public function getRekapData(
         array $input = [],
         ?EloquentCollection $scopedKelasOptions = null,
-        ?EloquentCollection $scopedMapelOptions = null
+        ?EloquentCollection $scopedMapelOptions = null,
+        ?User $user = null
     ): array {
-        $matrix = $this->getMatrixData($input, $scopedKelasOptions, $scopedMapelOptions);
+        $matrix = $this->getMatrixData($input, $scopedKelasOptions, $scopedMapelOptions, $user);
         $periode = $matrix['periode'];
         $carriedMidSumatif = $matrix['carriedMidSumatifBabs'] ?? collect();
         $activeSumatif = $matrix['activeSumatifBabs'] ?? collect();
@@ -1634,12 +1638,16 @@ class PenilaianTpService
     /**
      * @return EloquentCollection<int, Kelas>
      */
-    protected function getSdKelasOptions(int $tahunAjaranId): EloquentCollection
+    protected function getSdKelasOptions(int $tahunAjaranId, ?User $user = null): EloquentCollection
     {
-        return Kelas::query()
-            ->select(['id', 'akademik_master_tahun_ajaran_id', 'tingkatan_kelas', 'nama_kelas', 'jenjang_kelas'])
-            ->where('akademik_master_tahun_ajaran_id', $tahunAjaranId)
-            ->where('jenjang_kelas', Kkm::TARGET_UNIT)
+        return app(UnitScopeService::class)
+            ->scopeBySekolah(
+                Kelas::query()
+                    ->select(['id', 'akademik_master_tahun_ajaran_id', 'akademik_master_sekolah_id', 'tingkatan_kelas', 'nama_kelas', 'jenjang_kelas'])
+                    ->where('akademik_master_tahun_ajaran_id', $tahunAjaranId)
+                    ->where('jenjang_kelas', Kkm::TARGET_UNIT),
+                $user
+            )
             ->orderBy('tingkatan_kelas')
             ->orderBy('nama_kelas')
             ->get();

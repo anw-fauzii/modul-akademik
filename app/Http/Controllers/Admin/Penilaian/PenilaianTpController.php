@@ -14,10 +14,12 @@ use App\Imports\Admin\Penilaian\PenilaianTpImport;
 use App\Models\Admin\DataMaster\Kelas;
 use App\Models\Admin\Pelajaran\MataPelajaran;
 use App\Models\Admin\Penilaian\AspekTp;
+use App\Models\Admin\Penilaian\Kkm;
 use App\Models\Admin\Penilaian\RekapMapel;
 use App\Models\Admin\Penilaian\SumatifBab;
 use App\Models\Admin\TujuanPembelajaran\TujuanPembelajaran;
 use App\Services\Admin\Penilaian\PenilaianTpService;
+use App\Services\Admin\UnitScopeService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -31,7 +33,12 @@ class PenilaianTpController extends Controller
     public function __construct(
         protected PenilaianTpService $service
     ) {
-        $this->middleware('role:super admin');
+        $this->middleware('role:super admin|admin unit');
+        $this->middleware(function ($request, $next) {
+            app(UnitScopeService::class)->ensureAllowedJenjang($request->user(), Kkm::TARGET_UNIT);
+
+            return $next($request);
+        });
         $this->middleware('can:viewAny,'.RekapMapel::class)->only(['index', 'rekap', 'export']);
         $this->middleware('can:create,'.SumatifBab::class)->only(['store', 'updateBobot', 'storeSumatifBab', 'import']);
         $this->middleware('can:update,sumatif_bab')->only(['updateSumatifBab']);
@@ -48,7 +55,7 @@ class PenilaianTpController extends Controller
      */
     public function index(Request $request): View
     {
-        $data = $this->service->getMatrixData($this->extractPenilaianFilters($request));
+        $data = $this->service->getMatrixData($this->extractPenilaianFilters($request), null, null, $request->user());
 
         return view('admin.penilaian.nilaiTp.index', $data);
     }
@@ -60,6 +67,7 @@ class PenilaianTpController extends Controller
     {
         $validated = $request->validated();
         $kelas = Kelas::query()->findOrFail((int) $validated['kelas_id']);
+        app(UnitScopeService::class)->authorizeSekolahId($request->user(), $kelas->akademik_master_sekolah_id, $kelas->jenjang_kelas);
         $mapel = MataPelajaran::query()->findOrFail((int) $validated['mata_pelajaran_id']);
         $periode = (string) $validated['periode'];
 
@@ -83,6 +91,7 @@ class PenilaianTpController extends Controller
     {
         $validated = $request->validated();
         $kelas = Kelas::query()->findOrFail((int) $validated['kelas_id']);
+        app(UnitScopeService::class)->authorizeSekolahId($request->user(), $kelas->akademik_master_sekolah_id, $kelas->jenjang_kelas);
         $mapel = MataPelajaran::query()->findOrFail((int) $validated['mata_pelajaran_id']);
         $periode = (string) $validated['periode'];
         $bobotTp = (int) $validated['bobot_tp'];
@@ -234,6 +243,7 @@ class PenilaianTpController extends Controller
     {
         $validated = $request->validated();
         $kelas = Kelas::query()->findOrFail((int) $validated['kelas_id']);
+        app(UnitScopeService::class)->authorizeSekolahId($request->user(), $kelas->akademik_master_sekolah_id, $kelas->jenjang_kelas);
         $mapel = MataPelajaran::query()->findOrFail((int) $validated['mata_pelajaran_id']);
         $periode = (string) $validated['periode'];
 
@@ -248,7 +258,7 @@ class PenilaianTpController extends Controller
      */
     public function rekap(Request $request): View
     {
-        $data = $this->service->getRekapData($this->extractPenilaianFilters($request));
+        $data = $this->service->getRekapData($this->extractPenilaianFilters($request), null, null, $request->user());
 
         return view('admin.penilaian.rekap.index', $data);
     }
@@ -280,6 +290,7 @@ class PenilaianTpController extends Controller
         ]);
 
         $kelas = Kelas::query()->findOrFail((int) $validated['kelas_id']);
+        app(UnitScopeService::class)->authorizeSekolahId($request->user(), $kelas->akademik_master_sekolah_id, $kelas->jenjang_kelas);
         $mapel = MataPelajaran::query()->findOrFail((int) $validated['mata_pelajaran_id']);
         $count = $this->service->regenerateAllDeskripsi($kelas, $mapel, (string) $validated['periode']);
 

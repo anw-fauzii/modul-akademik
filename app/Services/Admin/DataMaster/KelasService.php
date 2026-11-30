@@ -3,10 +3,15 @@
 namespace App\Services\Admin\DataMaster;
 
 use App\Models\Admin\DataMaster\AnggotaKelas;
+use App\Models\Admin\DataMaster\Karyawan;
 use App\Models\Admin\DataMaster\Kelas;
+use App\Models\Admin\DataMaster\Sekolah;
 use App\Models\Admin\DataMaster\Siswa;
 use App\Models\Admin\DataMaster\TahunAjaran;
+use App\Models\User;
 use App\Services\Admin\DataMaster\Concerns\ManagesTahunAjaranMembership;
+use App\Services\Admin\UnitScopeService;
+use App\Support\Sqid;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -17,12 +22,20 @@ class KelasService
     public const string FILTER_TAHUN_AJARAN_ALL = 'all';
 
     public function __construct(
-        protected ?AnggotaKelasService $anggotaKelasService = null
-    ) {}
+        protected ?AnggotaKelasService $anggotaKelasService = null,
+        protected ?UnitScopeService $unitScopeService = null
+    ) {
+        $this->unitScopeService ??= app(UnitScopeService::class);
+    }
 
     private function anggotaService(): AnggotaKelasService
     {
         return $this->anggotaKelasService ??= app(AnggotaKelasService::class);
+    }
+
+    private function scopeService(): UnitScopeService
+    {
+        return $this->unitScopeService ??= app(UnitScopeService::class);
     }
 
     /**
@@ -30,13 +43,15 @@ class KelasService
      *
      * @param  array{
      *     tahun_ajaran_id?: string|int|null,
+     *     sekolah_id?: string|int|null,
      *     jenjang?: string|null
      * }  $filters
      * @return Builder<Kelas>
      */
-    public function buildIndexQuery(array $filters = []): Builder
+    public function buildIndexQuery(array $filters = [], ?User $user = null): Builder
     {
         $tahunAjaranId = $filters['tahun_ajaran_id'] ?? null;
+        $sekolahId = $this->parseSekolahFilter($filters['sekolah_id'] ?? null);
         $jenjang = strtoupper(trim((string) ($filters['jenjang'] ?? '')));
 
         $resolvedTahunAjaranId = is_int($tahunAjaranId)
@@ -45,10 +60,11 @@ class KelasService
                 ? (int) $tahunAjaranId
                 : null);
 
-        return Kelas::query()
+        $query = Kelas::query()
             ->select([
                 'id',
                 'akademik_master_tahun_ajaran_id',
+                'akademik_master_sekolah_id',
                 'karyawan_nipy',
                 'pendamping_nipy',
                 'tingkatan_kelas',
@@ -58,6 +74,7 @@ class KelasService
             ])
             ->with([
                 'tahunAjaran:id,nama_tahun_ajaran,semester,is_active',
+                'sekolah:id,kode_unit,jenjang_kelas,nama_sekolah',
                 'waliKelas:nipy,nama_lengkap,gelar',
                 'pendamping:nipy,nama_lengkap,gelar',
             ])
@@ -66,6 +83,10 @@ class KelasService
                 $resolvedTahunAjaranId !== null,
                 static fn (Builder $query) => $query->where('akademik_master_tahun_ajaran_id', $resolvedTahunAjaranId)
             )
+            ->when(
+                $sekolahId !== null,
+                static fn (Builder $query) => $query->where('akademik_master_sekolah_id', $sekolahId)
+            )
             ->when($jenjang !== '', function (Builder $query) use ($jenjang): void {
                 $variants = array_values(array_unique([
                     $jenjang,
@@ -73,7 +94,10 @@ class KelasService
                     ucfirst(strtolower($jenjang)),
                 ]));
                 $query->whereIn($query->qualifyColumn('jenjang_kelas'), $variants);
-            })
+            });
+
+        return $this->scopeService()
+            ->scopeBySekolah($query, $user)
             ->orderBy('jenjang_kelas')
             ->orderBy('tingkatan_kelas')
             ->orderBy('nama_kelas');
@@ -84,13 +108,14 @@ class KelasService
      *
      * @param  array{
      *     tahun_ajaran_id?: string|int|null,
+     *     sekolah_id?: string|int|null,
      *     jenjang?: string|null
      * }  $filters
      * @return Collection<int, Kelas>
      */
-    public function getAll(array $filters = []): Collection
+    public function getAll(array $filters = [], ?User $user = null): Collection
     {
-        return $this->buildIndexQuery($filters)->get();
+        return $this->buildIndexQuery($filters, $user)->get();
     }
 
     /**
@@ -104,13 +129,14 @@ class KelasService
      *         total_siswa: int,
      *         per_jenjang: array<string, array{kelas: int, siswa: int}>
      *     },
-     *     filters: array{tahun_ajaran_id: string, jenjang: string},
+     *     filters: array{tahun_ajaran_id: string, sekolah_id: string, jenjang: string},
      *     tahunAjaranOptions: Collection<int, TahunAjaran>,
      *     activeTahunAjaran: ?TahunAjaran,
+     *     sekolahOptions: Collection<int, Sekolah>,
      *     jenjangOptions: list<string>
      * }
      */
-    public function getIndexData(array $input = []): array
+    public function getIndexData(array $input = [], ?User $user = null): array
     {
         $tahunAjaranOptions = TahunAjaran::query()
             ->select(['id', 'nama_tahun_ajaran', 'semester', 'is_active'])
@@ -127,11 +153,13 @@ class KelasService
             ? (int) $filters['tahun_ajaran_id']
             : null;
 
-        $statistics = $this->getJenjangStatistics($selectedTahunAjaranInt);
+        $statistics = $this->getJenjangStatistics($selectedTahunAjaranInt, $user);
 
-        $distinctJenjang = Kelas::query()
-            ->select(['jenjang_kelas'])
-            ->whereNotNull('jenjang_kelas')
+        $distinctJenjang = $this->scopeService()
+            ->scopeBySekolah(
+                Kelas::query()->select(['jenjang_kelas'])->whereNotNull('jenjang_kelas'),
+                $user
+            )
             ->distinct()
             ->pluck('jenjang_kelas')
             ->filter(static fn (mixed $value): bool => is_string($value) && trim($value) !== '')
@@ -143,12 +171,49 @@ class KelasService
             ->all();
 
         return [
-            'kelas' => $this->getAll($filters),
+            'kelas' => $this->getAll($filters, $user),
             'statistics' => $statistics,
             'filters' => $filters,
             'tahunAjaranOptions' => $tahunAjaranOptions,
             'activeTahunAjaran' => $activeTahunAjaran,
+            'sekolahOptions' => $this->scopeService()->getSelectableSchools($user),
             'jenjangOptions' => $distinctJenjang,
+        ];
+    }
+
+    /**
+     * Menyiapkan opsi dropdown untuk form tambah dan edit kelas sesuai konteks unit aktif user.
+     *
+     * @return array{
+     *     tahunAjaran: Collection<int, TahunAjaran>,
+     *     sekolahOptions: Collection<int, Sekolah>,
+     *     activeSekolahId: ?int,
+     *     jenjangOptions: list<string>,
+     *     karyawan: Collection<int, Karyawan>
+     * }
+     */
+    public function getFormOptions(?User $user = null, ?string $priorityJenjang = null): array
+    {
+        $unitContext = $this->scopeService()->resolveContext($user);
+        $sekolahOptions = $this->scopeService()->getSelectableSchools($user);
+        $jenjangOptions = $sekolahOptions
+            ->map(static fn (Sekolah $s): string => strtoupper(trim((string) $s->jenjang_kelas)))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        return [
+            'tahunAjaran' => TahunAjaran::query()
+                ->select(['id', 'nama_tahun_ajaran', 'semester', 'is_active'])
+                ->orderByDesc('is_active')
+                ->orderByDesc('nama_tahun_ajaran')
+                ->orderBy('semester')
+                ->get(),
+            'sekolahOptions' => $sekolahOptions,
+            'activeSekolahId' => ($unitContext['activeSekolahId'] ?? null) > 0 ? $unitContext['activeSekolahId'] : null,
+            'jenjangOptions' => $jenjangOptions !== [] ? $jenjangOptions : Sekolah::JENJANG_OPTIONS,
+            'karyawan' => $this->scopeService()->getOrderedEmployees($user, $priorityJenjang),
         ];
     }
 
@@ -156,7 +221,7 @@ class KelasService
      * Menormalisasi input filter indeks kelas dengan default ke tahun ajaran aktif saat dibuka pertama kali.
      *
      * @param  array<string, mixed>  $input
-     * @return array{tahun_ajaran_id: string, jenjang: string}
+     * @return array{tahun_ajaran_id: string, sekolah_id: string, jenjang: string}
      */
     public function resolveIndexFilters(array $input, ?TahunAjaran $activeTahunAjaran = null): array
     {
@@ -178,8 +243,11 @@ class KelasService
             }
         }
 
+        $parsedSekolahId = $this->parseSekolahFilter($input['sekolah_id'] ?? null);
+
         return [
             'tahun_ajaran_id' => $tahunAjaranId,
+            'sekolah_id' => $parsedSekolahId !== null ? (string) $parsedSekolahId : '',
             'jenjang' => strtoupper(trim((string) ($input['jenjang'] ?? ''))),
         ];
     }
@@ -193,18 +261,23 @@ class KelasService
      *     per_jenjang: array<string, array{kelas: int, siswa: int}>
      * }
      */
-    public function getJenjangStatistics(?int $tahunAjaranId = null): array
+    public function getJenjangStatistics(?int $tahunAjaranId = null, ?User $user = null): array
     {
-        $rows = Kelas::query()
-            ->leftJoin(
-                'akademik_master_anggota_kelas',
-                'akademik_master_anggota_kelas.akademik_master_kelas_id',
-                '=',
-                'akademik_master_kelas.id'
-            )
-            ->when(
-                $tahunAjaranId !== null,
-                static fn (Builder $query) => $query->where('akademik_master_kelas.akademik_master_tahun_ajaran_id', $tahunAjaranId)
+        $rows = $this->scopeService()
+            ->scopeBySekolah(
+                Kelas::query()
+                    ->leftJoin(
+                        'akademik_master_anggota_kelas',
+                        'akademik_master_anggota_kelas.akademik_master_kelas_id',
+                        '=',
+                        'akademik_master_kelas.id'
+                    )
+                    ->when(
+                        $tahunAjaranId !== null,
+                        static fn (Builder $query) => $query->where('akademik_master_kelas.akademik_master_tahun_ajaran_id', $tahunAjaranId)
+                    ),
+                $user,
+                'akademik_master_sekolah_id'
             )
             ->selectRaw('akademik_master_kelas.jenjang_kelas as jenjang, COUNT(DISTINCT akademik_master_kelas.id) as jumlah_kelas, COUNT(akademik_master_anggota_kelas.id) as jumlah_siswa')
             ->groupBy('akademik_master_kelas.jenjang_kelas')
@@ -258,6 +331,7 @@ class KelasService
     {
         $kelas->loadMissing([
             'tahunAjaran:id,nama_tahun_ajaran,semester,is_active',
+            'sekolah:id,kode_unit,jenjang_kelas,nama_sekolah',
             'waliKelas:nipy,nama_lengkap,gelar',
             'pendamping:nipy,nama_lengkap,gelar',
         ]);
@@ -302,17 +376,17 @@ class KelasService
     /**
      * Menyimpan data kelas baru.
      */
-    public function store(array $data): Kelas
+    public function store(array $data, ?User $user = null): Kelas
     {
-        return Kelas::create($data);
+        return Kelas::create($this->prepareAttributes($data, $user));
     }
 
     /**
      * Memperbarui data kelas.
      */
-    public function update(Kelas $kelas, array $data): bool
+    public function update(Kelas $kelas, array $data, ?User $user = null): bool
     {
-        return $kelas->update($data);
+        return $kelas->update($this->prepareAttributes($data, $user));
     }
 
     /**
@@ -321,5 +395,49 @@ class KelasService
     public function delete(Kelas $kelas): bool
     {
         return $kelas->delete();
+    }
+
+    /**
+     * Menormalisasi atribut kelas & mengunci ID unit sekolah secara aman.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function prepareAttributes(array $data, ?User $user = null): array
+    {
+        $jenjang = strtoupper(trim((string) ($data['jenjang_kelas'] ?? '')));
+        $sekolahId = $this->scopeService()->resolveWritableSekolahId(
+            $user,
+            $data['akademik_master_sekolah_id'] ?? null,
+            $jenjang !== '' ? $jenjang : null
+        );
+
+        if ($sekolahId !== null) {
+            $sekolah = Sekolah::query()->select(['id', 'jenjang_kelas'])->find($sekolahId);
+            if ($sekolah instanceof Sekolah && trim((string) $sekolah->jenjang_kelas) !== '') {
+                $jenjang = strtoupper(trim((string) $sekolah->jenjang_kelas));
+            }
+        }
+
+        $data['akademik_master_sekolah_id'] = $sekolahId;
+        if ($jenjang !== '') {
+            $data['jenjang_kelas'] = $jenjang;
+        }
+
+        return $data;
+    }
+
+    private function parseSekolahFilter(mixed $raw): ?int
+    {
+        $val = trim((string) $raw);
+        if ($val === '' || $val === 'all') {
+            return null;
+        }
+
+        if (ctype_digit($val) && (int) $val > 0) {
+            return (int) $val;
+        }
+
+        return Sqid::decodeFor(Sekolah::class, $val);
     }
 }

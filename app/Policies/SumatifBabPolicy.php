@@ -11,11 +11,17 @@ class SumatifBabPolicy extends BasePolicy
 {
     public function create(User $user): Response
     {
-        return $this->allowIfGuruPengajar($user);
+        return ($this->isAdminUnit($user) || $this->isGuruPengajar($user))
+            ? Response::allow()
+            : Response::deny('Akses ditolak.');
     }
 
     public function update(User $user, SumatifBab $sumatifBab, ?int $kelasId = null): Response
     {
+        if ($this->isAdminUnit($user)) {
+            return $this->allowIfAdminUnit($user, $sumatifBab, 'Sumatif Bab ini berada di luar jenjang unit sekolah Anda.');
+        }
+
         if (! $this->isGuruPengajar($user)) {
             return Response::deny('Akses ditolak.');
         }

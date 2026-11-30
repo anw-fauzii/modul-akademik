@@ -123,7 +123,7 @@ class AdminDashboardServiceAndViewTest extends TestCase
 
         $middlewares = collect(app()->make(HomeController::class)->getMiddleware())->pluck('middleware')->all();
         $this->assertContains('auth', $middlewares);
-        $this->assertContains('role:super admin|wali kelas|guru mapel sd|guru t2q', $middlewares);
+        $this->assertContains('role:super admin|admin unit|wali kelas|guru mapel sd|guru t2q', $middlewares);
     }
 
     public function test_home_view_renders_modern_minimalist_dashboard_without_lazy_loading_or_data_pelengkap(): void

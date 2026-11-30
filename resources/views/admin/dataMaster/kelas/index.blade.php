@@ -312,9 +312,13 @@
                                         </a>
                                     </td>
                                     <td class="text-center">
+                                        @php $kelasSekolah = $item->relationLoaded('sekolah') ? $item->sekolah : null; @endphp
                                         <span class="badge {{ $item->jenjang_badge_class }} px-2 py-1" style="font-size: 0.75rem;">
-                                            {{ strtoupper((string) $item->jenjang_kelas) }}
+                                            {{ strtoupper((string) ($kelasSekolah?->kode_unit ?: $item->jenjang_kelas)) }}
                                         </span>
+                                        @if ($kelasSekolah)
+                                            <div class="small text-muted mt-1">{{ $kelasSekolah->nama_sekolah }}</div>
+                                        @endif
                                     </td>
                                     <td>
                                         @if ($item->tahunAjaran)

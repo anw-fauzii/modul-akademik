@@ -143,7 +143,8 @@ class JadwalPelajaranRequest extends FormRequest
                         'hari',
                         'status',
                     ]),
-                    $ignoreId
+                    $ignoreId,
+                    $this->user()
                 );
             },
         ];

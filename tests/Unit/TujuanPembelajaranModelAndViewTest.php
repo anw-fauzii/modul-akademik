@@ -236,7 +236,7 @@ class TujuanPembelajaranModelAndViewTest extends TestCase
 
         $this->assertSame('admin.tujuanPembelajaran.tujuanPembelajaran.index', $controller->index(Request::create('/tujuan-pembelajaran/tp', 'GET'))->name());
         $this->assertSame('admin.tujuanPembelajaran.tujuanPembelajaran.create', $controller->create(Request::create('/tujuan-pembelajaran/tp/create', 'GET'))->name());
-        $this->assertSame('admin.tujuanPembelajaran.tujuanPembelajaran.edit', $controller->edit($tp)->name());
+        $this->assertSame('admin.tujuanPembelajaran.tujuanPembelajaran.edit', $controller->edit(Request::create('/tujuan-pembelajaran/tp/1/edit', 'GET'), $tp)->name());
 
         $formRequest = TujuanPembelajaranRequest::create('/tujuan-pembelajaran/tp', 'POST', [
             'akademik_master_tahun_ajaran_id' => 1,

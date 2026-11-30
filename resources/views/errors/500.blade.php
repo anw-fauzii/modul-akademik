@@ -2,13 +2,13 @@
 
 @section('title', '500 - Kendala Internal Server')
 @section('code', '500')
-@section('badge', 'Status 500 • Internal Error')
+@section('badge', 'Status 500 • Kendala Server')
 
 @section('quote')
 Setiap sistem bertumbuh dari proses perbaikan yang berkesinambungan. Tim teknis senantiasa memantau dan menjaga stabilitas layanan.
 @endsection
 
-@section('quote_author', 'Pusat Operasional Teknologi & Informasi Prima Insani')
+@section('quote_author', 'Pusat Operasional Teknologi & Informasi')
 
 @section('icon')
 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -19,11 +19,11 @@ Setiap sistem bertumbuh dari proses perbaikan yang berkesinambungan. Tim teknis 
 @section('heading', 'Kendala Internal Server')
 
 @section('description')
-{{ isset($exception) && $exception->getMessage() && !app()->environment('production') ? $exception->getMessage() : 'Terjadi kendala pada sistem internal saat memproses instruksi ini. Laporan kendala telah tercatat dalam sistem monitoring.' }}
+{{ isset($exception) && $exception->getMessage() && !app()->environment('production') ? $exception->getMessage() : 'Terjadi kendala pada sistem internal saat memproses instruksi ini. Laporan kendala telah tercatat untuk ditindaklanjuti.' }}
 @endsection
 
 @section('hint_title', 'Tindakan yang Disarankan')
 
 @section('hint')
-Silakan tunggu beberapa saat lalu coba segarkan halaman. Bila kendala berulang, silakan laporkan waktu kejadian kepada tim IT yayasan.
+Silakan tunggu beberapa saat lalu muat ulang halaman. Bila kendala berulang, silakan laporkan waktu kejadian kepada tim Admin IT.
 @endsection

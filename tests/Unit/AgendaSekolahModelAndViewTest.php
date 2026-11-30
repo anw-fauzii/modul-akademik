@@ -28,6 +28,7 @@ class AgendaSekolahModelAndViewTest extends TestCase
             'tanggal',
             'jam',
             'unit',
+            'akademik_master_sekolah_id',
             'jenis',
         ], $agenda->getFillable());
         $this->assertSame(AgendaSekolah::JENIS_SISWA, $agenda->jenis);
@@ -91,6 +92,7 @@ class AgendaSekolahModelAndViewTest extends TestCase
         $this->assertSame([
             'id',
             'akademik_master_tahun_ajaran_id',
+            'akademik_master_sekolah_id',
             'nama_agenda',
             'tanggal',
             'jam',
@@ -195,10 +197,10 @@ class AgendaSekolahModelAndViewTest extends TestCase
         $indexView = $controller->index(Request::create('/informasi/agenda-sekolah?unit=SD', 'GET'));
         $this->assertSame('admin.informasi.agendaSekolah.index', $indexView->name());
 
-        $createView = $controller->create();
+        $createView = $controller->create(Request::create('/informasi/agenda-sekolah/create', 'GET'));
         $this->assertSame('admin.informasi.agendaSekolah.create', $createView->name());
 
-        $editView = $controller->edit($agenda);
+        $editView = $controller->edit(Request::create('/informasi/agenda-sekolah/1/edit', 'GET'), $agenda);
         $this->assertSame('admin.informasi.agendaSekolah.edit', $editView->name());
 
         $formRequest = AgendaSekolahRequest::create('/informasi/agenda-sekolah', 'POST', [

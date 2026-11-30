@@ -15,10 +15,12 @@ use App\Models\Admin\Penilaian\Kkm;
 use App\Models\Admin\Penilaian\PeriodeTp;
 use App\Models\Admin\Penilaian\RekapMapel;
 use App\Models\Admin\Presensi\PresensiSiswa;
+use App\Models\User;
 use App\Services\Admin\DataMaster\AnggotaKelasService;
 use App\Services\Admin\DataMaster\SekolahService;
 use App\Services\Admin\DataMaster\TitimangsaService;
 use App\Services\Admin\T2q\T2qRaporResolverService;
+use App\Services\Admin\UnitScopeService;
 use App\Services\WaliKelas\RaporCatatanWaliService;
 use App\Services\WaliKelas\WaliKelasScopeService;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -71,7 +73,8 @@ class RaporPdfService
         protected ?WaliKelasScopeService $scopeService = null,
         protected ?PenilaianFinalisasiService $finalisasiService = null,
         protected ?T2qRaporResolverService $t2qRaporResolver = null,
-        protected ?RaporCatatanWaliService $catatanWaliService = null
+        protected ?RaporCatatanWaliService $catatanWaliService = null,
+        protected ?UnitScopeService $unitScopeService = null
     ) {
         $this->sekolahService ??= new SekolahService;
         $this->titimangsaService ??= new TitimangsaService;
@@ -80,15 +83,16 @@ class RaporPdfService
         $this->finalisasiService ??= new PenilaianFinalisasiService;
         $this->t2qRaporResolver ??= new T2qRaporResolverService;
         $this->catatanWaliService ??= new RaporCatatanWaliService;
+        $this->unitScopeService ??= app(UnitScopeService::class);
     }
 
     /**
-     * Memuat data halaman manajemen cetak PDF rapor untuk Super Admin tanpa N+1.
+     * Memuat data halaman manajemen cetak PDF rapor untuk Super Admin & Admin Unit tanpa N+1.
      *
      * @param  array<string, mixed>  $input
      * @return array<string, mixed>
      */
-    public function getAdminIndexData(array $input = []): array
+    public function getAdminIndexData(array $input = [], ?User $user = null): array
     {
         $tahunAjaranOptions = TahunAjaran::query()
             ->select(['id', 'nama_tahun_ajaran', 'semester', 'is_active'])
@@ -106,10 +110,14 @@ class RaporPdfService
         $periode = $this->normalizePeriode($input['periode'] ?? PeriodeTp::PERIODE_MID);
 
         $kelasOptions = $selectedTa !== null
-            ? Kelas::query()
-                ->select(['id', 'akademik_master_tahun_ajaran_id', 'karyawan_nipy', 'pendamping_nipy', 'tingkatan_kelas', 'nama_kelas', 'jenjang_kelas', 'romawi'])
-                ->with(['tahunAjaran:id,nama_tahun_ajaran,semester,is_active', 'waliKelas:nipy,nama_lengkap,gelar', 'pendamping:nipy,nama_lengkap,gelar'])
-                ->where('akademik_master_tahun_ajaran_id', $selectedTa->id)
+            ? $this->unitScopeService
+                ->scopeBySekolah(
+                    Kelas::query()
+                        ->select(['id', 'akademik_master_tahun_ajaran_id', 'akademik_master_sekolah_id', 'karyawan_nipy', 'pendamping_nipy', 'tingkatan_kelas', 'nama_kelas', 'jenjang_kelas', 'romawi'])
+                        ->with(['tahunAjaran:id,nama_tahun_ajaran,semester,is_active', 'sekolah:id,kode_unit,jenjang_kelas,nama_sekolah', 'waliKelas:nipy,nama_lengkap,gelar', 'pendamping:nipy,nama_lengkap,gelar'])
+                        ->where('akademik_master_tahun_ajaran_id', $selectedTa->id),
+                    $user
+                )
                 ->get()
                 ->sort(static function (Kelas $a, Kelas $b): int {
                     $aSd = strtoupper(trim((string) $a->jenjang_kelas)) === Kkm::TARGET_UNIT ? 0 : 1;
@@ -210,7 +218,7 @@ class RaporPdfService
             'periode' => $periode,
             'periodeOptions' => PeriodeTp::PERIODE_OPTIONS,
             'isSd' => $isSd,
-            'sekolah' => $this->sekolahService->resolveByJenjang((string) $selectedKelas->jenjang_kelas),
+            'sekolah' => $this->sekolahService->resolveByIdOrJenjang($selectedKelas->akademik_master_sekolah_id, (string) $selectedKelas->jenjang_kelas),
             'titimangsa' => $this->titimangsaService->resolveForKelas($selectedKelas, $periode),
             'students' => $students,
             'rekapCountByAnggota' => $rekapCountByAnggota,
@@ -262,7 +270,7 @@ class RaporPdfService
             $anggotaList = $this->scopeService->sortAnggotaByStudentName($rawAnggota);
         }
 
-        $sekolah = $this->sekolahService->resolveByJenjang((string) $kelas->jenjang_kelas);
+        $sekolah = $this->sekolahService->resolveByIdOrJenjang($kelas->akademik_master_sekolah_id, (string) $kelas->jenjang_kelas);
         $titimangsa = $this->titimangsaService->resolveForKelas($kelas, PeriodeTp::PERIODE_SEMESTER)
             ?? $this->titimangsaService->resolveForKelas($kelas, PeriodeTp::PERIODE_MID);
 
@@ -401,7 +409,7 @@ class RaporPdfService
 
         $presensiByAnggota = $this->buildPresensiSummaryByAnggota($anggotaIds);
         $catatanByAnggota = $this->catatanWaliService->loadCatatanMapForAnggotaIds($anggotaIds, $periode);
-        $sekolah = $this->sekolahService->resolveByJenjang((string) $kelas->jenjang_kelas);
+        $sekolah = $this->sekolahService->resolveByIdOrJenjang($kelas->akademik_master_sekolah_id, (string) $kelas->jenjang_kelas);
         $titimangsa = $this->titimangsaService->resolveForKelas($kelas, $periode);
         $fase = $this->resolveFase((string) $kelas->tingkatan_kelas);
 

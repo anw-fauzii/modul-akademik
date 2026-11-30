@@ -15,7 +15,7 @@ class PrestasiSiswaController extends Controller
     public function __construct(
         protected PrestasiSiswaService $service
     ) {
-        $this->middleware('role:super admin');
+        $this->middleware('role:super admin|admin unit');
         $this->authorizeResource(PrestasiSiswa::class, 'prestasi_siswa');
     }
 
@@ -35,7 +35,7 @@ class PrestasiSiswaController extends Controller
                 'search',
                 'has_foto',
                 'show_all',
-            ]))
+            ]), $request->user())
         );
     }
 
@@ -46,7 +46,7 @@ class PrestasiSiswaController extends Controller
     {
         return view(
             'admin.prestasi.prestasiSiswa.create',
-            $this->service->getFormOptions($request->query('siswa_nis'))
+            $this->service->getFormOptions($request->query('siswa_nis'), $request->user())
         );
     }
 
@@ -55,7 +55,7 @@ class PrestasiSiswaController extends Controller
      */
     public function store(PrestasiSiswaRequest $request): RedirectResponse
     {
-        $this->service->store($request->validated(), $request->file('foto'));
+        $this->service->store($request->validated(), $request->file('foto'), $request->user());
 
         return redirect()->route('prestasi-siswa.index')
             ->with('success', 'Data Prestasi Siswa berhasil disimpan.');
@@ -74,11 +74,11 @@ class PrestasiSiswaController extends Controller
     /**
      * Menampilkan form edit prestasi siswa.
      */
-    public function edit(PrestasiSiswa $prestasi_siswa): View
+    public function edit(Request $request, PrestasiSiswa $prestasi_siswa): View
     {
         return view('admin.prestasi.prestasiSiswa.edit', [
             'prestasiSiswa' => $this->service->loadDetail($prestasi_siswa),
-            ...$this->service->getFormOptions(),
+            ...$this->service->getFormOptions(null, $request->user()),
         ]);
     }
 
@@ -91,7 +91,8 @@ class PrestasiSiswaController extends Controller
             $prestasi_siswa,
             $request->validated(),
             $request->file('foto'),
-            $request->boolean('remove_foto')
+            $request->boolean('remove_foto'),
+            $request->user()
         );
 
         return redirect()->route('prestasi-siswa.index')

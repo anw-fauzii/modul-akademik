@@ -15,7 +15,7 @@ class AgendaSekolahController extends Controller
     public function __construct(
         protected AgendaSekolahService $service
     ) {
-        $this->middleware('role:super admin');
+        $this->middleware('role:super admin|admin unit');
         $this->authorizeResource(AgendaSekolah::class, 'agenda_sekolah');
     }
 
@@ -24,15 +24,15 @@ class AgendaSekolahController extends Controller
      */
     public function index(Request $request): View
     {
-        return view('admin.informasi.agendaSekolah.index', $this->service->getIndexData($request->query()));
+        return view('admin.informasi.agendaSekolah.index', $this->service->getIndexData($request->query(), $request->user()));
     }
 
     /**
      * Menampilkan form tambah agenda sekolah baru.
      */
-    public function create(): View
+    public function create(Request $request): View
     {
-        return view('admin.informasi.agendaSekolah.create', $this->service->getFormOptions());
+        return view('admin.informasi.agendaSekolah.create', $this->service->getFormOptions($request->user()));
     }
 
     /**
@@ -40,7 +40,7 @@ class AgendaSekolahController extends Controller
      */
     public function store(AgendaSekolahRequest $request): RedirectResponse
     {
-        $this->service->store($request->validated());
+        $this->service->store($request->validated(), $request->user());
 
         return redirect()->route('agenda-sekolah.index')
             ->with('success', 'Data Agenda Sekolah berhasil disimpan.');
@@ -49,11 +49,11 @@ class AgendaSekolahController extends Controller
     /**
      * Menampilkan form edit agenda sekolah.
      */
-    public function edit(AgendaSekolah $agendaSekolah): View
+    public function edit(Request $request, AgendaSekolah $agendaSekolah): View
     {
         return view('admin.informasi.agendaSekolah.edit', [
             'agendaSekolah' => $agendaSekolah,
-            ...$this->service->getFormOptions(),
+            ...$this->service->getFormOptions($request->user()),
         ]);
     }
 
@@ -62,7 +62,7 @@ class AgendaSekolahController extends Controller
      */
     public function update(AgendaSekolahRequest $request, AgendaSekolah $agendaSekolah): RedirectResponse
     {
-        $this->service->update($agendaSekolah, $request->validated());
+        $this->service->update($agendaSekolah, $request->validated(), $request->user());
 
         return redirect()->route('agenda-sekolah.index')
             ->with('success', 'Data Agenda Sekolah berhasil diperbarui.');

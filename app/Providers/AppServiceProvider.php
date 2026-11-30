@@ -19,6 +19,7 @@ use App\Models\Admin\DataMaster\SiswaMutasi;
 use App\Models\Admin\DataMaster\TahunAjaran;
 use App\Models\Admin\DataMaster\TargetCapaian;
 use App\Models\Admin\DataMaster\Titimangsa;
+use App\Models\Admin\DataMaster\UserUnitScope;
 use App\Models\Admin\DataPelengkap\BerkebutuhanKhusus;
 use App\Models\Admin\DataPelengkap\JenjangPendidikan;
 use App\Models\Admin\DataPelengkap\Pekerjaan;
@@ -42,6 +43,7 @@ use App\Models\Admin\T2q\RaporT2q;
 use App\Models\Admin\T2q\YaumiyahTahfizh;
 use App\Models\Admin\T2q\YaumiyahTahsin;
 use App\Models\Admin\TujuanPembelajaran\TujuanPembelajaran;
+use App\Models\User;
 use App\Policies\AdminOnlyPolicy;
 use App\Policies\AnggotaKelasPolicy;
 use App\Policies\AspekTpPolicy;
@@ -55,6 +57,7 @@ use App\Policies\RaporT2qPolicy;
 use App\Policies\RekapMapelPolicy;
 use App\Policies\SumatifBabPolicy;
 use App\Policies\TujuanPembelajaranPolicy;
+use App\Policies\UnitScopedPolicy;
 use App\Policies\YaumiyahT2qPolicy;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
@@ -67,34 +70,36 @@ class AppServiceProvider extends ServiceProvider
      * @var array<class-string, class-string>
      */
     private const POLICIES = [
-        AnggotaEkstrakurikuler::class => AdminOnlyPolicy::class,
+        AnggotaEkstrakurikuler::class => UnitScopedPolicy::class,
         AnggotaJemputan::class => AdminOnlyPolicy::class,
         AnggotaKelas::class => AnggotaKelasPolicy::class,
-        AnggotaT2q::class => AdminOnlyPolicy::class,
+        AnggotaT2q::class => UnitScopedPolicy::class,
         DaftarJilid::class => AdminOnlyPolicy::class,
         Ekstrakurikuler::class => EkstrakurikulerPolicy::class,
         Jemputan::class => AdminOnlyPolicy::class,
         Karyawan::class => AdminOnlyPolicy::class,
         Kelas::class => KelasPolicy::class,
-        KomentarRapor::class => AdminOnlyPolicy::class,
+        KomentarRapor::class => UnitScopedPolicy::class,
         KomentarT2q::class => AdminOnlyPolicy::class,
         Sekolah::class => AdminOnlyPolicy::class,
-        Siswa::class => AdminOnlyPolicy::class,
+        Siswa::class => UnitScopedPolicy::class,
         TahunAjaran::class => AdminOnlyPolicy::class,
         TargetCapaian::class => AdminOnlyPolicy::class,
-        Titimangsa::class => AdminOnlyPolicy::class,
+        Titimangsa::class => UnitScopedPolicy::class,
+        User::class => AdminOnlyPolicy::class,
+        UserUnitScope::class => AdminOnlyPolicy::class,
         BerkebutuhanKhusus::class => AdminOnlyPolicy::class,
         JenjangPendidikan::class => AdminOnlyPolicy::class,
         Pekerjaan::class => AdminOnlyPolicy::class,
         Penghasilan::class => AdminOnlyPolicy::class,
         Transportasi::class => AdminOnlyPolicy::class,
-        AgendaSekolah::class => AdminOnlyPolicy::class,
+        AgendaSekolah::class => UnitScopedPolicy::class,
         Pengumuman::class => AdminOnlyPolicy::class,
         JadwalPelajaran::class => JadwalPelajaranPolicy::class,
-        JamPelajaran::class => AdminOnlyPolicy::class,
+        JamPelajaran::class => UnitScopedPolicy::class,
         KelompokPelajaran::class => AdminOnlyPolicy::class,
-        MataPelajaran::class => AdminOnlyPolicy::class,
-        Kkm::class => AdminOnlyPolicy::class,
+        MataPelajaran::class => UnitScopedPolicy::class,
+        Kkm::class => UnitScopedPolicy::class,
         AspekTp::class => AspekTpPolicy::class,
         SumatifBab::class => SumatifBabPolicy::class,
         TujuanPembelajaran::class => TujuanPembelajaranPolicy::class,
@@ -102,8 +107,8 @@ class AppServiceProvider extends ServiceProvider
         CatatanRaporWali::class => CatatanRaporWaliPolicy::class,
         RekapMapel::class => RekapMapelPolicy::class,
         PresensiSiswa::class => PresensiSiswaPolicy::class,
-        PrestasiSiswa::class => AdminOnlyPolicy::class,
-        SiswaMutasi::class => AdminOnlyPolicy::class,
+        PrestasiSiswa::class => UnitScopedPolicy::class,
+        SiswaMutasi::class => UnitScopedPolicy::class,
         RaporT2q::class => RaporT2qPolicy::class,
         YaumiyahTahfizh::class => YaumiyahT2qPolicy::class,
         YaumiyahTahsin::class => YaumiyahT2qPolicy::class,

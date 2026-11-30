@@ -2,6 +2,7 @@
 
 namespace App\Models\Admin\Informasi;
 
+use App\Models\Admin\DataMaster\Sekolah;
 use App\Models\Admin\Informasi\Concerns\HasInformasiTahunAjaranAndJenis;
 use App\Models\Concerns\HasSqidRouteKey;
 use App\Models\Concerns\HasUnitMetadata;
@@ -14,6 +15,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 #[Fillable([
     'akademik_master_tahun_ajaran_id',
@@ -21,6 +23,7 @@ use Illuminate\Database\Eloquent\Model;
     'tanggal',
     'jam',
     'unit',
+    'akademik_master_sekolah_id',
     'jenis',
 ])]
 #[Table('akademik_informasi_agenda_sekolah')]
@@ -50,8 +53,14 @@ class AgendaSekolah extends Model
     {
         return [
             'akademik_master_tahun_ajaran_id' => 'integer',
+            'akademik_master_sekolah_id' => 'integer',
             'tanggal' => 'date',
         ];
+    }
+
+    public function sekolah(): BelongsTo
+    {
+        return $this->belongsTo(Sekolah::class, 'akademik_master_sekolah_id');
     }
 
     /**

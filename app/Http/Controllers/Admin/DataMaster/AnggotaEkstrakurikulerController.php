@@ -7,6 +7,7 @@ use App\Http\Requests\Admin\DataMaster\AnggotaEkstrakurikulerRequest;
 use App\Models\Admin\DataMaster\AnggotaEkstrakurikuler;
 use App\Models\Admin\DataMaster\Ekstrakurikuler;
 use App\Services\Admin\DataMaster\AnggotaEkstrakurikulerService;
+use App\Services\Admin\UnitScopeService;
 use App\Support\Sqid;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,7 +18,7 @@ class AnggotaEkstrakurikulerController extends Controller
     public function __construct(
         protected AnggotaEkstrakurikulerService $service
     ) {
-        $this->middleware('role:super admin');
+        $this->middleware('role:super admin|admin unit');
         $this->authorizeResource(AnggotaEkstrakurikuler::class, 'anggota_ekstrakurikuler');
     }
 
@@ -31,11 +32,11 @@ class AnggotaEkstrakurikulerController extends Controller
         $kelasId = $request->integer('kelas_id') ?: null;
 
         return view('admin.dataMaster.anggotaEkstrakurikuler.index', [
-            'anggotaEkstrakurikuler' => $this->service->getAll($tahunAjaranId, $ekstrakurikulerId, $kelasId),
+            'anggotaEkstrakurikuler' => $this->service->getAll($tahunAjaranId, $ekstrakurikulerId, $kelasId, $request->user()),
             'selectedTahunAjaranId' => $tahunAjaranId,
             'selectedEkstrakurikulerId' => $ekstrakurikulerId,
             'selectedKelasId' => $kelasId,
-            ...$this->service->getFilterOptions(),
+            ...$this->service->getFilterOptions($request->user()),
         ]);
     }
 
@@ -49,7 +50,7 @@ class AnggotaEkstrakurikulerController extends Controller
             ?: (is_numeric($oldEkstrakurikulerId) ? (int) $oldEkstrakurikulerId : null);
 
         return view('admin.dataMaster.anggotaEkstrakurikuler.create', [
-            ...$this->service->getCreateFormOptions($targetEkstrakurikulerId),
+            ...$this->service->getCreateFormOptions($targetEkstrakurikulerId, $request->user()),
             'preselectedEkstrakurikulerId' => $targetEkstrakurikulerId,
             'preselectedPendaftaran' => $request->string('pendaftaran')->toString() ?: null,
         ]);
@@ -60,7 +61,7 @@ class AnggotaEkstrakurikulerController extends Controller
      */
     public function store(AnggotaEkstrakurikulerRequest $request): RedirectResponse
     {
-        $created = $this->service->store($request->validated());
+        $created = $this->service->store($request->validated(), $request->user());
         $jumlah = $created->count();
         $redirectEkstrakurikulerId = $this->resolveEkstrakurikulerRedirect($request);
 
@@ -83,7 +84,7 @@ class AnggotaEkstrakurikulerController extends Controller
         return view('admin.dataMaster.anggotaEkstrakurikuler.edit', [
             'anggotaEkstrakurikuler' => $anggotaEkstrakurikuler,
             'fromEkstrakurikulerId' => $fromEkstrakurikulerId,
-            ...$this->service->getFormOptions($anggotaEkstrakurikuler),
+            ...$this->service->getFormOptions($anggotaEkstrakurikuler, $request->user()),
         ]);
     }
 
@@ -94,7 +95,7 @@ class AnggotaEkstrakurikulerController extends Controller
         AnggotaEkstrakurikulerRequest $request,
         AnggotaEkstrakurikuler $anggotaEkstrakurikuler
     ): RedirectResponse {
-        $this->service->update($anggotaEkstrakurikuler, $request->validated());
+        $this->service->update($anggotaEkstrakurikuler, $request->validated(), $request->user());
         $redirectEkstrakurikulerId = $this->resolveEkstrakurikulerRedirect($request);
 
         return $this->redirectAfterMutation($redirectEkstrakurikulerId)
@@ -122,11 +123,19 @@ class AnggotaEkstrakurikulerController extends Controller
     {
         $ekstrakurikulerId = $request->integer('redirect_to_ekstrakurikuler');
 
-        if ($ekstrakurikulerId <= 0 || ! Ekstrakurikuler::query()->whereKey($ekstrakurikulerId)->exists()) {
+        if ($ekstrakurikulerId <= 0) {
             return null;
         }
 
-        return $ekstrakurikulerId;
+        $exists = Ekstrakurikuler::query()
+            ->whereKey($ekstrakurikulerId)
+            ->when(
+                $request->user() !== null,
+                static fn ($query) => app(UnitScopeService::class)->scopeByJenjang($query, $request->user(), 'unit')
+            )
+            ->exists();
+
+        return $exists ? $ekstrakurikulerId : null;
     }
 
     /**

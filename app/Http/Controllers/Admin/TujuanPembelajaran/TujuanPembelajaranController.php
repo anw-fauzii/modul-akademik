@@ -22,7 +22,7 @@ class TujuanPembelajaranController extends Controller
     public function __construct(
         protected TujuanPembelajaranService $service
     ) {
-        $this->middleware('role:super admin');
+        $this->middleware('role:super admin|admin unit');
         $this->authorizeResource(TujuanPembelajaran::class, 'tujuan_pembelajaran');
         $this->middleware('can:toggleStatus,tujuan_pembelajaran')->only(['toggleStatus']);
         $this->middleware('can:viewAny,'.TujuanPembelajaran::class)->only(['export', 'template']);
@@ -44,7 +44,7 @@ class TujuanPembelajaranController extends Controller
                 'fase',
                 'status',
                 'search',
-            ]))
+            ]), $request->user())
         );
     }
 
@@ -59,7 +59,7 @@ class TujuanPembelajaranController extends Controller
                 'tahun_ajaran_id',
                 'mata_pelajaran_id',
                 'tingkatan_kelas',
-            ]))
+            ]), $request->user())
         );
     }
 
@@ -69,7 +69,7 @@ class TujuanPembelajaranController extends Controller
     public function store(TujuanPembelajaranRequest $request): RedirectResponse
     {
         $validated = $request->validated();
-        $this->service->store($validated);
+        $this->service->store($validated, $request->user());
 
         return redirect()->route('tujuan-pembelajaran.index', Sqid::encodeQueryParams(array_filter([
             'tahun_ajaran_id' => $validated['akademik_master_tahun_ajaran_id'] ?? null,
@@ -81,11 +81,11 @@ class TujuanPembelajaranController extends Controller
     /**
      * Menampilkan form edit tujuan pembelajaran.
      */
-    public function edit(TujuanPembelajaran $tujuanPembelajaran): View
+    public function edit(Request $request, TujuanPembelajaran $tujuanPembelajaran): View
     {
         return view('admin.tujuanPembelajaran.tujuanPembelajaran.edit', [
             'tujuanPembelajaran' => $tujuanPembelajaran,
-            ...$this->service->getFormOptions(),
+            ...$this->service->getFormOptions([], $request->user()),
         ]);
     }
 
@@ -95,7 +95,7 @@ class TujuanPembelajaranController extends Controller
     public function update(TujuanPembelajaranRequest $request, TujuanPembelajaran $tujuanPembelajaran): RedirectResponse
     {
         $validated = $request->validated();
-        $this->service->update($tujuanPembelajaran, $validated);
+        $this->service->update($tujuanPembelajaran, $validated, $request->user());
 
         return redirect()->route('tujuan-pembelajaran.index', Sqid::encodeQueryParams(array_filter([
             'tahun_ajaran_id' => $validated['akademik_master_tahun_ajaran_id'] ?? null,

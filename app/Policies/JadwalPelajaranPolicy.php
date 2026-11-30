@@ -11,11 +11,17 @@ class JadwalPelajaranPolicy extends BasePolicy
 {
     public function viewAny(User $user): Response
     {
-        return $this->allowIfGuruPengajar($user);
+        return ($this->isAdminUnit($user) || $this->isGuruPengajar($user))
+            ? Response::allow()
+            : Response::deny('Akses ditolak. Fitur ini khusus Super Admin, Admin Unit, Wali Kelas, atau Guru Mapel SD.');
     }
 
     public function view(User $user, JadwalPelajaran $jadwalPelajaran): Response
     {
+        if ($this->isAdminUnit($user)) {
+            return $this->allowIfAdminUnit($user, $jadwalPelajaran, 'Jadwal pelajaran ini berada di luar unit sekolah Anda.');
+        }
+
         if ($this->isWaliKelas($user)) {
             return $this->checkScope(
                 fn (WaliKelasScopeService $scope) => $scope->authorizeKelasIdForUser(
@@ -39,21 +45,21 @@ class JadwalPelajaranPolicy extends BasePolicy
 
     public function create(User $user): Response
     {
-        return Response::deny('Penambahan jadwal pelajaran khusus Super Admin.');
+        return $this->allowIfAdminUnit($user, null, 'Penambahan jadwal pelajaran khusus Super Admin atau Admin Unit.');
     }
 
     public function update(User $user, JadwalPelajaran $jadwalPelajaran): Response
     {
-        return Response::deny('Perubahan jadwal pelajaran khusus Super Admin.');
+        return $this->allowIfAdminUnit($user, $jadwalPelajaran, 'Perubahan jadwal pelajaran hanya diizinkan pada unit sekolah Anda.');
     }
 
     public function delete(User $user, JadwalPelajaran $jadwalPelajaran): Response
     {
-        return Response::deny('Penghapusan jadwal pelajaran khusus Super Admin.');
+        return $this->allowIfAdminUnit($user, $jadwalPelajaran, 'Penghapusan jadwal pelajaran hanya diizinkan pada unit sekolah Anda.');
     }
 
     public function toggleStatus(User $user, JadwalPelajaran $jadwalPelajaran): Response
     {
-        return Response::deny('Perubahan status jadwal pelajaran khusus Super Admin.');
+        return $this->allowIfAdminUnit($user, $jadwalPelajaran, 'Perubahan status jadwal pelajaran hanya diizinkan pada unit sekolah Anda.');
     }
 }

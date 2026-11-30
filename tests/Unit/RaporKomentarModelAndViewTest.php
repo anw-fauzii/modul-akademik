@@ -144,7 +144,7 @@ class RaporKomentarModelAndViewTest extends TestCase
             ->all();
 
         $this->assertContains('role:super admin|wali kelas', $catatanMiddlewares);
-        $this->assertContains('role:super admin', $bankMiddlewares);
+        $this->assertContains('role:super admin|admin unit', $bankMiddlewares);
     }
 
     public function test_catatan_and_bank_komentar_requests_normalize_sqid_and_validate(): void

@@ -229,6 +229,17 @@
         $salam = $jam < 11 ? 'Selamat Pagi' : ($jam < 15 ? 'Selamat Siang' : ($jam < 18 ? 'Selamat Sore' : 'Selamat Malam'));
         $authUser = Auth::user();
         $displayName = $authUser?->name ?? 'Administrator';
+        $isSuperAdmin = $authUser?->hasRole('super admin') ?? false;
+        $isAdminUnit = ! $isSuperAdmin && ($authUser?->hasRole('admin unit') ?? false);
+        $isGlobalSuperAdminView = $authUser === null || $isSuperAdmin;
+        $unitContext = $unitContext ?? [
+            'isAllUnitsMode' => true,
+            'activeSekolah' => null,
+            'activeSekolahId' => null,
+            'activeJenjang' => null,
+            'activeKodeUnit' => null,
+        ];
+        $activeDashboardJenjang = $unitContext['activeJenjang'] ?? null;
 
         $activeTahunAjaran = $activeTahunAjaran ?? null;
         $totalTahunAjaran = (int) ($totalTahunAjaran ?? 0);
@@ -299,8 +310,19 @@
                     <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
                         <span class="badge text-white px-2 py-1 font-weight-bold"
                             style="background: rgba(234, 88, 12, 0.92); font-size: 11px; border-radius: 6px;">
-                            <i class="fa fa-shield-alt mr-1"></i> PANEL ADMIN AKADEMIK
+                            <i class="fa fa-shield-alt mr-1"></i> {{ $isAdminUnit ? 'PANEL ADMIN UNIT' : 'PANEL ADMIN AKADEMIK' }}
                         </span>
+                        @if (! empty($unitContext['activeSekolah']))
+                            <span class="badge text-white px-2 py-1 font-weight-bold"
+                                style="background: rgba(16, 185, 129, 0.88); font-size: 11px; border-radius: 6px;">
+                                <i class="fa fa-school mr-1"></i> {{ $unitContext['activeSekolah']->display_label }}
+                            </span>
+                        @elseif ($isGlobalSuperAdminView)
+                            <span class="badge px-2 py-1 font-weight-bold"
+                                style="background: rgba(255, 255, 255, 0.16); color: #e2e8f0; font-size: 11px; border-radius: 6px;">
+                                <i class="fa fa-globe mr-1"></i> Semua Unit (Yayasan)
+                            </span>
+                        @endif
                         <span class="small" style="color: rgba(255, 255, 255, 0.72);">
                             <i class="fa fa-calendar-alt mr-1"></i>
                             {{ $todayDate->copy()->locale('id')->translatedFormat('l, d F Y') }}
@@ -322,17 +344,26 @@
                                 <i class="fa fa-graduation-cap text-warning mr-1"></i>
                                 TA Aktif: {{ $activeTahunAjaran->full_label }}
                             </span>
-                        @else
+                        @elseif ($isGlobalSuperAdminView)
                             <a href="{{ route('tahun-ajaran.index') }}" class="badge px-3 py-2 text-decoration-none"
                                 style="background: rgba(239, 68, 68, 0.25); border: 1px solid rgba(248, 113, 113, 0.45); color: #fee2e2; font-size: 0.74rem;">
                                 <i class="fa fa-exclamation-triangle mr-1"></i> Belum ada Tahun Ajaran aktif
                             </a>
+                        @else
+                            <span class="badge px-3 py-2"
+                                style="background: rgba(239, 68, 68, 0.25); border: 1px solid rgba(248, 113, 113, 0.45); color: #fee2e2; font-size: 0.74rem;">
+                                <i class="fa fa-exclamation-triangle mr-1"></i> Belum ada Tahun Ajaran aktif
+                            </span>
                         @endif
 
                         <span class="badge px-3 py-2"
                             style="background: rgba(16, 185, 129, 0.22); border: 1px solid rgba(52, 211, 153, 0.35); color: #ecfdf5; font-size: 0.74rem;">
                             <i class="fa fa-school mr-1"></i>
-                            {{ $totalSekolahAktif }} Profil Unit Aktif
+                            @if (! empty($unitContext['activeSekolah']))
+                                Unit: {{ $unitContext['activeSekolah']->nama_sekolah }}
+                            @else
+                                {{ $totalSekolahAktif }} Profil Unit Aktif
+                            @endif
                         </span>
                     </div>
                 </div>
@@ -356,11 +387,19 @@
                                     style="border-radius: 8px; font-size: 0.72rem;">
                                     <i class="fa fa-trophy mr-1 text-warning"></i> Input Prestasi
                                 </a>
-                                <a href="{{ route('tahun-ajaran.index') }}"
-                                    class="btn btn-sm btn-outline-light flex-fill font-weight-bold"
-                                    style="border-radius: 8px; font-size: 0.72rem;">
-                                    <i class="fa fa-calendar mr-1"></i> Tahun Ajaran
-                                </a>
+                                @if ($isGlobalSuperAdminView)
+                                    <a href="{{ route('tahun-ajaran.index') }}"
+                                        class="btn btn-sm btn-outline-light flex-fill font-weight-bold"
+                                        style="border-radius: 8px; font-size: 0.72rem;">
+                                        <i class="fa fa-calendar mr-1"></i> Tahun Ajaran
+                                    </a>
+                                @else
+                                    <a href="{{ route('kelas.index') }}"
+                                        class="btn btn-sm btn-outline-light flex-fill font-weight-bold"
+                                        style="border-radius: 8px; font-size: 0.72rem;">
+                                        <i class="fa fa-chalkboard mr-1"></i> Kelola Kelas
+                                    </a>
+                                @endif
                             </div>
                         </div>
                     </div>
@@ -410,6 +449,7 @@
                 </div>
             </a>
 
+            @if ($activeDashboardJenjang === null || $activeDashboardJenjang === 'SD')
             <a href="{{ route('penilaian-rapor.index') }}" class="adm-dock-tile">
                 <span class="adm-dock-icon" style="background: #f5f3ff; color: #7c3aed;">
                     <i class="fa fa-award"></i>
@@ -419,6 +459,17 @@
                     <div class="adm-dock-sub">{{ number_format($operationalSummary['finalisasi_final']) }} finalisasi</div>
                 </div>
             </a>
+            @else
+            <a href="{{ route('titimangsa.index') }}" class="adm-dock-tile">
+                <span class="adm-dock-icon" style="background: #f5f3ff; color: #7c3aed;">
+                    <i class="fa fa-stamp"></i>
+                </span>
+                <div class="adm-dock-meta">
+                    <div class="adm-dock-title">Titimangsa Rapor</div>
+                    <div class="adm-dock-sub">Pengaturan kepala unit</div>
+                </div>
+            </a>
+            @endif
 
             <a href="{{ route('prestasi-siswa.index') }}" class="adm-dock-tile">
                 <span class="adm-dock-icon" style="background: #fef3c7; color: #d97706;">
@@ -459,9 +510,13 @@
                         {{ number_format($kelasSummary['total_kelas']) }} <span style="font-size: 0.85rem; font-weight: 600; color: #64748b;">Kelas</span>
                     </div>
                     <div class="wk-kpi-sub">
-                        <a href="{{ route('karyawan.index') }}" class="text-success font-weight-bold text-decoration-none">
-                            {{ number_format($totalKaryawan) }} Guru/Staf
-                        </a>
+                        @if ($isGlobalSuperAdminView)
+                            <a href="{{ route('karyawan.index') }}" class="text-success font-weight-bold text-decoration-none">
+                                {{ number_format($totalKaryawan) }} Guru/Staf
+                            </a>
+                        @else
+                            <span class="text-success font-weight-bold">{{ number_format($totalKaryawan) }} Guru/Staf</span>
+                        @endif
                         &bull; {{ number_format($kelasSummary['total_siswa_rombel']) }} siswa rombel
                     </div>
                 </div>
@@ -626,9 +681,11 @@
                             <h6 class="wk-surface-title">Kurikulum &amp; Periode Tahun Ajaran</h6>
                             <div class="text-muted small">{{ $totalTahunAjaran }} periode tersimpan</div>
                         </div>
-                        <a href="{{ route('tahun-ajaran.create') }}" class="adm-accent-btn">
-                            <i class="fa fa-plus"></i> Tambah Tahun Ajaran
-                        </a>
+                        @if ($isGlobalSuperAdminView)
+                            <a href="{{ route('tahun-ajaran.create') }}" class="adm-accent-btn">
+                                <i class="fa fa-plus"></i> Tambah Tahun Ajaran
+                            </a>
+                        @endif
                     </div>
 
                     <div class="adm-metric-strip">
@@ -636,10 +693,12 @@
                             <div class="small text-muted font-weight-bold" style="font-size: 0.66rem;">MATA PELAJARAN</div>
                             <div class="font-weight-bold text-slate-800" style="font-size: 1.05rem;">{{ number_format($operationalSummary['mapel_aktif']) }}</div>
                         </a>
+                        @if ($activeDashboardJenjang === null || $activeDashboardJenjang === 'SD')
                         <a href="{{ route('tujuan-pembelajaran.index') }}" class="adm-mini-metric">
                             <div class="small text-muted font-weight-bold" style="font-size: 0.66rem;">TUJUAN PEMBELAJARAN</div>
                             <div class="font-weight-bold text-slate-800" style="font-size: 1.05rem;">{{ number_format($operationalSummary['tp_aktif']) }}</div>
                         </a>
+                        @endif
                         <a href="{{ route('jadwal-pelajaran.index') }}" class="adm-mini-metric">
                             <div class="small text-muted font-weight-bold" style="font-size: 0.66rem;">JADWAL AKTIF</div>
                             <div class="font-weight-bold text-slate-800" style="font-size: 1.05rem;">{{ number_format($operationalSummary['jadwal_aktif']) }}</div>
@@ -657,7 +716,9 @@
                                     <th>Tahun Ajaran</th>
                                     <th>Semester</th>
                                     <th class="text-center">Status</th>
-                                    <th class="text-right">Aksi</th>
+                                    @if ($isGlobalSuperAdminView)
+                                        <th class="text-right">Aksi</th>
+                                    @endif
                                 </tr>
                             </thead>
                             <tbody>
@@ -676,11 +737,13 @@
                                                 <span class="badge badge-secondary px-2 py-1" style="font-size: 0.67rem;">Nonaktif</span>
                                             @endif
                                         </td>
-                                        <td class="text-right">
-                                            <a href="{{ route('tahun-ajaran.edit', $taItem) }}" class="adm-ghost-btn">
-                                                Edit
-                                            </a>
-                                        </td>
+                                        @if ($isGlobalSuperAdminView)
+                                            <td class="text-right">
+                                                <a href="{{ route('tahun-ajaran.edit', $taItem) }}" class="adm-ghost-btn">
+                                                    Edit
+                                                </a>
+                                            </td>
+                                        @endif
                                     </tr>
                                 @empty
                                     <tr>
@@ -776,7 +839,9 @@
                         <h6 class="wk-surface-title">Agenda &amp; Pengumuman</h6>
                         <div class="d-flex align-items-center" style="gap: 0.35rem;">
                             <a href="{{ route('agenda-sekolah.index') }}" class="adm-ghost-btn">Agenda</a>
-                            <a href="{{ route('pengumuman.index') }}" class="adm-ghost-btn">Pengumuman</a>
+                            @if ($isGlobalSuperAdminView)
+                                <a href="{{ route('pengumuman.index') }}" class="adm-ghost-btn">Pengumuman</a>
+                            @endif
                         </div>
                     </div>
 

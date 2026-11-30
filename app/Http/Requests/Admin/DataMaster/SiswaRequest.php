@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests\Admin\DataMaster;
 
+use App\Models\Admin\DataMaster\Sekolah;
 use App\Models\Admin\DataMaster\Siswa;
+use App\Support\Sqid;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -15,6 +17,17 @@ class SiswaRequest extends FormRequest
     public function authorize(): bool
     {
         return true;
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $rawSekolah = trim((string) $this->input('akademik_master_sekolah_id', ''));
+        if ($rawSekolah !== '') {
+            $decoded = ctype_digit($rawSekolah) && (int) $rawSekolah > 0
+                ? (int) $rawSekolah
+                : Sqid::decodeFor(Sekolah::class, $rawSekolah);
+            $this->merge(['akademik_master_sekolah_id' => $decoded]);
+        }
     }
 
     /**
@@ -34,6 +47,11 @@ class SiswaRequest extends FormRequest
                 'max:50',
                 'not_regex:/[\/\\\\]/',
                 Rule::unique('akademik_master_siswa', 'nis')->ignore($siswa?->getKey(), 'nis'),
+            ],
+            'akademik_master_sekolah_id' => [
+                'nullable',
+                'integer',
+                'exists:akademik_master_sekolah,id',
             ],
             'akademik_master_kelas_id' => [
                 'nullable',

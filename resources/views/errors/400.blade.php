@@ -2,13 +2,13 @@
 
 @section('title', '400 - Permintaan Tidak Valid')
 @section('code', '400')
-@section('badge', 'Status 400 • Bad Request')
+@section('badge', 'Status 400 • Permintaan Tidak Valid')
 
 @section('quote')
-Ketepatan dan integritas data adalah pondasi utama dalam pengelolaan kepegawaian yayasan yang profesional dan akuntabel.
+Ketepatan dan integritas data adalah fondasi utama dalam pengelolaan sarana prasarana dan layanan yayasan yang profesional serta akuntabel.
 @endsection
 
-@section('quote_author', 'Tata Kelola Data Yayasan Prima Insani')
+@section('quote_author', 'Tata Kelola Sistem Yayasan Prima Insani')
 
 @section('icon')
 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -19,11 +19,11 @@ Ketepatan dan integritas data adalah pondasi utama dalam pengelolaan kepegawaian
 @section('heading', 'Permintaan Tidak Valid')
 
 @section('description')
-{{ isset($exception) && $exception->getMessage() ? $exception->getMessage() : 'Server tidak dapat memproses permintaan ini karena parameter, format berkas, atau data formulir tidak sesuai format yang diharapkan.' }}
+{{ isset($exception) && $exception->getMessage() ? $exception->getMessage() : 'Server tidak dapat memproses permintaan ini karena parameter, format berkas, atau data formulir tidak sesuai dengan ketentuan sistem.' }}
 @endsection
 
 @section('hint_title', 'Validasi Parameter & Formulir')
 
 @section('hint')
-Coba muat ulang halaman, bersihkan cache peramban, atau pastikan format berkas dan isian data yang Anda kirim telah sesuai petunjuk.
+Coba muat ulang halaman, bersihkan cache peramban, atau pastikan format berkas dan isian data yang Anda kirim sudah sesuai petunjuk.
 @endsection

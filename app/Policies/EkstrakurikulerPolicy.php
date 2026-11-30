@@ -17,27 +17,27 @@ class EkstrakurikulerPolicy extends BasePolicy
 {
     public function viewAny(User $user): Response
     {
-        return Response::deny('Akses pengelolaan master ekstrakurikuler khusus Super Admin.');
+        return $this->allowIfAdminUnit($user, null, 'Akses pengelolaan master ekstrakurikuler khusus Super Admin atau Admin Unit.');
     }
 
     public function view(User $user, Ekstrakurikuler $ekstrakurikuler): Response
     {
-        return Response::deny('Akses detail master ekstrakurikuler khusus Super Admin.');
+        return $this->allowIfAdminUnit($user, $ekstrakurikuler, 'Master ekstrakurikuler ini berada di luar jenjang unit Anda.');
     }
 
     public function create(User $user): Response
     {
-        return Response::deny('Penambahan master ekstrakurikuler khusus Super Admin.');
+        return $this->allowIfAdminUnit($user, null, 'Penambahan master ekstrakurikuler khusus Super Admin atau Admin Unit.');
     }
 
     public function update(User $user, Ekstrakurikuler $ekstrakurikuler): Response
     {
-        return Response::deny('Pembaruan master ekstrakurikuler khusus Super Admin.');
+        return $this->allowIfAdminUnit($user, $ekstrakurikuler, 'Pembaruan master ekstrakurikuler ini berada di luar jenjang unit Anda.');
     }
 
     public function delete(User $user, Ekstrakurikuler $ekstrakurikuler): Response
     {
-        return Response::deny('Penghapusan master ekstrakurikuler khusus Super Admin.');
+        return $this->allowIfAdminUnit($user, $ekstrakurikuler, 'Penghapusan master ekstrakurikuler ini berada di luar jenjang unit Anda.');
     }
 
     public function viewPenilaian(User $user): Response

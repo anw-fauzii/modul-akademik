@@ -4,9 +4,7 @@ namespace App\Http\Controllers\Admin\DataMaster;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\DataMaster\KelasRequest;
-use App\Models\Admin\DataMaster\Karyawan;
 use App\Models\Admin\DataMaster\Kelas;
-use App\Models\Admin\DataMaster\TahunAjaran;
 use App\Services\Admin\DataMaster\KelasService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,7 +15,7 @@ class KelasController extends Controller
     public function __construct(
         protected KelasService $service
     ) {
-        $this->middleware('role:super admin');
+        $this->middleware('role:super admin|admin unit');
         $this->authorizeResource(Kelas::class, 'kelas');
     }
 
@@ -26,18 +24,15 @@ class KelasController extends Controller
      */
     public function index(Request $request): View
     {
-        return view('admin.dataMaster.kelas.index', $this->service->getIndexData($request->query()));
+        return view('admin.dataMaster.kelas.index', $this->service->getIndexData($request->query(), $request->user()));
     }
 
     /**
      * Menampilkan form tambah kelas baru.
      */
-    public function create(): View
+    public function create(Request $request): View
     {
-        return view('admin.dataMaster.kelas.create', [
-            'tahunAjaran' => TahunAjaran::orderByDesc('nama_tahun_ajaran')->get(),
-            'karyawan' => Karyawan::orderBy('nama_lengkap')->get(),
-        ]);
+        return view('admin.dataMaster.kelas.create', $this->service->getFormOptions($request->user()));
     }
 
     /**
@@ -53,7 +48,7 @@ class KelasController extends Controller
      */
     public function store(KelasRequest $request): RedirectResponse
     {
-        $this->service->store($request->validated());
+        $this->service->store($request->validated(), $request->user());
 
         return redirect()->route('kelas.index')
             ->with('success', 'Data Kelas berhasil disimpan.');
@@ -62,12 +57,11 @@ class KelasController extends Controller
     /**
      * Menampilkan form edit kelas.
      */
-    public function edit(Kelas $kelas): View
+    public function edit(Request $request, Kelas $kelas): View
     {
         return view('admin.dataMaster.kelas.edit', [
             'kelas' => $kelas,
-            'tahunAjaran' => TahunAjaran::orderByDesc('nama_tahun_ajaran')->get(),
-            'karyawan' => Karyawan::orderBy('nama_lengkap')->get(),
+            ...$this->service->getFormOptions($request->user(), (string) $kelas->jenjang_kelas),
         ]);
     }
 
@@ -76,7 +70,7 @@ class KelasController extends Controller
      */
     public function update(KelasRequest $request, Kelas $kelas): RedirectResponse
     {
-        $this->service->update($kelas, $request->validated());
+        $this->service->update($kelas, $request->validated(), $request->user());
 
         return redirect()->route('kelas.index')
             ->with('success', 'Data Kelas berhasil diperbarui.');

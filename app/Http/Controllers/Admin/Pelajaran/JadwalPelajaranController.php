@@ -16,7 +16,7 @@ class JadwalPelajaranController extends Controller
     public function __construct(
         protected JadwalPelajaranService $service
     ) {
-        $this->middleware('role:super admin');
+        $this->middleware('role:super admin|admin unit');
         $this->authorizeResource(JadwalPelajaran::class, 'jadwal_pelajaran');
         $this->middleware('can:toggleStatus,jadwal_pelajaran')->only(['toggleStatus']);
     }
@@ -35,7 +35,7 @@ class JadwalPelajaranController extends Controller
                 'hari',
                 'status',
                 'search',
-            ]))
+            ]), null, null, $request->user())
         );
     }
 
@@ -51,7 +51,7 @@ class JadwalPelajaranController extends Controller
                 'kelas_id',
                 'jam_pelajaran_id',
                 'hari',
-            ]))
+            ]), $request->user())
         );
     }
 
@@ -61,7 +61,7 @@ class JadwalPelajaranController extends Controller
     public function store(JadwalPelajaranRequest $request): RedirectResponse
     {
         $validated = $request->validated();
-        $this->service->store($validated);
+        $this->service->store($validated, $request->user());
 
         return redirect()->route('jadwal-pelajaran.index', Sqid::encodeQueryParams(array_filter([
             'tahun_ajaran_id' => $validated['akademik_master_tahun_ajaran_id'] ?? null,
@@ -72,11 +72,11 @@ class JadwalPelajaranController extends Controller
     /**
      * Menampilkan form edit jadwal pelajaran.
      */
-    public function edit(JadwalPelajaran $jadwalPelajaran): View
+    public function edit(Request $request, JadwalPelajaran $jadwalPelajaran): View
     {
         return view('admin.pelajaran.jadwalPelajaran.edit', [
             'jadwalPelajaran' => $jadwalPelajaran,
-            ...$this->service->getFormOptions(),
+            ...$this->service->getFormOptions([], $request->user()),
         ]);
     }
 
@@ -86,7 +86,7 @@ class JadwalPelajaranController extends Controller
     public function update(JadwalPelajaranRequest $request, JadwalPelajaran $jadwalPelajaran): RedirectResponse
     {
         $validated = $request->validated();
-        $this->service->update($jadwalPelajaran, $validated);
+        $this->service->update($jadwalPelajaran, $validated, $request->user());
 
         return redirect()->route('jadwal-pelajaran.index', Sqid::encodeQueryParams(array_filter([
             'tahun_ajaran_id' => $validated['akademik_master_tahun_ajaran_id'] ?? null,

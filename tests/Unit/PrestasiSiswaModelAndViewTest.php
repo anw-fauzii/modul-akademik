@@ -330,7 +330,7 @@ class PrestasiSiswaModelAndViewTest extends TestCase
         );
         $this->assertSame(
             'admin.prestasi.prestasiSiswa.edit',
-            $controller->edit($prestasi)->name()
+            $controller->edit(Request::create('/prestasi/prestasi-siswa/1/edit', 'GET'), $prestasi)->name()
         );
 
         $formRequest = PrestasiSiswaRequest::create('/prestasi/prestasi-siswa', 'POST', [

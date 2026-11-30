@@ -15,7 +15,7 @@ class MataPelajaranController extends Controller
     public function __construct(
         protected MataPelajaranService $service
     ) {
-        $this->middleware('role:super admin');
+        $this->middleware('role:super admin|admin unit');
         $this->authorizeResource(MataPelajaran::class, 'mata_pelajaran');
         $this->middleware('can:toggleStatus,mata_pelajaran')->only(['toggleStatus']);
     }
@@ -33,16 +33,16 @@ class MataPelajaranController extends Controller
                 'sifat',
                 'status',
                 'search',
-            ]))
+            ]), $request->user())
         );
     }
 
     /**
      * Menampilkan form tambah mata pelajaran baru.
      */
-    public function create(): View
+    public function create(Request $request): View
     {
-        return view('admin.pelajaran.mataPelajaran.create', $this->service->getFormOptions());
+        return view('admin.pelajaran.mataPelajaran.create', $this->service->getFormOptions($request->user()));
     }
 
     /**
@@ -50,7 +50,7 @@ class MataPelajaranController extends Controller
      */
     public function store(MataPelajaranRequest $request): RedirectResponse
     {
-        $this->service->store($request->validated());
+        $this->service->store($request->validated(), $request->user());
 
         return redirect()->route('mata-pelajaran.index')
             ->with('success', 'Data Mata Pelajaran berhasil disimpan.');
@@ -59,11 +59,11 @@ class MataPelajaranController extends Controller
     /**
      * Menampilkan form edit mata pelajaran.
      */
-    public function edit(MataPelajaran $mataPelajaran): View
+    public function edit(Request $request, MataPelajaran $mataPelajaran): View
     {
         return view('admin.pelajaran.mataPelajaran.edit', [
             'mataPelajaran' => $mataPelajaran,
-            ...$this->service->getFormOptions(),
+            ...$this->service->getFormOptions($request->user()),
         ]);
     }
 
@@ -72,7 +72,7 @@ class MataPelajaranController extends Controller
      */
     public function update(MataPelajaranRequest $request, MataPelajaran $mataPelajaran): RedirectResponse
     {
-        $this->service->update($mataPelajaran, $request->validated());
+        $this->service->update($mataPelajaran, $request->validated(), $request->user());
 
         return redirect()->route('mata-pelajaran.index')
             ->with('success', 'Data Mata Pelajaran berhasil diperbarui.');

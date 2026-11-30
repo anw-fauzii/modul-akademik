@@ -92,6 +92,7 @@ class SiswaModelAndViewTest extends TestCase
 
         $this->assertSame([
             'nis',
+            'akademik_master_sekolah_id',
             'akademik_master_kelas_id',
             'karyawan_nipy',
             'akademik_master_ekstrakuler_id',

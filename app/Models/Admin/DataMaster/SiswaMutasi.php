@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'akademik_master_tahun_ajaran_id',
     'kelas_asal_id',
     'kelas_tujuan_id',
+    'akademik_master_sekolah_id',
     'unit',
     'kategori',
     'status_sebelum',
@@ -95,6 +96,7 @@ class SiswaMutasi extends Model
         'tahunAjaran:id,nama_tahun_ajaran,semester,is_active',
         'kelasAsal:id,nama_kelas,jenjang_kelas,tingkatan_kelas',
         'kelasTujuan:id,nama_kelas,jenjang_kelas,tingkatan_kelas',
+        'sekolah:id,kode_unit,nama_sekolah,jenjang_kelas',
     ];
 
     /**
@@ -108,6 +110,7 @@ class SiswaMutasi extends Model
             'akademik_master_tahun_ajaran_id' => 'integer',
             'kelas_asal_id' => 'integer',
             'kelas_tujuan_id' => 'integer',
+            'akademik_master_sekolah_id' => 'integer',
             'tanggal_efektif' => 'date',
             'dibatalkan_at' => 'datetime',
             'dibatalkan_by_user_id' => 'integer',
@@ -222,6 +225,14 @@ class SiswaMutasi extends Model
     }
 
     /**
+     * Relasi ke Sekolah/Unit tempat transaksi mutasi dicatat.
+     */
+    public function sekolah(): BelongsTo
+    {
+        return $this->belongsTo(Sekolah::class, 'akademik_master_sekolah_id');
+    }
+
+    /**
      * Relasi ke pengguna pencatat transaksi mutasi.
      */
     public function createdBy(): BelongsTo
@@ -237,4 +248,3 @@ class SiswaMutasi extends Model
         return $this->belongsTo(User::class, 'dibatalkan_by_user_id');
     }
 }
-

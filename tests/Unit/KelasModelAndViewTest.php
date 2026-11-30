@@ -28,13 +28,14 @@ class KelasModelAndViewTest extends TestCase
         $this->assertSame([
             'id',
             'akademik_master_tahun_ajaran_id',
+            'akademik_master_sekolah_id',
             'karyawan_nipy',
             'pendamping_nipy',
             'tingkatan_kelas',
             'nama_kelas',
             'jenjang_kelas',
             'romawi',
-        ], array_slice($builder->getQuery()->columns, 0, 8));
+        ], array_slice($builder->getQuery()->columns, 0, 9));
 
         $this->assertStringContainsString('akademik_master_anggota_kelas', $sql);
         $this->assertStringContainsString('anggota_kelas_count', $sql);
@@ -411,21 +412,25 @@ class KelasModelAndViewTest extends TestCase
 
         $this->assertSame([
             'tahun_ajaran_id' => '10',
+            'sekolah_id' => '',
             'jenjang' => '',
         ], $service->resolveIndexFilters([], $activeTa));
 
         $this->assertSame([
             'tahun_ajaran_id' => '10',
+            'sekolah_id' => '',
             'jenjang' => 'SD',
         ], $service->resolveIndexFilters(['jenjang' => 'sd'], $activeTa));
 
         $this->assertSame([
             'tahun_ajaran_id' => 'all',
+            'sekolah_id' => '',
             'jenjang' => 'SMP',
         ], $service->resolveIndexFilters(['tahun_ajaran_id' => 'all', 'jenjang' => 'smp'], $activeTa));
 
         $this->assertSame([
             'tahun_ajaran_id' => 'all',
+            'sekolah_id' => '',
             'jenjang' => '',
         ], $service->resolveIndexFilters([], null));
 

@@ -11,6 +11,7 @@ use App\Http\Requests\Admin\Presensi\PresensiSiswaRequest;
 use App\Models\Admin\Presensi\PresensiSiswa;
 use App\Services\Admin\Presensi\FingerspotSyncService;
 use App\Services\Admin\Presensi\PresensiSiswaService;
+use App\Services\Admin\UnitScopeService;
 use App\Support\Sqid;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -26,7 +27,7 @@ class PresensiSiswaController extends Controller
         private readonly PresensiSiswaService $presensiSiswaService,
         private readonly ?FingerspotSyncService $fingerspotSyncService = null,
     ) {
-        $this->middleware('role:super admin');
+        $this->middleware('role:super admin|admin unit');
         $this->middleware('can:viewAny,'.PresensiSiswa::class)->only(['index', 'rekap', 'tahunan']);
         $this->middleware('can:create,'.PresensiSiswa::class)->only(['bulk', 'bulkStore']);
         $this->middleware('can:bulkDestroy,'.PresensiSiswa::class)->only(['bulkDestroy']);
@@ -40,10 +41,12 @@ class PresensiSiswaController extends Controller
      */
     public function index(Request $request): View
     {
+        $scopedKelas = app(UnitScopeService::class)->getScopedKelasOptionsForUser($request->user());
+
         return view(
             'admin.presensi.presensiSiswa.index',
             array_merge(
-                $this->presensiSiswaService->getIndexData($this->extractIndexFilters($request)),
+                $this->presensiSiswaService->getIndexData($this->extractIndexFilters($request), $scopedKelas),
                 ['fingerspotStatus' => $this->resolveFingerspotSyncService()->getConfigurationStatus()]
             )
         );
@@ -52,13 +55,14 @@ class PresensiSiswaController extends Controller
     /**
      * Menampilkan form edit presensi siswa.
      */
-    public function edit(PresensiSiswa $presensi_siswa): View
+    public function edit(Request $request, PresensiSiswa $presensi_siswa): View
     {
         $presensi_siswa->load(PresensiSiswa::MASTER_RELATIONS);
+        $scopedKelas = app(UnitScopeService::class)->getScopedKelasOptionsForUser($request->user());
 
         return view('admin.presensi.presensiSiswa.edit', array_merge(
             ['presensiSiswa' => $presensi_siswa],
-            $this->presensiSiswaService->getFormData(),
+            $this->presensiSiswaService->getFormData($scopedKelas),
         ));
     }
 
@@ -67,7 +71,7 @@ class PresensiSiswaController extends Controller
      */
     public function update(PresensiSiswaRequest $request, PresensiSiswa $presensi_siswa): RedirectResponse
     {
-        $this->presensiSiswaService->update($presensi_siswa, $request->validated());
+        $this->presensiSiswaService->update($presensi_siswa, $request->validated(), $request->user());
 
         return redirect()
             ->route('presensi-siswa.index')
@@ -94,7 +98,7 @@ class PresensiSiswaController extends Controller
         $validated = $request->validated();
         $kelasId = (int) $validated['kelas_id'];
         $tanggal = Carbon::parse($validated['tanggal'])->format('Y-m-d');
-        $deletedCount = $this->presensiSiswaService->deleteBulkByClassAndDate($kelasId, $tanggal);
+        $deletedCount = $this->presensiSiswaService->deleteBulkByClassAndDate($kelasId, $tanggal, $request->user());
 
         return $this->buildBulkDestroyRedirect($request, $kelasId, $tanggal, $deletedCount, 'presensi-siswa');
     }
@@ -106,8 +110,9 @@ class PresensiSiswaController extends Controller
     {
         $kelasId = $request->filled('kelas_id') ? (int) $request->query('kelas_id') : null;
         $tanggal = trim((string) $request->query('tanggal', now()->format('Y-m-d')));
+        $scopedKelas = app(UnitScopeService::class)->getScopedKelasOptionsForUser($request->user());
 
-        return view('admin.presensi.presensiSiswa.bulk', $this->presensiSiswaService->getBulkData($kelasId, $tanggal));
+        return view('admin.presensi.presensiSiswa.bulk', $this->presensiSiswaService->getBulkData($kelasId, $tanggal, $scopedKelas));
     }
 
     /**
@@ -116,7 +121,7 @@ class PresensiSiswaController extends Controller
     public function bulkStore(PresensiSiswaBulkRequest $request): RedirectResponse
     {
         $validated = $request->validated();
-        $savedCount = $this->presensiSiswaService->storeBulk($validated);
+        $savedCount = $this->presensiSiswaService->storeBulk($validated, $request->user());
         $bulan = Carbon::parse($validated['tanggal'])->format('Y-m');
 
         return redirect()
@@ -132,9 +137,11 @@ class PresensiSiswaController extends Controller
      */
     public function rekap(Request $request): View
     {
+        $scopedKelas = app(UnitScopeService::class)->getScopedKelasOptionsForUser($request->user());
+
         return view(
             'admin.presensi.presensiSiswa.rekap',
-            $this->presensiSiswaService->getRekapData($this->extractRekapFilters($request))
+            $this->presensiSiswaService->getRekapData($this->extractRekapFilters($request), $scopedKelas)
         );
     }
 
@@ -143,9 +150,11 @@ class PresensiSiswaController extends Controller
      */
     public function tahunan(Request $request): View
     {
+        $scopedKelas = app(UnitScopeService::class)->getScopedKelasOptionsForUser($request->user());
+
         return view(
             'admin.presensi.presensiSiswa.tahunan',
-            $this->presensiSiswaService->getTahunanData($this->extractTahunanFilters($request))
+            $this->presensiSiswaService->getTahunanData($this->extractTahunanFilters($request), $scopedKelas)
         );
     }
 

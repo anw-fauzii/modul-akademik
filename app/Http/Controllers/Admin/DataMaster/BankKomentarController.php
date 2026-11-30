@@ -17,7 +17,7 @@ class BankKomentarController extends Controller
     public function __construct(
         protected BankKomentarService $service
     ) {
-        $this->middleware('role:super admin');
+        $this->middleware('role:super admin|admin unit');
     }
 
     public function index(Request $request): View
@@ -33,7 +33,7 @@ class BankKomentarController extends Controller
                 'status',
                 'search',
                 'sort',
-            ]))
+            ]), $request->user())
         );
     }
 
@@ -41,7 +41,7 @@ class BankKomentarController extends Controller
     {
         $this->authorize('create', KomentarRapor::class);
 
-        $this->service->storeTemplateWali($request->validated());
+        $this->service->storeTemplateWali($request->validated(), $request->user());
 
         return redirect()
             ->route('bank-komentar.index', ['tab' => 'wali'])
@@ -52,7 +52,7 @@ class BankKomentarController extends Controller
     {
         $this->authorize('update', $komentarRapor);
 
-        $this->service->updateTemplateWali($komentarRapor, $request->validated());
+        $this->service->updateTemplateWali($komentarRapor, $request->validated(), $request->user());
 
         return redirect()
             ->route('bank-komentar.index', ['tab' => 'wali'])

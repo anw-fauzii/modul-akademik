@@ -2,6 +2,22 @@
 
 namespace Tests\Unit;
 
+use App\Http\Controllers\Admin\DataMaster\AnggotaJemputanController;
+use App\Http\Controllers\Admin\DataMaster\DaftarJilidController;
+use App\Http\Controllers\Admin\DataMaster\JemputanController;
+use App\Http\Controllers\Admin\DataMaster\KaryawanController;
+use App\Http\Controllers\Admin\DataMaster\SekolahController;
+use App\Http\Controllers\Admin\DataMaster\TahunAjaranController;
+use App\Http\Controllers\Admin\DataMaster\TargetCapaianController;
+use App\Http\Controllers\Admin\DataMaster\UnitScopeController;
+use App\Http\Controllers\Admin\DataPelengkap\BerkebutuhanKhususController;
+use App\Http\Controllers\Admin\DataPelengkap\JenjangPendidikanController;
+use App\Http\Controllers\Admin\DataPelengkap\PekerjaanController;
+use App\Http\Controllers\Admin\DataPelengkap\PenghasilanController;
+use App\Http\Controllers\Admin\DataPelengkap\TransportasiController;
+use App\Http\Controllers\Admin\Informasi\PengumumanController;
+use App\Http\Controllers\Admin\Pelajaran\KelompokPelajaranController;
+use App\Http\Controllers\Admin\Penilaian\FinalisasiController;
 use App\Http\Controllers\Auth\ConfirmPasswordController;
 use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\Auth\LoginController;
@@ -61,22 +77,50 @@ class ControllerRoleMiddlewareTest extends TestCase
         }
 
         sort($adminControllers);
-        $this->assertCount(32, $adminControllers);
+        $this->assertCount(37, $adminControllers);
+
+        $yayasanOnlyControllers = [
+            AnggotaJemputanController::class,
+            DaftarJilidController::class,
+            JemputanController::class,
+            KaryawanController::class,
+            SekolahController::class,
+            TahunAjaranController::class,
+            TargetCapaianController::class,
+            UnitScopeController::class,
+            BerkebutuhanKhususController::class,
+            JenjangPendidikanController::class,
+            PekerjaanController::class,
+            PenghasilanController::class,
+            TransportasiController::class,
+            PengumumanController::class,
+            KelompokPelajaranController::class,
+        ];
+
+        $multiRoleAdminControllers = [
+            FinalisasiController::class => 'role:super admin|admin unit|wali kelas|guru mapel sd|guru t2q',
+        ];
 
         foreach ($adminControllers as $controllerClass) {
             $controller = app()->make($controllerClass);
             $middlewares = collect($controller->getMiddleware())->pluck('middleware')->all();
 
+            $expectedMiddleware = match (true) {
+                isset($multiRoleAdminControllers[$controllerClass]) => $multiRoleAdminControllers[$controllerClass],
+                in_array($controllerClass, $yayasanOnlyControllers, true) => 'role:super admin',
+                default => 'role:super admin|admin unit',
+            };
+
             $this->assertContains(
-                'role:super admin',
+                $expectedMiddleware,
                 $middlewares,
-                "Controller {$controllerClass} wajib mendaftarkan middleware role:super admin di __construct()."
+                "Controller {$controllerClass} wajib mendaftarkan middleware {$expectedMiddleware} di __construct()."
             );
         }
 
         $homeMiddlewares = collect(app()->make(HomeController::class)->getMiddleware())->pluck('middleware')->all();
         $this->assertContains('auth', $homeMiddlewares);
-        $this->assertContains('role:super admin|wali kelas', $homeMiddlewares);
+        $this->assertContains('role:super admin|admin unit|wali kelas|guru mapel sd|guru t2q', $homeMiddlewares);
 
         $waliMiddlewares = collect(app()->make(WaliKelasDashboardController::class)->getMiddleware())->pluck('middleware')->all();
         $this->assertContains('role:super admin|wali kelas', $waliMiddlewares);

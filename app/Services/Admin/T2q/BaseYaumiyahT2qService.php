@@ -55,9 +55,9 @@ abstract class BaseYaumiyahT2qService
      * @param  array<string, mixed>  $input
      * @return array<string, mixed>
      */
-    public function getWorkspaceData(array $input = [], ?string $forcedGuruNipy = null): array
+    public function getWorkspaceData(array $input = [], ?string $forcedGuruNipy = null, ?array $scopedKelasIds = null): array
     {
-        $context = $this->resolveBaseContext($input, null, $forcedGuruNipy);
+        $context = $this->resolveBaseContext($input, $scopedKelasIds, $forcedGuruNipy);
         $masterOptions = $this->getMasterOptions();
 
         if ($context['activeTahunAjaran'] === null) {
@@ -184,7 +184,7 @@ abstract class BaseYaumiyahT2qService
      *
      * @param  array<int|string, array<string, mixed>>  $rows
      */
-    public function saveBatch(string $tanggal, array $rows, ?string $forcedGuruNipy = null): int
+    public function saveBatch(string $tanggal, array $rows, ?string $forcedGuruNipy = null, ?array $scopedKelasIds = null): int
     {
         $normalizedForcedNipy = $forcedGuruNipy !== null ? trim($forcedGuruNipy) : null;
         if ($normalizedForcedNipy === '') {
@@ -209,16 +209,17 @@ abstract class BaseYaumiyahT2qService
         $allowedIds = AnggotaT2q::query()
             ->whereIn('id', $candidateIds)
             ->forTahunAjaran($activeTahunAjaran->id)
+            ->when($scopedKelasIds !== null, static fn (Builder $query) => $query->forKelasIds($scopedKelasIds))
             ->when($normalizedForcedNipy !== null, static fn (Builder $query) => $query->forKaryawan($normalizedForcedNipy))
             ->pluck('id')
             ->map(static fn ($id): int => (int) $id)
             ->flip()
             ->all();
 
-        if ($normalizedForcedNipy !== null) {
+        if ($normalizedForcedNipy !== null || $scopedKelasIds !== null) {
             foreach ($candidateIds as $candidateId) {
                 if (! isset($allowedIds[$candidateId])) {
-                    abort(403, 'Anda hanya dapat mencatat setoran Yaumiyah T2Q untuk siswa bimbingan Anda pada Tahun Ajaran aktif.');
+                    abort(403, 'Anda hanya dapat mencatat setoran Yaumiyah T2Q untuk siswa bimbingan atau unit sekolah yang Anda kelola.');
                 }
             }
         }

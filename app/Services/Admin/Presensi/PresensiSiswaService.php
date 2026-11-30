@@ -8,7 +8,9 @@ use App\Models\Admin\DataMaster\TahunAjaran;
 use App\Models\Admin\Penilaian\PenilaianFinalisasi;
 use App\Models\Admin\Penilaian\PeriodeTp;
 use App\Models\Admin\Presensi\PresensiSiswa;
+use App\Models\User;
 use App\Services\Admin\Penilaian\PenilaianFinalisasiService;
+use App\Services\Admin\UnitScopeService;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
 use Illuminate\Database\Eloquent\Builder;
@@ -141,11 +143,12 @@ class PresensiSiswaService
      *
      * @param  array<string, mixed>  $data
      */
-    public function update(PresensiSiswa $presensiSiswa, array $data): PresensiSiswa
+    public function update(PresensiSiswa $presensiSiswa, array $data, ?User $user = null): PresensiSiswa
     {
-        $presensiSiswa->loadMissing('anggotaKelas.kelas:id,akademik_master_tahun_ajaran_id');
+        $presensiSiswa->loadMissing('anggotaKelas.kelas:id,akademik_master_tahun_ajaran_id,akademik_master_sekolah_id,jenjang_kelas');
         $origKelas = $presensiSiswa->anggotaKelas?->kelas;
         if ($origKelas !== null) {
+            app(UnitScopeService::class)->authorizeSekolahId($user, $origKelas->akademik_master_sekolah_id, $origKelas->jenjang_kelas);
             $this->finalisasiService->assertPresensiEditable(
                 (int) $origKelas->akademik_master_tahun_ajaran_id,
                 (int) $origKelas->id,
@@ -156,9 +159,10 @@ class PresensiSiswaService
         $normalized = $this->normalizePayload($data);
         $targetAnggota = (int) ($normalized['anggota_kelas_id'] ?? 0) === (int) $presensiSiswa->anggota_kelas_id
             ? $presensiSiswa->anggotaKelas
-            : AnggotaKelas::query()->with('kelas:id,akademik_master_tahun_ajaran_id')->find($normalized['anggota_kelas_id']);
+            : AnggotaKelas::query()->with('kelas:id,akademik_master_tahun_ajaran_id,akademik_master_sekolah_id,jenjang_kelas')->find($normalized['anggota_kelas_id']);
 
         if ($targetAnggota?->kelas !== null) {
+            app(UnitScopeService::class)->authorizeSekolahId($user, $targetAnggota->kelas->akademik_master_sekolah_id, $targetAnggota->kelas->jenjang_kelas);
             $this->finalisasiService->assertPresensiEditable(
                 (int) $targetAnggota->kelas->akademik_master_tahun_ajaran_id,
                 (int) $targetAnggota->kelas->id,
@@ -247,7 +251,7 @@ class PresensiSiswaService
      *
      * @param  array<string, mixed>  $data
      */
-    public function storeBulk(array $data): int
+    public function storeBulk(array $data, ?User $user = null): int
     {
         $tanggal = $this->resolveDate((string) ($data['tanggal'] ?? ''));
         $now = now();
@@ -284,11 +288,13 @@ class PresensiSiswaService
 
             if ($kelasIds !== []) {
                 $kelasRows = Kelas::query()
-                    ->select(['id', 'akademik_master_tahun_ajaran_id'])
+                    ->select(['id', 'akademik_master_tahun_ajaran_id', 'akademik_master_sekolah_id', 'jenjang_kelas'])
                     ->whereIn('id', $kelasIds)
                     ->get();
 
+                $unitScope = app(UnitScopeService::class);
                 foreach ($kelasRows as $kelasRow) {
+                    $unitScope->authorizeSekolahId($user, $kelasRow->akademik_master_sekolah_id, $kelasRow->jenjang_kelas);
                     $this->finalisasiService->assertPresensiEditable(
                         (int) $kelasRow->akademik_master_tahun_ajaran_id,
                         (int) $kelasRow->id,
@@ -312,15 +318,18 @@ class PresensiSiswaService
     /**
      * Menghapus seluruh catatan presensi siswa berdasarkan kelas dan tanggal tertentu.
      */
-    public function deleteBulkByClassAndDate(int $kelasId, string $tanggal): int
+    public function deleteBulkByClassAndDate(int $kelasId, string $tanggal, ?User $user = null): int
     {
         if ($kelasId <= 0) {
             return 0;
         }
 
         $normalizedDate = $this->resolveDate($tanggal);
-        $kelasRow = Kelas::query()->select(['id', 'akademik_master_tahun_ajaran_id'])->find($kelasId);
+        $kelasRow = Kelas::query()
+            ->select(['id', 'akademik_master_tahun_ajaran_id', 'akademik_master_sekolah_id', 'jenjang_kelas'])
+            ->find($kelasId);
         if ($kelasRow !== null) {
+            app(UnitScopeService::class)->authorizeSekolahId($user, $kelasRow->akademik_master_sekolah_id, $kelasRow->jenjang_kelas);
             $this->finalisasiService->assertPresensiEditable(
                 (int) $kelasRow->akademik_master_tahun_ajaran_id,
                 (int) $kelasRow->id,

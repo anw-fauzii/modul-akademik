@@ -194,8 +194,8 @@ class TitimangsaModelAndViewTest extends TestCase
         $controller = new TitimangsaController($service);
 
         $indexView = $controller->index(Request::create('/data-master/titimangsa', 'GET'));
-        $createView = $controller->create();
-        $editView = $controller->edit($titimangsaGrade6);
+        $createView = $controller->create(Request::create('/data-master/titimangsa/create', 'GET'));
+        $editView = $controller->edit(Request::create('/data-master/titimangsa/1/edit', 'GET'), $titimangsaGrade6);
 
         $this->assertSame('admin.dataMaster.titimangsa.index', $indexView->name());
         $this->assertSame('admin.dataMaster.titimangsa.create', $createView->name());

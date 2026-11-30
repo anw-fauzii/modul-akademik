@@ -3,18 +3,22 @@
 namespace App\Policies;
 
 use App\Models\User;
+use App\Services\Admin\UnitScopeService;
 use App\Services\WaliKelas\WaliKelasScopeService;
 use Illuminate\Auth\Access\Response;
+use Illuminate\Database\Eloquent\Model;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 /**
  * Policy dasar aplikasi:
  * - Role super admin memiliki akses penuh pada seluruh modul (checked once in before()).
- * - Policy domain lainnya mendelegasikan aturan cakupan ke WaliKelasScopeService (DRY & anti-N+1).
+ * - Policy domain lainnya mendelegasikan aturan cakupan ke UnitScopeService / WaliKelasScopeService (DRY & anti-N+1).
  */
 abstract class BasePolicy
 {
     public const string ROLE_SUPER_ADMIN = 'super admin';
+
+    public const string ROLE_ADMIN_UNIT = 'admin unit';
 
     public const string ROLE_WALI_KELAS = 'wali kelas';
 
@@ -29,6 +33,11 @@ abstract class BasePolicy
         }
 
         return null;
+    }
+
+    protected function isAdminUnit(User $user): bool
+    {
+        return ! $user->hasRole(self::ROLE_SUPER_ADMIN) && $user->hasRole(self::ROLE_ADMIN_UNIT);
     }
 
     protected function isWaliKelas(User $user): bool
@@ -67,6 +76,27 @@ abstract class BasePolicy
         return $this->isGuruPengajar($user)
             ? Response::allow()
             : Response::deny($deniedMessage);
+    }
+
+    protected function unitScopeService(): UnitScopeService
+    {
+        return app(UnitScopeService::class);
+    }
+
+    protected function allowIfAdminUnit(
+        User $user,
+        ?Model $model = null,
+        string $deniedMessage = 'Akses ditolak. Fitur ini khusus Super Admin atau Admin Unit.'
+    ): Response {
+        if (! $this->isAdminUnit($user)) {
+            return Response::deny($deniedMessage);
+        }
+
+        if ($model !== null && ! $this->unitScopeService()->authorizeModelForAdminUnit($user, $model)) {
+            return Response::deny($deniedMessage);
+        }
+
+        return Response::allow();
     }
 
     protected function scopeService(): WaliKelasScopeService

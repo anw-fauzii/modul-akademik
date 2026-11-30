@@ -18,6 +18,7 @@ use App\Models\Admin\DataMaster\SiswaMutasi;
 use App\Models\Admin\DataMaster\TahunAjaran;
 use App\Models\Admin\DataMaster\TargetCapaian;
 use App\Models\Admin\DataMaster\Titimangsa;
+use App\Models\Admin\DataMaster\UserUnitScope;
 use App\Models\Admin\DataPelengkap\BerkebutuhanKhusus;
 use App\Models\Admin\DataPelengkap\JenjangPendidikan;
 use App\Models\Admin\DataPelengkap\Pekerjaan;
@@ -40,6 +41,7 @@ use App\Models\Admin\Prestasi\PrestasiSiswa;
 use App\Models\Admin\T2q\YaumiyahTahfizh;
 use App\Models\Admin\T2q\YaumiyahTahsin;
 use App\Models\Admin\TujuanPembelajaran\TujuanPembelajaran;
+use App\Models\User;
 use App\Support\Sqids\SqidsCodec;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
@@ -95,6 +97,8 @@ final class Sqid
         36 => CatatanRaporWali::class,
         37 => KomentarRapor::class,
         38 => KomentarT2q::class,
+        39 => UserUnitScope::class,
+        40 => User::class,
     ];
 
     /**
@@ -135,6 +139,9 @@ final class Sqid
         'siswa_mutasi_id' => SiswaMutasi::class,
         'kelas_asal_id' => Kelas::class,
         'kelas_tujuan_id' => Kelas::class,
+        'sekolah_id' => Sekolah::class,
+        'akademik_master_sekolah_id' => Sekolah::class,
+        'user_id' => User::class,
     ];
 
     /**

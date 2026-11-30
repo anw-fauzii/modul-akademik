@@ -250,7 +250,7 @@ class FingerspotSyncTest extends TestCase
 
         $middlewares = collect($controller->getMiddleware());
         $this->assertTrue($middlewares->contains(
-            static fn (array $m): bool => ($m['middleware'] ?? '') === 'role:super admin'
+            static fn (array $m): bool => ($m['middleware'] ?? '') === 'role:super admin|admin unit'
         ));
         $this->assertTrue($middlewares->contains(
             static fn (array $m): bool => ($m['middleware'] ?? '') === 'can:syncFingerspot,'.PresensiSiswa::class

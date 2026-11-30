@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 
 #[Fillable([
     'akademik_master_tahun_ajaran_id',
+    'akademik_master_sekolah_id',
     'karyawan_nipy',
     'pendamping_nipy',
     'tingkatan_kelas',
@@ -76,12 +77,28 @@ class Kelas extends Model
         });
     }
 
+    protected function casts(): array
+    {
+        return [
+            'akademik_master_tahun_ajaran_id' => 'integer',
+            'akademik_master_sekolah_id' => 'integer',
+        ];
+    }
+
     /**
      * Relasi ke Tahun Ajaran.
      */
     public function tahunAjaran(): BelongsTo
     {
         return $this->belongsTo(TahunAjaran::class, 'akademik_master_tahun_ajaran_id');
+    }
+
+    /**
+     * Relasi ke Identitas Unit / Sekolah.
+     */
+    public function sekolah(): BelongsTo
+    {
+        return $this->belongsTo(Sekolah::class, 'akademik_master_sekolah_id');
     }
 
     /**

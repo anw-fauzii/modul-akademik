@@ -7,11 +7,13 @@
 @section('content')
     @php
         $titimangsa = $titimangsa ?? collect();
-        $filters = $filters ?? ['tahun_ajaran_id' => '', 'jenjang_kelas' => '', 'periode' => ''];
+        $filters = $filters ?? ['tahun_ajaran_id' => '', 'sekolah_id' => '', 'jenjang_kelas' => '', 'periode' => ''];
         $tahunAjaranOptions = $tahunAjaranOptions ?? collect();
+        $sekolahOptions = $sekolahOptions ?? collect();
         $jenjangOptions = $jenjangOptions ?? \App\Models\Admin\DataMaster\Titimangsa::JENJANG_OPTIONS;
         $periodeOptions = $periodeOptions ?? \App\Models\Admin\DataMaster\Titimangsa::PERIODE_OPTIONS;
         $hasActiveFilter = ($filters['tahun_ajaran_id'] ?? '') !== ''
+            || ($filters['sekolah_id'] ?? '') !== ''
             || ($filters['jenjang_kelas'] ?? '') !== ''
             || ($filters['periode'] ?? '') !== '';
     @endphp
@@ -57,7 +59,7 @@
         <div class="main-card card mb-3 shadow-sm border-0" style="border-radius: 12px;">
             <div class="card-body py-3">
                 <form method="GET" action="{{ route('titimangsa.index') }}" class="row align-items-end">
-                    <div class="col-md-4 mb-2 mb-md-0">
+                    <div class="col-md-3 mb-2 mb-md-0">
                         <label for="filter_tahun_ajaran_id" class="small font-weight-bold text-muted mb-1">Tahun Ajaran</label>
                         <select name="tahun_ajaran_id" id="filter_tahun_ajaran_id" class="form-control form-control-sm">
                             <option value="">Semua Tahun Ajaran</option>
@@ -70,6 +72,18 @@
                     </div>
 
                     <div class="col-md-3 mb-2 mb-md-0">
+                        <label for="filter_sekolah_id" class="small font-weight-bold text-muted mb-1">Unit Sekolah</label>
+                        <select name="sekolah_id" id="filter_sekolah_id" class="form-control form-control-sm">
+                            <option value="">Semua Unit</option>
+                            @foreach ($sekolahOptions as $sekolahItem)
+                                <option value="{{ $sekolahItem->sqid }}" @selected((string) ($filters['sekolah_id'] ?? '') === (string) $sekolahItem->id)>
+                                    {{ $sekolahItem->display_label }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div class="col-md-2 mb-2 mb-md-0">
                         <label for="filter_jenjang_kelas" class="small font-weight-bold text-muted mb-1">Jenjang</label>
                         <select name="jenjang_kelas" id="filter_jenjang_kelas" class="form-control form-control-sm">
                             <option value="">Semua Jenjang</option>
@@ -81,7 +95,7 @@
                         </select>
                     </div>
 
-                    <div class="col-md-3 mb-2 mb-md-0">
+                    <div class="col-md-2 mb-2 mb-md-0">
                         <label for="filter_periode" class="small font-weight-bold text-muted mb-1">Periode Rapor</label>
                         <select name="periode" id="filter_periode" class="form-control form-control-sm">
                             <option value="">Semua Periode</option>
@@ -131,6 +145,7 @@
                             @foreach ($titimangsa as $item)
                                 @php
                                     $ta = $item->relationLoaded('tahunAjaran') ? $item->tahunAjaran : null;
+                                    $sekolah = $item->relationLoaded('sekolah') ? $item->sekolah : null;
                                     $kepsek = $item->relationLoaded('kepalaSekolah') ? $item->kepalaSekolah : null;
                                 @endphp
                                 <tr>
@@ -152,8 +167,11 @@
                                     </td>
                                     <td class="text-center">
                                         <span class="badge {{ $item->jenjang_badge_class }} px-2 py-1" style="font-size: 0.75rem;">
-                                            {{ strtoupper((string) $item->jenjang_kelas) }}
+                                            {{ strtoupper((string) ($sekolah?->kode_unit ?: $item->jenjang_kelas)) }}
                                         </span>
+                                        @if ($sekolah)
+                                            <div class="small text-muted mt-1">{{ $sekolah->nama_sekolah }}</div>
+                                        @endif
                                     </td>
                                     <td>
                                         @if ($item->is_specific_tingkatan)

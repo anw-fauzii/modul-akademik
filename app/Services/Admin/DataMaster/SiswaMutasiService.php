@@ -8,6 +8,7 @@ use App\Models\Admin\DataMaster\SiswaMutasi;
 use App\Models\Admin\DataMaster\TahunAjaran;
 use App\Models\Admin\Penilaian\PenilaianFinalisasi;
 use App\Models\User;
+use App\Services\Admin\UnitScopeService;
 use App\Support\Sqid;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -31,8 +32,16 @@ class SiswaMutasiService
 
     public function __construct(
         protected SiswaService $siswaService,
-        protected AnggotaKelasService $anggotaKelasService
-    ) {}
+        protected AnggotaKelasService $anggotaKelasService,
+        protected ?UnitScopeService $unitScopeService = null
+    ) {
+        $this->unitScopeService ??= app(UnitScopeService::class);
+    }
+
+    private function scopeService(): UnitScopeService
+    {
+        return $this->unitScopeService ??= app(UnitScopeService::class);
+    }
 
     /**
      * Menormalisasi input filter halaman indeks Mutasi & Kelulusan.
@@ -105,7 +114,7 @@ class SiswaMutasiService
      *     by_unit: array<string, int>
      * }
      */
-    public function getStatistics(array $filters = []): array
+    public function getStatistics(array $filters = [], ?User $actor = null): array
     {
         $empty = [
             'total_aktif' => 0,
@@ -122,7 +131,17 @@ class SiswaMutasiService
             return $empty;
         }
 
+        $unitContext = $this->scopeService()->resolveContext($actor);
+        $activeSekolahId = $unitContext['activeSekolahId'];
+        if ($activeSekolahId === UnitScopeService::EMPTY_SCOPE_SENTINEL) {
+            return $empty;
+        }
+
         $query = DB::table('akademik_siswa_mutasi')
+            ->when(
+                $activeSekolahId !== null && $activeSekolahId > 0,
+                static fn ($q) => $q->where('akademik_master_sekolah_id', $activeSekolahId)
+            )
             ->selectRaw("
                 COALESCE(NULLIF(TRIM(unit), ''), 'Lainnya') AS unit_key,
                 SUM(CASE WHEN dibatalkan_at IS NULL THEN 1 ELSE 0 END) AS total_aktif,
@@ -188,7 +207,7 @@ class SiswaMutasiService
      *     unitOptions: list<string>
      * }
      */
-    public function getFilterOptions(): array
+    public function getFilterOptions(?User $actor = null): array
     {
         $tahunAjaranOptions = TahunAjaran::query()
             ->select(['id', 'nama_tahun_ajaran', 'semester', 'is_active'])
@@ -197,9 +216,13 @@ class SiswaMutasiService
             ->orderByDesc('semester')
             ->get();
 
-        $unitList = Kelas::query()
-            ->whereNotNull('jenjang_kelas')
-            ->where('jenjang_kelas', '!=', '')
+        $unitList = $this->scopeService()
+            ->scopeBySekolah(
+                Kelas::query()
+                    ->whereNotNull('jenjang_kelas')
+                    ->where('jenjang_kelas', '!=', ''),
+                $actor
+            )
             ->distinct()
             ->pluck('jenjang_kelas')
             ->map(static fn (mixed $value): string => strtoupper(trim((string) $value)))
@@ -247,16 +270,16 @@ class SiswaMutasiService
      *     kategoriOptions: array<string, string>
      * }
      */
-    public function getIndexData(array $input): array
+    public function getIndexData(array $input, ?User $actor = null): array
     {
         $filters = $this->normalizeFilters($input);
-        $options = $this->getFilterOptions();
-        $statistics = $this->getStatistics($filters);
+        $options = $this->getFilterOptions($actor);
+        $statistics = $this->getStatistics($filters, $actor);
 
         $mutasiList = new Collection;
 
         if ($filters['hasActiveFilter'] && Schema::hasTable('akademik_siswa_mutasi')) {
-            $mutasiList = $this->buildFilteredQuery($filters)
+            $mutasiList = $this->buildFilteredQuery($filters, $actor)
                 ->terbaru()
                 ->get();
         }
@@ -285,7 +308,7 @@ class SiswaMutasiService
      *     finalisasiSummary: array{is_sd: bool, mapel_final_count: int}
      * }
      */
-    public function getKelulusanFormData(array $input = []): array
+    public function getKelulusanFormData(array $input = [], ?User $actor = null): array
     {
         $tahunAjaranOptions = TahunAjaran::query()
             ->select(['id', 'nama_tahun_ajaran', 'semester', 'is_active'])
@@ -302,9 +325,13 @@ class SiswaMutasiService
 
         $kelasOptions = new Collection;
         if ($selectedTahunAjaranId !== null) {
-            $kelasOptions = Kelas::query()
-                ->select(['id', 'akademik_master_tahun_ajaran_id', 'nama_kelas', 'jenjang_kelas', 'tingkatan_kelas'])
-                ->where('akademik_master_tahun_ajaran_id', $selectedTahunAjaranId)
+            $kelasOptions = $this->scopeService()
+                ->scopeBySekolah(
+                    Kelas::query()
+                        ->select(['id', 'akademik_master_tahun_ajaran_id', 'akademik_master_sekolah_id', 'nama_kelas', 'jenjang_kelas', 'tingkatan_kelas'])
+                        ->where('akademik_master_tahun_ajaran_id', $selectedTahunAjaranId),
+                    $actor
+                )
                 ->orderByDesc('tingkatan_kelas')
                 ->orderBy('jenjang_kelas')
                 ->orderBy('nama_kelas')
@@ -373,7 +400,7 @@ class SiswaMutasiService
      *     activeStudents: Collection<int, Siswa>
      * }
      */
-    public function getMutasiKeluarFormOptions(): array
+    public function getMutasiKeluarFormOptions(?User $actor = null): array
     {
         $tahunAjaranOptions = TahunAjaran::query()
             ->select(['id', 'nama_tahun_ajaran', 'semester', 'is_active'])
@@ -384,18 +411,26 @@ class SiswaMutasiService
 
         $activeTa = $tahunAjaranOptions->firstWhere('is_active', true) ?? $tahunAjaranOptions->first();
 
-        $kelasOptions = Kelas::query()
-            ->select(['id', 'akademik_master_tahun_ajaran_id', 'nama_kelas', 'jenjang_kelas', 'tingkatan_kelas'])
-            ->with(['tahunAjaran:id,nama_tahun_ajaran,semester,is_active'])
+        $kelasOptions = $this->scopeService()
+            ->scopeBySekolah(
+                Kelas::query()
+                    ->select(['id', 'akademik_master_tahun_ajaran_id', 'akademik_master_sekolah_id', 'nama_kelas', 'jenjang_kelas', 'tingkatan_kelas'])
+                    ->with(['tahunAjaran:id,nama_tahun_ajaran,semester,is_active']),
+                $actor
+            )
             ->orderBy('jenjang_kelas')
             ->orderBy('tingkatan_kelas')
             ->orderBy('nama_kelas')
             ->get();
 
-        $activeStudents = Siswa::query()
-            ->select(['nis', 'akademik_master_kelas_id', 'nama_lengkap', 'jenis_kelamin', 'status'])
-            ->active()
-            ->with(['kelas:id,nama_kelas,jenjang_kelas,akademik_master_tahun_ajaran_id'])
+        $activeStudents = $this->scopeService()
+            ->scopeSiswaQuery(
+                Siswa::query()
+                    ->select(['nis', 'akademik_master_sekolah_id', 'akademik_master_kelas_id', 'nama_lengkap', 'jenis_kelamin', 'status'])
+                    ->active()
+                    ->with(['kelas:id,nama_kelas,jenjang_kelas,akademik_master_tahun_ajaran_id,akademik_master_sekolah_id']),
+                $actor
+            )
             ->orderBy('nama_lengkap')
             ->get();
 
@@ -413,7 +448,7 @@ class SiswaMutasiService
      *
      * @return array<string, mixed>
      */
-    public function getMutasiMasukFormOptions(): array
+    public function getMutasiMasukFormOptions(?User $actor = null): array
     {
         $tahunAjaranOptions = TahunAjaran::query()
             ->select(['id', 'nama_tahun_ajaran', 'semester', 'is_active'])
@@ -424,7 +459,7 @@ class SiswaMutasiService
 
         $activeTa = $tahunAjaranOptions->firstWhere('is_active', true) ?? $tahunAjaranOptions->first();
 
-        return array_merge($this->siswaService->getFormOptions(), [
+        return array_merge($this->siswaService->getFormOptions($actor), [
             'tahunAjaranOptions' => $tahunAjaranOptions,
             'activeTahunAjaranId' => $activeTa !== null ? (int) $activeTa->id : null,
         ]);
@@ -441,7 +476,7 @@ class SiswaMutasiService
         $kelasId = (int) $data['kelas_id'];
 
         $kelas = Kelas::query()
-            ->select(['id', 'akademik_master_tahun_ajaran_id', 'nama_kelas', 'jenjang_kelas'])
+            ->select(['id', 'akademik_master_tahun_ajaran_id', 'akademik_master_sekolah_id', 'nama_kelas', 'jenjang_kelas'])
             ->find($kelasId);
 
         if ($kelas === null || (int) $kelas->akademik_master_tahun_ajaran_id !== $tahunAjaranId) {
@@ -449,6 +484,8 @@ class SiswaMutasiService
                 'kelas_id' => ['Kelas yang dipilih tidak berada pada Tahun Ajaran kelulusan tersebut.'],
             ]);
         }
+
+        $this->scopeService()->authorizeSekolahId($actor, $kelas->akademik_master_sekolah_id, $kelas->jenjang_kelas);
 
         return $this->executeBatchStatusTransition(
             $data['siswa_nis'] ?? [],
@@ -508,25 +545,30 @@ class SiswaMutasiService
             $siswaPayload['jenis_pendaftaran'] = $siswaPayload['jenis_pendaftaran'] ?: 'Pindahan';
             $siswaPayload['akademik_master_kelas_id'] = $kelasTujuanId;
 
-            $siswa = $this->siswaService->store($siswaPayload, $avatarFile);
+            $siswa = $this->siswaService->store($siswaPayload, $avatarFile, $actor);
 
             $unit = null;
+            $sekolahId = $siswa->akademik_master_sekolah_id !== null ? (int) $siswa->akademik_master_sekolah_id : null;
             if ($kelasTujuanId !== null) {
                 $this->anggotaKelasService->store([
                     'siswa_nis' => [$siswa->nis],
                     'akademik_master_kelas_id' => $kelasTujuanId,
                     'pendaftaran' => 'Pindahan',
-                ]);
+                ], $actor);
 
                 $kelasTujuan = Kelas::query()
-                    ->select(['id', 'jenjang_kelas'])
+                    ->select(['id', 'akademik_master_sekolah_id', 'jenjang_kelas'])
                     ->find($kelasTujuanId);
                 $unit = $this->normalizeUnitFromKelas($kelasTujuan);
+                $sekolahId ??= $kelasTujuan?->akademik_master_sekolah_id;
             }
+
+            $sekolahId ??= $this->scopeService()->resolveWritableSekolahId($actor, $data['akademik_master_sekolah_id'] ?? null, $unit);
 
             return SiswaMutasi::create([
                 'siswa_nis' => $siswa->nis,
                 'akademik_master_tahun_ajaran_id' => (int) $data['akademik_master_tahun_ajaran_id'],
+                'akademik_master_sekolah_id' => $sekolahId,
                 'kelas_asal_id' => null,
                 'kelas_tujuan_id' => $kelasTujuanId,
                 'unit' => $unit,
@@ -651,10 +693,10 @@ class SiswaMutasiService
             $actor
         ): int {
             $students = Siswa::query()
-                ->select(['nis', 'akademik_master_kelas_id', 'nama_lengkap', 'status'])
+                ->select(['nis', 'akademik_master_sekolah_id', 'akademik_master_kelas_id', 'nama_lengkap', 'status'])
                 ->whereIn('nis', $normalizedNisList)
                 ->lockForUpdate()
-                ->with(['kelas:id,nama_kelas,jenjang_kelas,akademik_master_tahun_ajaran_id'])
+                ->with(['kelas:id,nama_kelas,jenjang_kelas,akademik_master_tahun_ajaran_id,akademik_master_sekolah_id'])
                 ->get()
                 ->keyBy('nis');
 
@@ -668,6 +710,10 @@ class SiswaMutasiService
             foreach ($normalizedNisList as $nis) {
                 /** @var Siswa $student */
                 $student = $students->get($nis);
+                $studentSekolahId = $student->akademik_master_sekolah_id ?? $student->kelas?->akademik_master_sekolah_id ?? $fallbackKelas?->akademik_master_sekolah_id;
+                $studentJenjang = $student->kelas?->jenjang_kelas ?? $fallbackKelas?->jenjang_kelas;
+                $this->scopeService()->authorizeSekolahId($actor, $studentSekolahId, $studentJenjang);
+
                 if ($student->status !== Siswa::STATUS_AKTIF) {
                     $nonActiveLabels[] = $student->nama_lengkap.' ('.$student->nis.' - '.$student->status.')';
                 }
@@ -687,13 +733,18 @@ class SiswaMutasiService
                 /** @var Siswa $student */
                 $student = $students->get($nis);
                 $kelasAsal = $student->kelas ?? $fallbackKelas;
+                $unit = $this->normalizeUnitFromKelas($kelasAsal);
+                $resolvedSekolahId = $student->akademik_master_sekolah_id
+                    ?? $kelasAsal?->akademik_master_sekolah_id
+                    ?? $this->scopeService()->resolveWritableSekolahId($actor, null, $unit);
 
                 $rows[] = [
                     'siswa_nis' => $nis,
                     'akademik_master_tahun_ajaran_id' => $meta['akademik_master_tahun_ajaran_id'] ?? null,
+                    'akademik_master_sekolah_id' => $resolvedSekolahId,
                     'kelas_asal_id' => $student->akademik_master_kelas_id ?? $fallbackKelas?->id,
                     'kelas_tujuan_id' => null,
-                    'unit' => $this->normalizeUnitFromKelas($kelasAsal),
+                    'unit' => $unit,
                     'kategori' => $kategori,
                     'status_sebelum' => $student->status,
                     'status_sesudah' => $targetStatus,
@@ -730,13 +781,14 @@ class SiswaMutasiService
      * @param  array<string, mixed>  $filters
      * @return Builder<SiswaMutasi>
      */
-    private function buildFilteredQuery(array $filters): Builder
+    private function buildFilteredQuery(array $filters, ?User $actor = null): Builder
     {
         $query = SiswaMutasi::query()
             ->select([
                 'id',
                 'siswa_nis',
                 'akademik_master_tahun_ajaran_id',
+                'akademik_master_sekolah_id',
                 'kelas_asal_id',
                 'kelas_tujuan_id',
                 'unit',
@@ -755,6 +807,8 @@ class SiswaMutasiService
                 'created_at',
             ])
             ->with(SiswaMutasi::INDEX_RELATIONS);
+
+        $this->scopeService()->scopeBySekolah($query, $actor);
 
         if ($filters['status_log'] === 'aktif') {
             $query->aktif();
@@ -833,4 +887,3 @@ class SiswaMutasiService
         return $unit !== '' ? $unit : null;
     }
 }
-

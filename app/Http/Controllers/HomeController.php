@@ -22,7 +22,7 @@ class HomeController extends Controller
         protected ?AdminDashboardService $adminDashboardService = null
     ) {
         $this->middleware('auth');
-        $this->middleware('role:super admin|wali kelas|guru mapel sd|guru t2q');
+        $this->middleware('role:super admin|admin unit|wali kelas|guru mapel sd|guru t2q');
         $this->middleware('can:viewAny,'.Kelas::class)->only(['index']);
         $this->waliKelasDashboardService ??= app(WaliKelasDashboardService::class);
         $this->guruMapelDashboardService ??= app(GuruMapelDashboardService::class);
@@ -31,12 +31,12 @@ class HomeController extends Controller
     }
 
     /**
-     * Menampilkan dashboard utama sesuai role pengguna (Admin, Wali Kelas, Guru Mapel SD, atau Guru T2Q).
+     * Menampilkan dashboard utama sesuai role pengguna (Admin, Admin Unit, Wali Kelas, Guru Mapel SD, atau Guru T2Q).
      */
     public function index(Request $request): Renderable
     {
         $user = $request->user();
-        if ($user !== null && ! $user->hasRole('super admin')) {
+        if ($user !== null && ! $user->hasAnyRole(['super admin', 'admin unit'])) {
             if ($user->hasRole('wali kelas')) {
                 return view(
                     'waliKelas.dashboard',
@@ -62,6 +62,6 @@ class HomeController extends Controller
             }
         }
 
-        return view('home', $this->adminDashboardService->getDashboardData());
+        return view('home', $this->adminDashboardService->getDashboardData($user));
     }
 }

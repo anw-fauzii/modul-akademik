@@ -16,34 +16,38 @@ class YaumiyahT2qPolicy extends BasePolicy
 {
     public function viewAny(User $user): Response
     {
-        return $this->isGuruT2q($user)
+        return ($this->isAdminUnit($user) || $this->isGuruT2q($user))
             ? Response::allow()
-            : Response::deny('Akses input Yaumiyah T2Q khusus Super Admin atau Guru T2Q.');
+            : Response::deny('Akses input Yaumiyah T2Q khusus Super Admin, Admin Unit, atau Guru T2Q.');
     }
 
     public function viewMatriks(User $user): Response
     {
-        return ($this->isWaliKelas($user) || $this->isGuruT2q($user))
+        return ($this->isAdminUnit($user) || $this->isWaliKelas($user) || $this->isGuruT2q($user))
             ? Response::allow()
-            : Response::deny('Akses ditolak. Fitur ini khusus Super Admin, Wali Kelas, atau Guru T2Q.');
+            : Response::deny('Akses ditolak. Fitur ini khusus Super Admin, Admin Unit, Wali Kelas, atau Guru T2Q.');
     }
 
     public function viewStatistik(User $user): Response
     {
-        return ($this->isWaliKelas($user) || $this->isGuruT2q($user))
+        return ($this->isAdminUnit($user) || $this->isWaliKelas($user) || $this->isGuruT2q($user))
             ? Response::allow()
-            : Response::deny('Akses ditolak. Fitur ini khusus Super Admin, Wali Kelas, atau Guru T2Q.');
+            : Response::deny('Akses ditolak. Fitur ini khusus Super Admin, Admin Unit, Wali Kelas, atau Guru T2Q.');
     }
 
     public function create(User $user): Response
     {
-        return $this->isGuruT2q($user)
+        return ($this->isAdminUnit($user) || $this->isGuruT2q($user))
             ? Response::allow()
-            : Response::deny('Penyimpanan setoran Yaumiyah T2Q khusus Super Admin atau Guru T2Q.');
+            : Response::deny('Penyimpanan setoran Yaumiyah T2Q khusus Super Admin, Admin Unit, atau Guru T2Q.');
     }
 
     public function delete(User $user, Model $yaumiyah): Response
     {
+        if ($this->isAdminUnit($user)) {
+            return $this->allowIfAdminUnit($user, $yaumiyah, 'Catatan Yaumiyah T2Q ini berada di luar unit sekolah Anda.');
+        }
+
         if (! $this->isGuruT2q($user)) {
             return Response::deny('Penghapusan catatan Yaumiyah T2Q khusus Super Admin atau Guru T2Q.');
         }

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\Penilaian\KkmRequest;
 use App\Models\Admin\Penilaian\Kkm;
 use App\Services\Admin\Penilaian\KkmService;
+use App\Services\Admin\UnitScopeService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -15,7 +16,12 @@ class KkmController extends Controller
     public function __construct(
         protected KkmService $service
     ) {
-        $this->middleware('role:super admin');
+        $this->middleware('role:super admin|admin unit');
+        $this->middleware(function ($request, $next) {
+            app(UnitScopeService::class)->ensureAllowedJenjang($request->user(), Kkm::TARGET_UNIT);
+
+            return $next($request);
+        });
         $this->authorizeResource(Kkm::class, 'kkm');
     }
 

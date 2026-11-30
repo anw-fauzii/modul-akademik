@@ -4,6 +4,9 @@ namespace App\Services\Admin\DataMaster;
 
 use App\Models\Admin\DataMaster\KomentarRapor;
 use App\Models\Admin\DataMaster\KomentarT2q;
+use App\Models\User;
+use App\Services\Admin\UnitScopeService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Schema;
 
@@ -78,11 +81,40 @@ class BankKomentarService
      * @param  array<string, mixed>  $input
      * @return array<string, mixed>
      */
-    public function getIndexData(array $input = []): array
+    public function getIndexData(array $input = [], ?User $user = null): array
     {
         $filters = $this->normalizeFilters($input);
         $hasWaliTable = Schema::hasTable('akademik_master_komentar_rapor');
         $hasT2qTable = Schema::hasTable('akademik_master_t2q_komentar');
+
+        $unitScope = app(UnitScopeService::class);
+        $context = $unitScope->resolveContext($user);
+        $isGlobalMode = $user === null || ($context['isSuperAdmin'] && $context['isAllUnitsMode']);
+        $isEmptyScope = ($context['activeSekolahId'] ?? null) === UnitScopeService::EMPTY_SCOPE_SENTINEL;
+        $scopedJenjangs = match (true) {
+            $isGlobalMode => ['PG', 'TK', 'SD'],
+            $isEmptyScope => [],
+            ($context['activeJenjang'] ?? null) !== null => [$context['activeJenjang']],
+            default => array_values(array_filter(array_map('strval', $context['allowedJenjangs'] ?? []))),
+        };
+
+        $applyWaliJenjangScope = static function (Builder $query) use ($isGlobalMode, $isEmptyScope, $scopedJenjangs): void {
+            if ($isGlobalMode) {
+                return;
+            }
+
+            if ($isEmptyScope || $scopedJenjangs === []) {
+                $query->whereRaw('1 = 0');
+
+                return;
+            }
+
+            $query->where(static function (Builder $sub) use ($scopedJenjangs): void {
+                $sub->whereIn('jenjang', $scopedJenjangs)
+                    ->orWhereNull('jenjang')
+                    ->orWhere('jenjang', '');
+            });
+        };
 
         $waliStats = [
             'total' => 0,
@@ -90,7 +122,9 @@ class BankKomentarService
             'nonaktif' => 0,
         ];
         if ($hasWaliTable) {
-            $agg = KomentarRapor::query()
+            $aggQuery = KomentarRapor::query();
+            $applyWaliJenjangScope($aggQuery);
+            $agg = $aggQuery
                 ->selectRaw('COUNT(*) as total, SUM(CASE WHEN is_active = 1 THEN 1 ELSE 0 END) as aktif')
                 ->toBase()
                 ->first();
@@ -105,6 +139,7 @@ class BankKomentarService
         if ($filters['tab'] === 'wali' && $hasWaliTable) {
             $query = KomentarRapor::query()
                 ->select(['id', 'judul', 'kategori', 'jenjang', 'isi_komentar', 'is_active', 'urutan']);
+            $applyWaliJenjangScope($query);
 
             if ($filters['kategori'] !== '') {
                 $query->where('kategori', $filters['kategori']);
@@ -153,6 +188,8 @@ class BankKomentarService
             $t2qComments = $query->get();
         }
 
+        $canManageT2q = $user === null || $user->can('create', KomentarT2q::class);
+
         return [
             'tab' => $filters['tab'],
             'filters' => $filters,
@@ -162,23 +199,29 @@ class BankKomentarService
             'waliStats' => $waliStats,
             't2qTotal' => $t2qTotal,
             'kategoriOptions' => KomentarRapor::KATEGORI_OPTIONS,
-            'jenjangOptions' => ['PG', 'TK', 'SD'],
+            'jenjangOptions' => $scopedJenjangs,
+            'canManageT2q' => $canManageT2q,
+            'isGlobalJenjangMode' => $isGlobalMode,
         ];
     }
 
     /**
      * @param  array<string, mixed>  $data
      */
-    public function storeTemplateWali(array $data): KomentarRapor
+    public function storeTemplateWali(array $data, ?User $user = null): KomentarRapor
     {
+        $this->authorizeTemplateWaliWrite($user, $data['jenjang'] ?? null);
+
         return KomentarRapor::create($data);
     }
 
     /**
      * @param  array<string, mixed>  $data
      */
-    public function updateTemplateWali(KomentarRapor $template, array $data): bool
+    public function updateTemplateWali(KomentarRapor $template, array $data, ?User $user = null): bool
     {
+        $this->authorizeTemplateWaliWrite($user, $data['jenjang'] ?? null);
+
         return $template->update($data);
     }
 
@@ -211,5 +254,26 @@ class BankKomentarService
     public function deleteKomentarT2q(KomentarT2q $komentar): ?bool
     {
         return $komentar->delete();
+    }
+
+    /**
+     * Memastikan template komentar Wali Kelas sesuai cakupan jenjang user aktif.
+     */
+    private function authorizeTemplateWaliWrite(?User $user, mixed $jenjang): void
+    {
+        if ($user === null) {
+            return;
+        }
+
+        $unitScope = app(UnitScopeService::class);
+        $unitScope->authorizeJenjang($user, is_string($jenjang) ? $jenjang : null, false);
+
+        $context = $unitScope->resolveContext($user);
+        if ($context['isSuperAdmin'] && ! $context['isAllUnitsMode'] && $context['activeJenjang'] !== null) {
+            $norm = strtoupper(trim((string) ($jenjang ?? '')));
+            if ($norm === '' || $norm !== $context['activeJenjang']) {
+                abort(403, 'Template jenjang harus sesuai unit yang sedang Anda pilih di switcher (atau kembali ke mode Semua Unit).');
+            }
+        }
     }
 }

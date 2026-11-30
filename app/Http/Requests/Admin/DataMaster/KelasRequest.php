@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\Admin\DataMaster;
 
+use App\Models\Admin\DataMaster\Sekolah;
+use App\Support\Sqid;
 use Illuminate\Foundation\Http\FormRequest;
 
 class KelasRequest extends FormRequest
@@ -11,12 +13,44 @@ class KelasRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        $rawSekolah = trim((string) $this->input('akademik_master_sekolah_id', ''));
+        $decodedSekolahId = null;
+        if ($rawSekolah !== '') {
+            $decodedSekolahId = ctype_digit($rawSekolah) && (int) $rawSekolah > 0
+                ? (int) $rawSekolah
+                : Sqid::decodeFor(Sekolah::class, $rawSekolah);
+        }
+
+        $jenjang = strtoupper(trim((string) $this->input('jenjang_kelas', '')));
+        if ($decodedSekolahId !== null && $jenjang === '') {
+            try {
+                $matched = Sekolah::query()->select(['id', 'jenjang_kelas'])->find($decodedSekolahId);
+                if ($matched instanceof Sekolah) {
+                    $jenjang = strtoupper(trim((string) $matched->jenjang_kelas));
+                }
+            } catch (\Throwable) {
+            }
+        }
+
+        $this->merge([
+            'akademik_master_sekolah_id' => $decodedSekolahId,
+            'jenjang_kelas' => $jenjang,
+        ]);
+    }
+
     public function rules(): array
     {
         return [
             'akademik_master_tahun_ajaran_id' => [
                 'required',
                 'exists:akademik_master_tahun_ajaran,id',
+            ],
+            'akademik_master_sekolah_id' => [
+                'nullable',
+                'integer',
+                'exists:akademik_master_sekolah,id',
             ],
             'karyawan_nipy' => [
                 'nullable',

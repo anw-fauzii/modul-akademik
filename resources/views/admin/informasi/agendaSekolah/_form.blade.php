@@ -5,9 +5,15 @@
         : ($isEdit ? $agendaSekolah->$field : $default);
 
     $availableUnits = $unitOptions ?? \App\Models\Admin\Informasi\AgendaSekolah::UNIT_OPTIONS;
+    $sekolahOptions = $sekolahOptions ?? collect();
+    $canCreateGlobalUnit = $canCreateGlobalUnit ?? true;
     $activeTahunAjaranId = collect($tahunAjaran ?? [])->firstWhere('is_active', true)?->id;
     $selectedTahunAjaran = $val('akademik_master_tahun_ajaran_id', $activeTahunAjaranId);
     $selectedUnit = $val('unit');
+    $selectedSekolahId = (string) $val('akademik_master_sekolah_id', $activeSekolahId ?? '');
+    if ($selectedSekolahId === '' && $sekolahOptions->count() === 1 && ! $canCreateGlobalUnit) {
+        $selectedSekolahId = (string) $sekolahOptions->first()?->id;
+    }
 
     $rawTanggal = $val('tanggal');
     $formattedTanggal = $rawTanggal instanceof \Carbon\CarbonInterface
@@ -22,7 +28,7 @@
 
 <div class="row">
     <!-- Tahun Ajaran -->
-    <div class="col-md-6">
+    <div class="col-md-{{ $sekolahOptions->isNotEmpty() ? '4' : '6' }}">
         <div class="position-relative form-group">
             <label for="akademik_master_tahun_ajaran_id" class="font-weight-bold">
                 Tahun Ajaran <span class="text-danger">*</span>
@@ -44,11 +50,44 @@
         </div>
     </div>
 
+    @if ($sekolahOptions->isNotEmpty())
+        <!-- Unit Sekolah -->
+        <div class="col-md-4">
+            <div class="position-relative form-group">
+                <label for="akademik_master_sekolah_id" class="font-weight-bold">
+                    Unit Sekolah @if (! $canCreateGlobalUnit) <span class="text-danger">*</span> @endif
+                </label>
+                <select name="akademik_master_sekolah_id" id="akademik_master_sekolah_id"
+                    onchange="var opt=this.options[this.selectedIndex];var j=opt?opt.getAttribute('data-jenjang'):'';var el=document.getElementById('unit');if(el){el.value=j||'';}"
+                    class="form-control @error('akademik_master_sekolah_id') is-invalid @enderror"
+                    @required(! $canCreateGlobalUnit)>
+                    @if ($canCreateGlobalUnit)
+                        <option value="" data-jenjang="Semua Unit">-- Global Yayasan (Semua Unit) --</option>
+                    @else
+                        <option value="">-- Pilih Unit Sekolah --</option>
+                    @endif
+                    @foreach ($sekolahOptions as $sekolahItem)
+                        <option value="{{ $sekolahItem->id }}"
+                            data-jenjang="{{ strtoupper((string) $sekolahItem->jenjang_kelas) }}"
+                            @selected($selectedSekolahId === (string) $sekolahItem->id)>
+                            {{ $sekolahItem->display_label }}
+                        </option>
+                    @endforeach
+                </select>
+                @error('akademik_master_sekolah_id')
+                    <div class="invalid-feedback" style="font-style: italic; font-size: 0.75rem;">
+                        {{ $message }}
+                    </div>
+                @enderror
+            </div>
+        </div>
+    @endif
+
     <!-- Unit -->
-    <div class="col-md-6">
+    <div class="col-md-{{ $sekolahOptions->isNotEmpty() ? '4' : '6' }}">
         <div class="position-relative form-group">
             <label for="unit" class="font-weight-bold">
-                Unit <span class="text-danger">*</span>
+                Unit / Jenjang <span class="text-danger">*</span>
             </label>
             <select name="unit" id="unit"
                 class="form-control @error('unit') is-invalid @enderror" required>

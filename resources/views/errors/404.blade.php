@@ -8,7 +8,7 @@
 Arah yang keliru terkadang menuntun pada proses evaluasi. Sistem kami memastikan Anda selalu memiliki jalan kembali ke tujuan kerja Anda.
 @endsection
 
-@section('quote_author', 'Inspirasi Insan Prima Terpadu')
+@section('quote_author', 'Sistem Informasi Prima Insani Terpadu')
 
 @section('icon')
 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -19,11 +19,11 @@ Arah yang keliru terkadang menuntun pada proses evaluasi. Sistem kami memastikan
 @section('heading', 'Halaman Tidak Ditemukan')
 
 @section('description')
-{{ isset($exception) && $exception->getMessage() ? $exception->getMessage() : 'Halaman atau berkas yang Anda tuju tidak tersedia. Tautan mungkin telah dipindahkan, dihapus, atau terjadi kekeliruan ketik URL.' }}
+{{ isset($exception) && $exception->getMessage() ? $exception->getMessage() : 'Halaman atau berkas yang Anda tuju tidak tersedia. Tautan mungkin telah dipindahkan, dihapus, atau terjadi kekeliruan alamat URL.' }}
 @endsection
 
 @section('hint_title', 'Periksa Kembali Alamat Tautan')
 
 @section('hint')
-Pastikan URL yang dimasukkan sudah tepat, atau gunakan tombol navigasi di bawah untuk langsung menuju beranda sistem kepegawaian.
+Pastikan URL yang dimasukkan sudah tepat, atau gunakan tombol navigasi di bawah untuk kembali ke halaman utama aplikasi.
 @endsection

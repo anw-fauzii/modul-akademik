@@ -75,7 +75,10 @@ class SekolahController extends Controller
      */
     public function destroy(Sekolah $sekolah): RedirectResponse
     {
-        $this->service->delete($sekolah);
+        if (! $this->service->delete($sekolah)) {
+            return redirect()->route('sekolah.index')
+                ->with('error', 'Identitas Sekolah tidak dapat dihapus karena masih digunakan oleh data kelas, titimangsa, atau penugasan Admin Unit.');
+        }
 
         return redirect()->route('sekolah.index')
             ->with('success', 'Data Identitas Sekolah berhasil dihapus.');

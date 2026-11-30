@@ -6,7 +6,9 @@ use App\Models\Admin\DataMaster\AnggotaKelas;
 use App\Models\Admin\DataMaster\Kelas;
 use App\Models\Admin\DataMaster\Siswa;
 use App\Models\Admin\DataMaster\TahunAjaran;
+use App\Models\User;
 use App\Services\Admin\DataMaster\Concerns\ManagesTahunAjaranMembership;
+use App\Services\Admin\UnitScopeService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
@@ -16,14 +18,25 @@ class AnggotaKelasService
 {
     use ManagesTahunAjaranMembership;
 
+    public function __construct(
+        protected ?UnitScopeService $unitScopeService = null
+    ) {
+        $this->unitScopeService ??= app(UnitScopeService::class);
+    }
+
+    private function scopeService(): UnitScopeService
+    {
+        return $this->unitScopeService ??= app(UnitScopeService::class);
+    }
+
     /**
      * Membangun query daftar anggota kelas beserta relasi utama tanpa N+1.
      *
      * @return Builder<AnggotaKelas>
      */
-    public function buildIndexQuery(?int $tahunAjaranId = null, ?int $kelasId = null): Builder
+    public function buildIndexQuery(?int $tahunAjaranId = null, ?int $kelasId = null, ?User $user = null): Builder
     {
-        return AnggotaKelas::query()
+        $query = AnggotaKelas::query()
             ->select([
                 'id',
                 'siswa_nis',
@@ -32,7 +45,10 @@ class AnggotaKelasService
             ])
             ->withMasterRelations()
             ->when($tahunAjaranId !== null, fn (Builder $query) => $query->forTahunAjaran($tahunAjaranId))
-            ->when($kelasId !== null, fn (Builder $query) => $query->forKelas($kelasId))
+            ->when($kelasId !== null, fn (Builder $query) => $query->forKelas($kelasId));
+
+        return $this->scopeService()
+            ->scopeByKelasSekolah($query, $user, 'kelas')
             ->orderByDesc('akademik_master_kelas_id')
             ->orderBy('siswa_nis')
             ->orderBy('id');
@@ -43,9 +59,9 @@ class AnggotaKelasService
      *
      * @return Collection<int, AnggotaKelas>
      */
-    public function getAll(?int $tahunAjaranId = null, ?int $kelasId = null): Collection
+    public function getAll(?int $tahunAjaranId = null, ?int $kelasId = null, ?User $user = null): Collection
     {
-        return $this->buildIndexQuery($tahunAjaranId, $kelasId)->get();
+        return $this->buildIndexQuery($tahunAjaranId, $kelasId, $user)->get();
     }
 
     /**
@@ -56,7 +72,7 @@ class AnggotaKelasService
      *     kelas: Collection<int, Kelas>
      * }
      */
-    public function getFilterOptions(): array
+    public function getFilterOptions(?User $user = null): array
     {
         return [
             'tahunAjaran' => TahunAjaran::query()
@@ -64,7 +80,7 @@ class AnggotaKelasService
                 ->orderByDesc('nama_tahun_ajaran')
                 ->orderBy('semester')
                 ->get(),
-            'kelas' => $this->getKelasOptions(),
+            'kelas' => $this->getKelasOptions($user),
         ];
     }
 
@@ -76,11 +92,11 @@ class AnggotaKelasService
      *     siswa: Collection<int, Siswa>
      * }
      */
-    public function getFormOptions(): array
+    public function getFormOptions(?User $user = null): array
     {
         return [
-            'kelas' => $this->getKelasOptions(),
-            'siswa' => $this->baseSiswaFormQuery()->get(),
+            'kelas' => $this->getKelasOptions($user),
+            'siswa' => $this->scopeService()->scopeSiswaQuery($this->baseSiswaFormQuery(), $user)->get(),
         ];
     }
 
@@ -96,14 +112,21 @@ class AnggotaKelasService
      *     hiddenInactiveCount: int
      * }
      */
-    public function getCreateFormOptions(?int $targetKelasId = null): array
+    public function getCreateFormOptions(?int $targetKelasId = null, ?User $user = null): array
     {
-        $kelas = $this->getKelasOptions();
+        $kelas = $this->getKelasOptions($user);
         $excludedTahunAjaranIds = $this->resolveExcludedTahunAjaranIds($kelas, $targetKelasId);
+        $targetSekolahId = $targetKelasId !== null
+            ? $kelas->firstWhere('id', $targetKelasId)?->akademik_master_sekolah_id
+            : null;
 
         return [
             'kelas' => $kelas,
-            ...$this->buildCandidateSiswaPayload($excludedTahunAjaranIds),
+            ...$this->buildCandidateSiswaPayload(
+                $excludedTahunAjaranIds,
+                $user,
+                $targetSekolahId !== null ? (int) $targetSekolahId : null
+            ),
         ];
     }
 
@@ -118,13 +141,17 @@ class AnggotaKelasService
      *     hiddenInactiveCount: int
      * }
      */
-    public function getCandidateSiswaForKelas(Kelas $kelas): array
+    public function getCandidateSiswaForKelas(Kelas $kelas, ?User $user = null): array
     {
         $excludedTahunAjaranIds = $kelas->akademik_master_tahun_ajaran_id !== null
             ? [(int) $kelas->akademik_master_tahun_ajaran_id]
             : [];
 
-        return $this->buildCandidateSiswaPayload($excludedTahunAjaranIds);
+        return $this->buildCandidateSiswaPayload(
+            $excludedTahunAjaranIds,
+            $user,
+            $kelas->akademik_master_sekolah_id !== null ? (int) $kelas->akademik_master_sekolah_id : null
+        );
     }
 
     /**
@@ -138,23 +165,31 @@ class AnggotaKelasService
      *     hiddenInactiveCount: int
      * }
      */
-    private function buildCandidateSiswaPayload(array $excludedTahunAjaranIds): array
-    {
-        $siswa = $this->buildCreateSiswaQuery($excludedTahunAjaranIds)->get();
+    private function buildCandidateSiswaPayload(
+        array $excludedTahunAjaranIds,
+        ?User $user = null,
+        ?int $targetSekolahId = null
+    ): array {
+        $siswa = $this->buildCreateSiswaQuery($excludedTahunAjaranIds, $user, $targetSekolahId)->get();
+
+        $registeredQuery = $this->applyCandidateSekolahFilter(
+            $this->scopeService()->scopeSiswaQuery(Siswa::query()->active(), $user),
+            $targetSekolahId
+        );
 
         $hiddenRegisteredCount = $excludedTahunAjaranIds === []
             ? 0
-            : Siswa::query()
-                ->active()
+            : $registeredQuery
                 ->whereHas(
                     'anggotaKelas.kelas',
                     fn (Builder $kelasQuery) => $kelasQuery->whereIn('akademik_master_tahun_ajaran_id', $excludedTahunAjaranIds)
                 )
                 ->count();
 
-        $hiddenInactiveCount = Siswa::query()
-            ->inactive()
-            ->count();
+        $hiddenInactiveCount = $this->applyCandidateSekolahFilter(
+            $this->scopeService()->scopeSiswaQuery(Siswa::query()->inactive(), $user),
+            $targetSekolahId
+        )->count();
 
         return [
             'siswa' => $siswa,
@@ -171,17 +206,43 @@ class AnggotaKelasService
      * @param  list<int>  $excludedTahunAjaranIds
      * @return Builder<Siswa>
      */
-    public function buildCreateSiswaQuery(array $excludedTahunAjaranIds = []): Builder
-    {
-        return $this->baseSiswaFormQuery()
+    public function buildCreateSiswaQuery(
+        array $excludedTahunAjaranIds = [],
+        ?User $user = null,
+        ?int $targetSekolahId = null
+    ): Builder {
+        $query = $this->scopeService()->scopeSiswaQuery($this->baseSiswaFormQuery(), $user);
+        $this->applyCandidateSekolahFilter($query, $targetSekolahId);
+
+        return $query
             ->active()
             ->when(
                 $excludedTahunAjaranIds !== [],
-                fn (Builder $query) => $query->whereDoesntHave(
+                fn (Builder $q) => $q->whereDoesntHave(
                     'anggotaKelas.kelas',
                     fn (Builder $kelasQuery) => $kelasQuery->whereIn('akademik_master_tahun_ajaran_id', $excludedTahunAjaranIds)
                 )
             );
+    }
+
+    /**
+     * Menyaring kandidat siswa agar sesuai unit sekolah tujuan (atau siswa yang belum punya unit) tanpa mencampur kampus berbeda.
+     *
+     * @param  Builder<Siswa>  $query
+     * @return Builder<Siswa>
+     */
+    private function applyCandidateSekolahFilter(Builder $query, ?int $targetSekolahId): Builder
+    {
+        if ($targetSekolahId === null || $targetSekolahId <= 0) {
+            return $query;
+        }
+
+        $col = $query->qualifyColumn('akademik_master_sekolah_id');
+
+        return $query->where(static function (Builder $nested) use ($col, $targetSekolahId): void {
+            $nested->where($col, $targetSekolahId)
+                ->orWhereNull($col);
+        });
     }
 
     /**
@@ -246,17 +307,19 @@ class AnggotaKelasService
      * @param  array<string, mixed>  $data
      * @return Collection<int, AnggotaKelas>
      */
-    public function store(array $data): Collection
+    public function store(array $data, ?User $user = null): Collection
     {
         $nisList = $this->normalizeBatchIdentifiers($data['siswa_nis']);
         $kelasId = (int) $data['akademik_master_kelas_id'];
         $pendaftaran = (string) $data['pendaftaran'];
 
-        return DB::transaction(function () use ($nisList, $kelasId, $pendaftaran): Collection {
+        return DB::transaction(function () use ($nisList, $kelasId, $pendaftaran, $user): Collection {
             $kelas = Kelas::query()
-                ->select(['id', 'akademik_master_tahun_ajaran_id'])
+                ->select(['id', 'akademik_master_tahun_ajaran_id', 'akademik_master_sekolah_id', 'jenjang_kelas'])
                 ->with(['tahunAjaran:id,is_active'])
                 ->findOrFail($kelasId);
+
+            $this->scopeService()->authorizeSekolahId($user, $kelas->akademik_master_sekolah_id, $kelas->jenjang_kelas);
 
             $this->assertNoTahunAjaranConflict(
                 $nisList,
@@ -274,9 +337,14 @@ class AnggotaKelasService
             }
 
             if ($kelas->tahunAjaran?->is_active) {
+                $siswaUpdates = ['akademik_master_kelas_id' => $kelas->id];
+                if ($kelas->akademik_master_sekolah_id !== null) {
+                    $siswaUpdates['akademik_master_sekolah_id'] = (int) $kelas->akademik_master_sekolah_id;
+                }
+
                 Siswa::query()
                     ->whereIn('nis', $nisList)
-                    ->update(['akademik_master_kelas_id' => $kelas->id]);
+                    ->update($siswaUpdates);
             }
 
             return $created;
@@ -288,21 +356,23 @@ class AnggotaKelasService
      *
      * @param  array<string, mixed>  $data
      */
-    public function update(AnggotaKelas $anggotaKelas, array $data): bool
+    public function update(AnggotaKelas $anggotaKelas, array $data, ?User $user = null): bool
     {
         $newNis = (string) $data['siswa_nis'];
         $newKelasId = (int) $data['akademik_master_kelas_id'];
 
-        return DB::transaction(function () use ($anggotaKelas, $data, $newNis, $newKelasId): bool {
+        return DB::transaction(function () use ($anggotaKelas, $data, $newNis, $newKelasId, $user): bool {
             $anggotaKelas->loadMissing([
                 'kelas:id,akademik_master_tahun_ajaran_id',
                 'kelas.tahunAjaran:id,is_active',
             ]);
 
             $targetKelas = Kelas::query()
-                ->select(['id', 'akademik_master_tahun_ajaran_id'])
+                ->select(['id', 'akademik_master_tahun_ajaran_id', 'akademik_master_sekolah_id', 'jenjang_kelas'])
                 ->with(['tahunAjaran:id,is_active'])
                 ->findOrFail($newKelasId);
+
+            $this->scopeService()->authorizeSekolahId($user, $targetKelas->akademik_master_sekolah_id, $targetKelas->jenjang_kelas);
 
             $this->assertNoTahunAjaranConflict(
                 [$newNis],
@@ -329,9 +399,14 @@ class AnggotaKelasService
                 }
 
                 if ($targetKelas->tahunAjaran?->is_active) {
+                    $siswaUpdates = ['akademik_master_kelas_id' => $targetKelas->id];
+                    if ($targetKelas->akademik_master_sekolah_id !== null) {
+                        $siswaUpdates['akademik_master_sekolah_id'] = (int) $targetKelas->akademik_master_sekolah_id;
+                    }
+
                     Siswa::query()
                         ->where('nis', $newNis)
-                        ->update(['akademik_master_kelas_id' => $targetKelas->id]);
+                        ->update($siswaUpdates);
                 }
             }
 
@@ -372,17 +447,25 @@ class AnggotaKelasService
      *
      * @return Collection<int, Kelas>
      */
-    private function getKelasOptions(): Collection
+    private function getKelasOptions(?User $user = null): Collection
     {
-        return Kelas::query()
-            ->select([
-                'id',
-                'akademik_master_tahun_ajaran_id',
-                'nama_kelas',
-                'jenjang_kelas',
-                'tingkatan_kelas',
-            ])
-            ->with(['tahunAjaran:id,nama_tahun_ajaran,semester,is_active'])
+        return $this->scopeService()
+            ->scopeBySekolah(
+                Kelas::query()
+                    ->select([
+                        'id',
+                        'akademik_master_tahun_ajaran_id',
+                        'akademik_master_sekolah_id',
+                        'nama_kelas',
+                        'jenjang_kelas',
+                        'tingkatan_kelas',
+                    ])
+                    ->with([
+                        'tahunAjaran:id,nama_tahun_ajaran,semester,is_active',
+                        'sekolah:id,kode_unit,jenjang_kelas',
+                    ]),
+                $user
+            )
             ->orderByDesc('akademik_master_tahun_ajaran_id')
             ->orderBy('jenjang_kelas')
             ->orderBy('nama_kelas')

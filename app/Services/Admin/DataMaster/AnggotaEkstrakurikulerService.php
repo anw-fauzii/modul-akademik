@@ -8,7 +8,9 @@ use App\Models\Admin\DataMaster\Ekstrakurikuler;
 use App\Models\Admin\DataMaster\Kelas;
 use App\Models\Admin\DataMaster\Siswa;
 use App\Models\Admin\DataMaster\TahunAjaran;
+use App\Models\User;
 use App\Services\Admin\DataMaster\Concerns\ManagesTahunAjaranMembership;
+use App\Services\Admin\UnitScopeService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -32,7 +34,8 @@ class AnggotaEkstrakurikulerService
     public function buildIndexQuery(
         ?int $tahunAjaranId = null,
         ?int $ekstrakurikulerId = null,
-        ?int $kelasId = null
+        ?int $kelasId = null,
+        ?User $user = null
     ): Builder {
         return AnggotaEkstrakurikuler::query()
             ->select([
@@ -45,6 +48,10 @@ class AnggotaEkstrakurikulerService
                 'keterangan',
             ])
             ->withMasterRelations()
+            ->when(
+                $user !== null,
+                static fn (Builder $query) => app(UnitScopeService::class)->scopeByKelasSekolah($query, $user, 'anggotaKelas.kelas')
+            )
             ->when($tahunAjaranId !== null, fn (Builder $query) => $query->forTahunAjaran($tahunAjaranId))
             ->when($ekstrakurikulerId !== null, fn (Builder $query) => $query->forEkstrakurikuler($ekstrakurikulerId))
             ->when($kelasId !== null, fn (Builder $query) => $query->forKelas($kelasId))
@@ -61,9 +68,10 @@ class AnggotaEkstrakurikulerService
     public function getAll(
         ?int $tahunAjaranId = null,
         ?int $ekstrakurikulerId = null,
-        ?int $kelasId = null
+        ?int $kelasId = null,
+        ?User $user = null
     ): Collection {
-        return $this->buildIndexQuery($tahunAjaranId, $ekstrakurikulerId, $kelasId)->get();
+        return $this->buildIndexQuery($tahunAjaranId, $ekstrakurikulerId, $kelasId, $user)->get();
     }
 
     /**
@@ -75,11 +83,11 @@ class AnggotaEkstrakurikulerService
      *     kelas: Collection<int, Kelas>
      * }
      */
-    public function getFilterOptions(): array
+    public function getFilterOptions(?User $user = null): array
     {
         return [
-            ...$this->buildSharedMembershipFilterOptions(),
-            'ekstrakurikuler' => $this->getEkstrakurikulerOptions(),
+            ...$this->buildSharedMembershipFilterOptions($user),
+            'ekstrakurikuler' => $this->getEkstrakurikulerOptions($user),
         ];
     }
 
@@ -91,11 +99,11 @@ class AnggotaEkstrakurikulerService
      *     anggotaKelas: Collection<int, AnggotaKelas>
      * }
      */
-    public function getFormOptions(?AnggotaEkstrakurikuler $anggotaEkstrakurikuler = null): array
+    public function getFormOptions(?AnggotaEkstrakurikuler $anggotaEkstrakurikuler = null, ?User $user = null): array
     {
         $tahunAjaranId = $anggotaEkstrakurikuler?->ekstrakurikuler?->akademik_master_tahun_ajaran_id;
 
-        $anggotaKelas = $this->baseAnggotaKelasFormQuery()
+        $anggotaKelas = $this->scopeAnggotaKelasByUser($this->baseAnggotaKelasFormQuery(), $user)
             ->when(
                 $tahunAjaranId !== null,
                 fn (Builder $query) => $query->whereHas(
@@ -106,7 +114,7 @@ class AnggotaEkstrakurikulerService
             ->get();
 
         return [
-            'ekstrakurikuler' => $this->getEkstrakurikulerOptions(),
+            'ekstrakurikuler' => $this->getEkstrakurikulerOptions($user),
             'anggotaKelas' => $anggotaKelas,
         ];
     }
@@ -124,17 +132,18 @@ class AnggotaEkstrakurikulerService
      *     hiddenWithoutKelasCount: int
      * }
      */
-    public function getCreateFormOptions(?int $targetEkstrakurikulerId = null): array
+    public function getCreateFormOptions(?int $targetEkstrakurikulerId = null, ?User $user = null): array
     {
-        $ekstrakurikuler = $this->getEkstrakurikulerOptions();
+        $ekstrakurikuler = $this->getEkstrakurikulerOptions($user);
         $targetTahunAjaranIds = $this->resolveExcludedTahunAjaranIds($ekstrakurikuler, $targetEkstrakurikulerId);
 
         return [
             'ekstrakurikuler' => $ekstrakurikuler,
             ...$this->buildCandidateAnggotaKelasPayloadFor(
                 $targetTahunAjaranIds,
-                $this->buildCreateAnggotaKelasQuery($targetTahunAjaranIds),
-                self::NESTED_SISWA_MEMBERSHIP_RELATION
+                $this->buildCreateAnggotaKelasQuery($targetTahunAjaranIds, $user),
+                self::NESTED_SISWA_MEMBERSHIP_RELATION,
+                $user
             ),
         ];
     }
@@ -151,14 +160,14 @@ class AnggotaEkstrakurikulerService
      *     hiddenWithoutKelasCount: int
      * }
      */
-    public function getCandidateAnggotaKelasForEkstrakurikuler(Ekstrakurikuler $ekstrakurikuler): array
+    public function getCandidateAnggotaKelasForEkstrakurikuler(Ekstrakurikuler $ekstrakurikuler, ?User $user = null): array
     {
         $targetTahunAjaranIds = $ekstrakurikuler->akademik_master_tahun_ajaran_id !== null
             ? [(int) $ekstrakurikuler->akademik_master_tahun_ajaran_id]
             : [];
         $targetSifat = $ekstrakurikuler->sifat ?: Ekstrakurikuler::SIFAT_PILIHAN;
 
-        $candidateQuery = $this->baseAnggotaKelasFormQuery()
+        $candidateQuery = $this->scopeAnggotaKelasByUser($this->baseAnggotaKelasFormQuery(), $user)
             ->whereHas('siswa', fn (Builder $siswaQuery) => $siswaQuery->active())
             ->when(
                 $targetTahunAjaranIds !== [],
@@ -179,7 +188,7 @@ class AnggotaEkstrakurikulerService
 
         $hiddenRegisteredCount = $targetTahunAjaranIds === []
             ? 0
-            : AnggotaKelas::query()
+            : $this->scopeAnggotaKelasByUser(AnggotaKelas::query(), $user)
                 ->whereHas('siswa', fn (Builder $siswaQuery) => $siswaQuery->active())
                 ->whereHas('kelas', fn (Builder $kelasQuery) => $kelasQuery->whereIn('akademik_master_tahun_ajaran_id', $targetTahunAjaranIds))
                 ->whereHas(
@@ -190,7 +199,7 @@ class AnggotaEkstrakurikulerService
                 )
                 ->count();
 
-        $hiddenInactiveCount = AnggotaKelas::query()
+        $hiddenInactiveCount = $this->scopeAnggotaKelasByUser(AnggotaKelas::query(), $user)
             ->whereHas('siswa', fn (Builder $siswaQuery) => $siswaQuery->inactive())
             ->when(
                 $targetTahunAjaranIds !== [],
@@ -205,6 +214,10 @@ class AnggotaEkstrakurikulerService
             ? 0
             : Siswa::query()
                 ->active()
+                ->when(
+                    $user !== null,
+                    static fn (Builder $query) => app(UnitScopeService::class)->scopeSiswaQuery($query, $user)
+                )
                 ->whereDoesntHave(
                     'anggotaKelas.kelas',
                     fn (Builder $kelasQuery) => $kelasQuery->whereIn('akademik_master_tahun_ajaran_id', $targetTahunAjaranIds)
@@ -226,12 +239,15 @@ class AnggotaEkstrakurikulerService
      * @param  list<int>  $targetTahunAjaranIds
      * @return Builder<AnggotaKelas>
      */
-    public function buildCreateAnggotaKelasQuery(array $targetTahunAjaranIds = []): Builder
+    public function buildCreateAnggotaKelasQuery(array $targetTahunAjaranIds = [], ?User $user = null): Builder
     {
-        return $this->applyCandidateAnggotaKelasFilters(
-            $this->baseAnggotaKelasFormQuery(),
-            $targetTahunAjaranIds,
-            self::NESTED_SISWA_MEMBERSHIP_RELATION
+        return $this->scopeAnggotaKelasByUser(
+            $this->applyCandidateAnggotaKelasFilters(
+                $this->baseAnggotaKelasFormQuery(),
+                $targetTahunAjaranIds,
+                self::NESTED_SISWA_MEMBERSHIP_RELATION
+            ),
+            $user
         );
     }
 
@@ -276,14 +292,15 @@ class AnggotaEkstrakurikulerService
      * @param  array<string, mixed>  $data
      * @return Collection<int, AnggotaEkstrakurikuler>
      */
-    public function store(array $data): Collection
+    public function store(array $data, ?User $user = null): Collection
     {
         return $this->storeAnggotaKelasMemberships(
             $data,
             AnggotaEkstrakurikuler::class,
             Ekstrakurikuler::class,
             self::GROUP_FOREIGN_KEY,
-            self::ENTITY_LABEL
+            self::ENTITY_LABEL,
+            $user
         );
     }
 
@@ -292,7 +309,7 @@ class AnggotaEkstrakurikulerService
      *
      * @param  array<string, mixed>  $data
      */
-    public function update(AnggotaEkstrakurikuler $anggotaEkstrakurikuler, array $data): bool
+    public function update(AnggotaEkstrakurikuler $anggotaEkstrakurikuler, array $data, ?User $user = null): bool
     {
         return $this->updateAnggotaKelasMembership(
             $anggotaEkstrakurikuler,
@@ -301,7 +318,8 @@ class AnggotaEkstrakurikulerService
             Ekstrakurikuler::class,
             self::GROUP_RELATION,
             self::GROUP_FOREIGN_KEY,
-            self::ENTITY_LABEL
+            self::ENTITY_LABEL,
+            $user
         );
     }
 
@@ -351,7 +369,7 @@ class AnggotaEkstrakurikulerService
      *
      * @return Collection<int, Ekstrakurikuler>
      */
-    private function getEkstrakurikulerOptions(): Collection
+    private function getEkstrakurikulerOptions(?User $user = null): Collection
     {
         return Ekstrakurikuler::query()
             ->select([
@@ -363,6 +381,10 @@ class AnggotaEkstrakurikulerService
                 'unit',
                 'sifat',
             ])
+            ->when(
+                $user !== null,
+                static fn (Builder $query) => app(UnitScopeService::class)->scopeByJenjang($query, $user, 'unit')
+            )
             ->with([
                 'tahunAjaran:id,nama_tahun_ajaran,semester,is_active',
                 'pembina:nipy,nama_lengkap,gelar',

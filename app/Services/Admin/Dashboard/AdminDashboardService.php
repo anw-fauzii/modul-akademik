@@ -18,8 +18,10 @@ use App\Models\Admin\Prestasi\PrestasiSiswa;
 use App\Models\Admin\T2q\YaumiyahTahfizh;
 use App\Models\Admin\T2q\YaumiyahTahsin;
 use App\Models\Admin\TujuanPembelajaran\TujuanPembelajaran;
+use App\Models\User;
 use App\Services\Admin\DataMaster\SiswaService;
 use App\Services\Admin\Prestasi\PrestasiSiswaService;
+use App\Services\Admin\UnitScopeService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -29,10 +31,12 @@ class AdminDashboardService
 {
     public function __construct(
         protected ?SiswaService $siswaService = null,
-        protected ?PrestasiSiswaService $prestasiSiswaService = null
+        protected ?PrestasiSiswaService $prestasiSiswaService = null,
+        protected ?UnitScopeService $unitScopeService = null
     ) {
         $this->siswaService ??= app(SiswaService::class);
         $this->prestasiSiswaService ??= app(PrestasiSiswaService::class);
+        $this->unitScopeService ??= app(UnitScopeService::class);
     }
 
     /**
@@ -83,13 +87,16 @@ class AdminDashboardService
      *     },
      *     recentPrestasi: EloquentCollection<int, PrestasiSiswa>,
      *     upcomingAgendas: EloquentCollection<int, AgendaSekolah>,
-     *     latestPengumuman: EloquentCollection<int, Pengumuman>
+     *     latestPengumuman: EloquentCollection<int, Pengumuman>,
+     *     unitContext: array<string, mixed>
      * }
      */
-    public function getDashboardData(): array
+    public function getDashboardData(?User $user = null): array
     {
         $today = Carbon::now('Asia/Jakarta');
         $todayStr = $today->toDateString();
+        $unitContext = $this->unitScopeService->resolveContext($user);
+        $activeSekolahId = $unitContext['activeSekolahId'];
 
         $tahunAjaranList = TahunAjaran::query()
             ->orderedForDropdown()
@@ -108,28 +115,48 @@ class AdminDashboardService
         $activeTaId = $activeTahunAjaran !== null ? (int) $activeTahunAjaran->id : null;
 
         $totalTahunAjaran = TahunAjaran::query()->count();
-        $studentStats = $this->siswaService->getStatistics();
-        $totalKaryawan = Karyawan::query()->count();
-        $totalSekolahAktif = Sekolah::query()->where('status', true)->count();
+        $studentStats = $this->siswaService->getStatistics($user);
 
-        $activeClasses = $this->loadActiveClasses($activeTaId);
+        $totalKaryawan = $this->unitScopeService
+            ->scopeByJenjang(Karyawan::query(), $user, 'unit')
+            ->count();
+
+        if ($activeSekolahId === UnitScopeService::EMPTY_SCOPE_SENTINEL) {
+            $totalSekolahAktif = 0;
+        } elseif ($unitContext['isAdminUnit']) {
+            $totalSekolahAktif = count($unitContext['allowedSekolahIds']);
+        } elseif ($activeSekolahId !== null) {
+            $totalSekolahAktif = 1;
+        } else {
+            $totalSekolahAktif = Sekolah::query()->where('status', true)->count();
+        }
+
+        $activeClasses = $this->loadActiveClasses($activeTaId, $user);
         $kelasSummary = $this->summarizeClasses($activeClasses);
 
         $presensiTodaySummary = $this->buildTodayPresensiSummary(
             $activeTaId,
             $todayStr,
-            $kelasSummary['total_siswa_rombel']
+            $kelasSummary['total_siswa_rombel'],
+            $user
         );
 
-        $operationalSummary = $this->buildOperationalSummary($activeTaId, $todayStr);
-        [$prestasiSummary, $recentPrestasi] = $this->buildPrestasiSection();
+        $operationalSummary = $this->buildOperationalSummary($activeTaId, $todayStr, $user);
+        [$prestasiSummary, $recentPrestasi] = $this->buildPrestasiSection($user);
 
-        $upcomingAgendas = AgendaSekolah::query()
-            ->select(['id', 'akademik_master_tahun_ajaran_id', 'nama_agenda', 'tanggal', 'jam', 'unit', 'jenis'])
-            ->when($activeTaId !== null, static fn (Builder $query) => $query->where('akademik_master_tahun_ajaran_id', $activeTaId))
-            ->whereDate('tanggal', '>=', $todayStr)
-            ->orderedChronologically()
-            ->limit(5)
+        $upcomingAgendas = $this->unitScopeService
+            ->scopeBySekolah(
+                AgendaSekolah::query()
+                    ->select(['id', 'akademik_master_tahun_ajaran_id', 'akademik_master_sekolah_id', 'nama_agenda', 'tanggal', 'jam', 'unit', 'jenis'])
+                    ->with(['sekolah:id,kode_unit,jenjang_kelas,nama_sekolah'])
+                    ->when($activeTaId !== null, static fn (Builder $query) => $query->where('akademik_master_tahun_ajaran_id', $activeTaId))
+                    ->whereDate('tanggal', '>=', $todayStr)
+                    ->orderedChronologically()
+                    ->limit(5),
+                $user,
+                'akademik_master_sekolah_id',
+                true
+            )
             ->get();
 
         $latestPengumuman = Pengumuman::query()
@@ -155,6 +182,7 @@ class AdminDashboardService
             'recentPrestasi' => $recentPrestasi,
             'upcomingAgendas' => $upcomingAgendas,
             'latestPengumuman' => $latestPengumuman,
+            'unitContext' => $unitContext,
         ];
     }
 
@@ -163,29 +191,35 @@ class AdminDashboardService
      *
      * @return EloquentCollection<int, Kelas>
      */
-    private function loadActiveClasses(?int $activeTaId): EloquentCollection
+    private function loadActiveClasses(?int $activeTaId, ?User $user = null): EloquentCollection
     {
         if ($activeTaId === null) {
             return new EloquentCollection;
         }
 
-        $classes = Kelas::query()
-            ->select([
-                'id',
-                'akademik_master_tahun_ajaran_id',
-                'karyawan_nipy',
-                'pendamping_nipy',
-                'tingkatan_kelas',
-                'nama_kelas',
-                'jenjang_kelas',
-                'romawi',
-            ])
-            ->with([
-                'waliKelas:nipy,nama_lengkap,gelar',
-                'pendamping:nipy,nama_lengkap,gelar',
-            ])
-            ->withCount('anggotaKelas')
-            ->where('akademik_master_tahun_ajaran_id', $activeTaId)
+        $classes = $this->unitScopeService
+            ->scopeBySekolah(
+                Kelas::query()
+                    ->select([
+                        'id',
+                        'akademik_master_tahun_ajaran_id',
+                        'akademik_master_sekolah_id',
+                        'karyawan_nipy',
+                        'pendamping_nipy',
+                        'tingkatan_kelas',
+                        'nama_kelas',
+                        'jenjang_kelas',
+                        'romawi',
+                    ])
+                    ->with([
+                        'sekolah:id,kode_unit,jenjang_kelas,nama_sekolah',
+                        'waliKelas:nipy,nama_lengkap,gelar',
+                        'pendamping:nipy,nama_lengkap,gelar',
+                    ])
+                    ->withCount('anggotaKelas')
+                    ->where('akademik_master_tahun_ajaran_id', $activeTaId),
+                $user
+            )
             ->orderBy('jenjang_kelas')
             ->orderBy('tingkatan_kelas')
             ->orderBy('nama_kelas')
@@ -263,12 +297,17 @@ class AdminDashboardService
      *     hadir_rate: ?float
      * }
      */
-    private function buildTodayPresensiSummary(?int $activeTaId, string $todayStr, int $totalTargetSiswa): array
+    private function buildTodayPresensiSummary(?int $activeTaId, string $todayStr, int $totalTargetSiswa, ?User $user = null): array
     {
+        $context = $this->unitScopeService->resolveContext($user);
+        $activeSekolahId = $context['activeSekolahId'];
+
         $summary = PresensiSiswa::query()
             ->join('akademik_master_anggota_kelas as ak', 'ak.id', '=', 'akademik_presensi_siswa.anggota_kelas_id')
             ->join('akademik_master_kelas as k', 'k.id', '=', 'ak.akademik_master_kelas_id')
             ->when($activeTaId !== null, static fn (Builder $query) => $query->where('k.akademik_master_tahun_ajaran_id', $activeTaId))
+            ->when($activeSekolahId === UnitScopeService::EMPTY_SCOPE_SENTINEL, static fn (Builder $query) => $query->whereRaw('1 = 0'))
+            ->when($activeSekolahId !== null && $activeSekolahId > 0, static fn (Builder $query) => $query->where('k.akademik_master_sekolah_id', $activeSekolahId))
             ->whereDate('akademik_presensi_siswa.tanggal', $todayStr)
             ->selectRaw("
                 COUNT(*) as total,
@@ -318,43 +357,76 @@ class AdminDashboardService
      *     finalisasi_final: int
      * }
      */
-    private function buildOperationalSummary(?int $activeTaId, string $todayStr): array
+    private function buildOperationalSummary(?int $activeTaId, string $todayStr, ?User $user = null): array
     {
-        $mapelAktif = MataPelajaran::query()->where('status', true)->count();
+        $mapelAktif = $this->unitScopeService
+            ->scopeByJenjang(MataPelajaran::query()->where('status', true), $user, 'unit')
+            ->count();
 
         $tpAktif = TujuanPembelajaran::query()
             ->when($activeTaId !== null, static fn (Builder $query) => $query->where('akademik_master_tahun_ajaran_id', $activeTaId))
             ->where('status', true)
-            ->count();
-
-        $jadwalAktif = JadwalPelajaran::query()
-            ->when($activeTaId !== null, static fn (Builder $query) => $query->where('akademik_master_tahun_ajaran_id', $activeTaId))
-            ->where('status', true)
-            ->count();
-
-        $ekskulAktif = Ekstrakurikuler::query()
-            ->when($activeTaId !== null, static fn (Builder $query) => $query->where('akademik_master_tahun_ajaran_id', $activeTaId))
-            ->count();
-
-        $anggotaT2q = AnggotaT2q::query()
-            ->when($activeTaId !== null, static function (Builder $query) use ($activeTaId): void {
-                $query->whereHas('anggotaKelas.kelas', static function (Builder $kelasQuery) use ($activeTaId): void {
-                    $kelasQuery->where('akademik_master_tahun_ajaran_id', $activeTaId);
-                });
+            ->whereHas('mataPelajaran', function (Builder $mapelQuery) use ($user): void {
+                $this->unitScopeService->scopeByJenjang($mapelQuery, $user, 'unit');
             })
             ->count();
 
-        $tahsinToday = YaumiyahTahsin::query()
-            ->whereDate('tanggal', $todayStr)
+        $jadwalAktif = $this->unitScopeService
+            ->scopeByKelasSekolah(
+                JadwalPelajaran::query()
+                    ->when($activeTaId !== null, static fn (Builder $query) => $query->where('akademik_master_tahun_ajaran_id', $activeTaId))
+                    ->where('status', true),
+                $user,
+                'kelas'
+            )
             ->count();
 
-        $tahfizhToday = YaumiyahTahfizh::query()
-            ->whereDate('tanggal', $todayStr)
+        $ekskulAktif = $this->unitScopeService
+            ->scopeByJenjang(
+                Ekstrakurikuler::query()
+                    ->when($activeTaId !== null, static fn (Builder $query) => $query->where('akademik_master_tahun_ajaran_id', $activeTaId)),
+                $user,
+                'unit'
+            )
             ->count();
 
-        $finalisasiFinal = PenilaianFinalisasi::query()
-            ->when($activeTaId !== null, static fn (Builder $query) => $query->where('akademik_master_tahun_ajaran_id', $activeTaId))
-            ->where('status', PenilaianFinalisasi::STATUS_FINAL)
+        $anggotaT2q = $this->unitScopeService
+            ->scopeByKelasSekolah(
+                AnggotaT2q::query()
+                    ->when($activeTaId !== null, static function (Builder $query) use ($activeTaId): void {
+                        $query->whereHas('anggotaKelas.kelas', static function (Builder $kelasQuery) use ($activeTaId): void {
+                            $kelasQuery->where('akademik_master_tahun_ajaran_id', $activeTaId);
+                        });
+                    }),
+                $user,
+                'anggotaKelas.kelas'
+            )
+            ->count();
+
+        $tahsinToday = $this->unitScopeService
+            ->scopeByKelasSekolah(
+                YaumiyahTahsin::query()->whereDate('tanggal', $todayStr),
+                $user,
+                'anggotaT2q.anggotaKelas.kelas'
+            )
+            ->count();
+
+        $tahfizhToday = $this->unitScopeService
+            ->scopeByKelasSekolah(
+                YaumiyahTahfizh::query()->whereDate('tanggal', $todayStr),
+                $user,
+                'anggotaT2q.anggotaKelas.kelas'
+            )
+            ->count();
+
+        $finalisasiFinal = $this->unitScopeService
+            ->scopeByKelasSekolah(
+                PenilaianFinalisasi::query()
+                    ->when($activeTaId !== null, static fn (Builder $query) => $query->where('akademik_master_tahun_ajaran_id', $activeTaId))
+                    ->where('status', PenilaianFinalisasi::STATUS_FINAL),
+                $user,
+                'kelas'
+            )
             ->count();
 
         return [
@@ -385,7 +457,7 @@ class AdminDashboardService
      *     1: EloquentCollection<int, PrestasiSiswa>
      * }
      */
-    private function buildPrestasiSection(): array
+    private function buildPrestasiSection(?User $user = null): array
     {
         if (! Schema::hasTable('akademik_prestasi_siswa')) {
             return [
@@ -402,7 +474,10 @@ class AdminDashboardService
             ];
         }
 
-        $stats = $this->prestasiSiswaService->getStatistics();
+        $stats = $this->prestasiSiswaService->getStatistics($user);
+        $context = $this->unitScopeService->resolveContext($user);
+        $activeSekolahId = $context['activeSekolahId'];
+
         $recent = PrestasiSiswa::query()
             ->select([
                 'id',
@@ -416,6 +491,11 @@ class AdminDashboardService
                 'keterangan',
                 'foto',
             ])
+            ->when($activeSekolahId !== null, function (Builder $query) use ($user): void {
+                $query->whereHas('siswa', function (Builder $siswaQuery) use ($user): void {
+                    $this->unitScopeService->scopeSiswaQuery($siswaQuery, $user);
+                });
+            })
             ->withMasterRelations()
             ->orderedLatest()
             ->limit(4)

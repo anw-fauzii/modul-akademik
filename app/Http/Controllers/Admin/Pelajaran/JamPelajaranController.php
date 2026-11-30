@@ -15,7 +15,7 @@ class JamPelajaranController extends Controller
     public function __construct(
         protected JamPelajaranService $service
     ) {
-        $this->middleware('role:super admin');
+        $this->middleware('role:super admin|admin unit');
         $this->authorizeResource(JamPelajaran::class, 'jam_pelajaran');
     }
 
@@ -27,18 +27,19 @@ class JamPelajaranController extends Controller
         return view(
             'admin.pelajaran.jamPelajaran.index',
             $this->service->getIndexData($request->only([
+                'sekolah_id',
                 'unit',
                 'search',
-            ]))
+            ]), $request->user())
         );
     }
 
     /**
      * Menampilkan form tambah jam pelajaran baru.
      */
-    public function create(): View
+    public function create(Request $request): View
     {
-        return view('admin.pelajaran.jamPelajaran.create', $this->service->getFormOptions());
+        return view('admin.pelajaran.jamPelajaran.create', $this->service->getFormOptions($request->user()));
     }
 
     /**
@@ -46,7 +47,7 @@ class JamPelajaranController extends Controller
      */
     public function store(JamPelajaranRequest $request): RedirectResponse
     {
-        $this->service->store($request->validated());
+        $this->service->store($request->validated(), $request->user());
 
         return redirect()->route('jam-pelajaran.index')
             ->with('success', 'Data Jam Pelajaran berhasil disimpan.');
@@ -55,11 +56,11 @@ class JamPelajaranController extends Controller
     /**
      * Menampilkan form edit jam pelajaran.
      */
-    public function edit(JamPelajaran $jamPelajaran): View
+    public function edit(Request $request, JamPelajaran $jamPelajaran): View
     {
         return view('admin.pelajaran.jamPelajaran.edit', [
             'jamPelajaran' => $jamPelajaran,
-            ...$this->service->getFormOptions(),
+            ...$this->service->getFormOptions($request->user()),
         ]);
     }
 
@@ -68,7 +69,7 @@ class JamPelajaranController extends Controller
      */
     public function update(JamPelajaranRequest $request, JamPelajaran $jamPelajaran): RedirectResponse
     {
-        $this->service->update($jamPelajaran, $request->validated());
+        $this->service->update($jamPelajaran, $request->validated(), $request->user());
 
         return redirect()->route('jam-pelajaran.index')
             ->with('success', 'Data Jam Pelajaran berhasil diperbarui.');

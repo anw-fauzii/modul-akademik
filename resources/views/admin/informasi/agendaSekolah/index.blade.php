@@ -126,12 +126,14 @@
                     </div>
                 </div>
 
-                <div class="page-title-actions">
-                    <a href="{{ route('agenda-sekolah.create') }}" class="btn text-white shadow-sm font-weight-bold"
-                        style="background: linear-gradient(135deg, #ea580c 0%, #d97706 100%) !important; border-radius: 8px;">
-                        <i class="fa fa-plus-circle mr-1"></i> TAMBAH AGENDA
-                    </a>
-                </div>
+                @if (auth()->user() === null || auth()->user()->can('create', \App\Models\Admin\Informasi\AgendaSekolah::class))
+                    <div class="page-title-actions">
+                        <a href="{{ route('agenda-sekolah.create') }}" class="btn text-white shadow-sm font-weight-bold"
+                            style="background: linear-gradient(135deg, #ea580c 0%, #d97706 100%) !important; border-radius: 8px;">
+                            <i class="fa fa-plus-circle mr-1"></i> TAMBAH AGENDA
+                        </a>
+                    </div>
+                @endif
             </div>
         </div>
 
@@ -320,6 +322,11 @@
                                         <span class="badge {{ $item->unit_badge_class }} px-2 py-1" style="font-size: 0.75rem;">
                                             {{ strtoupper((string) $item->unit) }}
                                         </span>
+                                        @if ($item->sekolah)
+                                            <div class="small text-muted font-weight-bold mt-1" style="font-size: 0.7rem;">
+                                                {{ $item->sekolah->kode_unit }}
+                                            </div>
+                                        @endif
                                     </td>
                                     <td>
                                         @if ($item->tahunAjaran)
@@ -337,21 +344,37 @@
                                         @endif
                                     </td>
                                     <td class="text-center">
-                                        <x-action-dropdown>
-                                            <a href="{{ route('agenda-sekolah.edit', $item) }}" class="action-dropdown-item" role="menuitem">
-                                                <i class="fa fa-edit text-primary action-item-icon"></i>
-                                                <span>Edit Agenda</span>
-                                            </a>
-                                            <div class="action-dropdown-divider"></div>
-                                            <form action="{{ route('agenda-sekolah.destroy', $item) }}" method="POST" class="delete-form">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="button" class="action-dropdown-item action-dropdown-item--danger delete-button" role="menuitem">
-                                                    <i class="fa fa-trash action-item-icon"></i>
-                                                    <span>Hapus Agenda</span>
-                                                </button>
-                                            </form>
-                                        </x-action-dropdown>
+                                        @php
+                                            $canEditAgenda = auth()->user() === null || auth()->user()->can('update', $item);
+                                            $canDeleteAgenda = auth()->user() === null || auth()->user()->can('delete', $item);
+                                        @endphp
+                                        @if ($canEditAgenda || $canDeleteAgenda)
+                                            <x-action-dropdown>
+                                                @if ($canEditAgenda)
+                                                    <a href="{{ route('agenda-sekolah.edit', $item) }}" class="action-dropdown-item" role="menuitem">
+                                                        <i class="fa fa-edit text-primary action-item-icon"></i>
+                                                        <span>Edit Agenda</span>
+                                                    </a>
+                                                @endif
+                                                @if ($canEditAgenda && $canDeleteAgenda)
+                                                    <div class="action-dropdown-divider"></div>
+                                                @endif
+                                                @if ($canDeleteAgenda)
+                                                    <form action="{{ route('agenda-sekolah.destroy', $item) }}" method="POST" class="delete-form">
+                                                        @csrf
+                                                        @method('DELETE')
+                                                        <button type="button" class="action-dropdown-item action-dropdown-item--danger delete-button" role="menuitem">
+                                                            <i class="fa fa-trash action-item-icon"></i>
+                                                            <span>Hapus Agenda</span>
+                                                        </button>
+                                                    </form>
+                                                @endif
+                                            </x-action-dropdown>
+                                        @else
+                                            <span class="badge badge-light border text-muted" title="Agenda global hanya dapat diubah oleh Super Admin Yayasan">
+                                                <i class="fa fa-globe mr-1"></i>Global
+                                            </span>
+                                        @endif
                                     </td>
                                 </tr>
                             @endforeach

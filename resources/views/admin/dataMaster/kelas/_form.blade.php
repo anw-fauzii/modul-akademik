@@ -1,11 +1,18 @@
 @php
     $isEdit = isset($kelas);
     $val = fn($field) => old($field, $isEdit ? $kelas->$field : null);
+    $sekolahOptions = $sekolahOptions ?? collect();
+    $jenjangOptions = $jenjangOptions ?? \App\Models\Admin\DataMaster\Sekolah::JENJANG_OPTIONS;
+    $selectedSekolahId = (string) ($val('akademik_master_sekolah_id') ?? ($activeSekolahId ?? ''));
+    if ($selectedSekolahId === '' && $sekolahOptions->count() === 1) {
+        $selectedSekolahId = (string) $sekolahOptions->first()?->id;
+    }
+    $selectedJenjang = strtoupper((string) ($val('jenjang_kelas') ?? ($sekolahOptions->firstWhere('id', (int) $selectedSekolahId)?->jenjang_kelas ?? '')));
 @endphp
 
 <div class="row">
     <!-- Tahun Ajaran -->
-    <div class="col-md-6">
+    <div class="col-md-4">
         <div class="position-relative form-group">
             <label for="akademik_master_tahun_ajaran_id" class="font-weight-bold">
                 Tahun Ajaran <span class="text-danger">*</span>
@@ -27,8 +34,34 @@
         </div>
     </div>
 
+    <!-- Unit Sekolah -->
+    <div class="col-md-4">
+        <div class="position-relative form-group">
+            <label for="akademik_master_sekolah_id" class="font-weight-bold">
+                Unit Sekolah <span class="text-danger">*</span>
+            </label>
+            <select name="akademik_master_sekolah_id" id="akademik_master_sekolah_id"
+                onchange="var opt=this.options[this.selectedIndex];var j=opt?opt.getAttribute('data-jenjang'):'';var el=document.getElementById('jenjang_kelas');if(j&&el){el.value=j;}"
+                class="form-control @error('akademik_master_sekolah_id') is-invalid @enderror" required>
+                <option value="">-- Pilih Unit Sekolah --</option>
+                @foreach ($sekolahOptions as $sekolahItem)
+                    <option value="{{ $sekolahItem->id }}"
+                        data-jenjang="{{ strtoupper((string) $sekolahItem->jenjang_kelas) }}"
+                        @selected($selectedSekolahId === (string) $sekolahItem->id)>
+                        {{ $sekolahItem->display_label }}
+                    </option>
+                @endforeach
+            </select>
+            @error('akademik_master_sekolah_id')
+                <div class="invalid-feedback" style="font-style: italic; font-size: 0.75rem;">
+                    {{ $message }}
+                </div>
+            @enderror
+        </div>
+    </div>
+
     <!-- Jenjang Kelas -->
-    <div class="col-md-6">
+    <div class="col-md-4">
         <div class="position-relative form-group">
             <label for="jenjang_kelas" class="font-weight-bold">
                 Jenjang Kelas <span class="text-danger">*</span>
@@ -36,8 +69,8 @@
             <select name="jenjang_kelas" id="jenjang_kelas"
                 class="form-control @error('jenjang_kelas') is-invalid @enderror" required>
                 <option value="">-- Pilih Jenjang --</option>
-                @foreach (['PG', 'TK', 'SD'] as $jenjang)
-                    <option value="{{ $jenjang }}" @selected($val('jenjang_kelas') === $jenjang)>
+                @foreach ($jenjangOptions as $jenjang)
+                    <option value="{{ $jenjang }}" @selected($selectedJenjang === $jenjang)>
                         {{ $jenjang }}
                     </option>
                 @endforeach

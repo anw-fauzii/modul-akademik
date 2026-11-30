@@ -36,13 +36,28 @@
             @php
                 $authUser = Auth::user();
                 $isSuperAdmin = $authUser?->hasRole('super admin') ?? false;
+                $isAdminUnit = ! $isSuperAdmin && ($authUser?->hasRole('admin unit') ?? false);
+                $isGlobalSuperAdminView = $authUser === null || $isSuperAdmin;
                 $isWaliKelas = $authUser?->hasRole('wali kelas') ?? false;
                 $isGuruMapelSd = $authUser?->hasRole('guru mapel sd') ?? false;
                 $isGuruT2q = $authUser?->hasRole('guru t2q') ?? false;
-                $showAdminMenus = $authUser === null || $isSuperAdmin;
-                $showWaliMenus = ! $isSuperAdmin && $isWaliKelas;
-                $showGuruMapelMenus = ! $isSuperAdmin && ! $isWaliKelas && $isGuruMapelSd;
-                $showGuruT2qMenus = ! $isSuperAdmin && ! $isWaliKelas && ! $isGuruMapelSd && $isGuruT2q;
+                $showAdminMenus = $isGlobalSuperAdminView || $isAdminUnit;
+                $showWaliMenus = ! $isSuperAdmin && ! $isAdminUnit && $isWaliKelas;
+                $showGuruMapelMenus = ! $isSuperAdmin && ! $isAdminUnit && ! $isWaliKelas && $isGuruMapelSd;
+                $showGuruT2qMenus = ! $isSuperAdmin && ! $isAdminUnit && ! $isWaliKelas && ! $isGuruMapelSd && $isGuruT2q;
+
+                $unitCtx = $showAdminMenus && $authUser !== null
+                    ? app(\App\Services\Admin\UnitScopeService::class)->getSidebarContext($authUser)
+                    : [
+                        'isAllUnitsMode' => true,
+                        'allowedSchools' => collect(),
+                        'activeSekolah' => null,
+                        'activeSekolahId' => null,
+                        'activeJenjang' => null,
+                        'activeKodeUnit' => null,
+                        'canSwitchUnit' => false,
+                    ];
+                $sidebarActiveJenjang = $unitCtx['activeJenjang'] ?? null;
                 $isDashboardActive = request()->routeIs('home')
                     || ($showWaliMenus && request()->routeIs('wali-kelas.dashboard'))
                     || ($showGuruMapelMenus && request()->routeIs('guru-mapel.dashboard'))
@@ -66,7 +81,7 @@
                 $isWaliPenilaianActive = request()->routeIs('wali-kelas.penilaian-tp.*', 'wali-kelas.penilaian-rekap.*');
                 $isWaliEkskulActive = request()->routeIs('wali-kelas.ekstrakurikuler.*');
                 $isWaliT2qActive = request()->routeIs('wali-kelas.t2q.*');
-                $isMasterSekolahActive = request()->is('data-master/sekolah*', 'data-master/tahun-ajaran*', 'data-master/titimangsa*');
+                $isMasterSekolahActive = request()->is('data-master/sekolah*', 'data-master/tahun-ajaran*', 'data-master/titimangsa*', 'data-master/unit-akses*');
                 $isMasterSdmActive = request()->is('data-master/siswa', 'data-master/siswa/*', 'data-master/siswa-mutasi*', 'data-master/karyawan*');
                 $isMasterProgramActive = request()->is(
                     'data-master/kelas*',
@@ -401,6 +416,54 @@
         </div>
 
         @if ($showAdminMenus)
+            @if ($authUser !== null && (($unitCtx['canSwitchUnit'] ?? false) || $isAdminUnit))
+                <div class="px-1 mb-2 menu-text">
+                    <div class="rounded-xl border border-slate-700/70 bg-slate-800/70 p-2.5">
+                        <div class="flex items-center justify-between gap-2 mb-1.5">
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                Unit Kerja Aktif
+                            </span>
+                            @if (! empty($unitCtx['activeSekolah']))
+                                <span class="px-1.5 py-0.5 rounded bg-orange-500/20 text-orange-300 text-[10px] font-bold uppercase">
+                                    {{ $unitCtx['activeKodeUnit'] ?? $unitCtx['activeJenjang'] }}
+                                </span>
+                            @elseif ($isSuperAdmin)
+                                <span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold uppercase">
+                                    Yayasan
+                                </span>
+                            @endif
+                        </div>
+                        @if ($isAdminUnit && ($unitCtx['allowedSchools']?->isEmpty() ?? true))
+                            <div class="rounded-lg bg-red-500/15 border border-red-500/30 px-2.5 py-1.5 text-[11px] font-medium text-red-300">
+                                Belum ditugaskan ke unit sekolah.
+                            </div>
+                        @elseif (($unitCtx['allowedSchools']?->count() ?? 0) === 1 && $isAdminUnit)
+                            @php $onlySchool = $unitCtx['allowedSchools']->first(); @endphp
+                            <div class="rounded-lg bg-slate-900/80 border border-slate-700 px-2.5 py-1.5 text-xs font-semibold text-white truncate" title="{{ $onlySchool?->display_label }}">
+                                {{ $onlySchool?->display_label }}
+                            </div>
+                        @else
+                            <form action="{{ route('unit-context.switch') }}" method="POST">
+                                @csrf
+                                <select name="sekolah_id" onchange="this.form.submit()" aria-label="Pilih Unit Kerja Aktif"
+                                    class="w-full rounded-lg bg-slate-900/90 border border-slate-700 text-slate-100 text-xs font-medium px-2.5 py-1.5 focus:outline-none focus:border-orange-400 cursor-pointer">
+                                    @if ($isSuperAdmin)
+                                        <option value="all" @selected($unitCtx['isAllUnitsMode'] ?? true)>
+                                            Semua Unit (Yayasan)
+                                        </option>
+                                    @endif
+                                    @foreach ($unitCtx['allowedSchools'] as $unitSchool)
+                                        <option value="{{ $unitSchool->sqid }}" @selected((int) ($unitCtx['activeSekolahId'] ?? 0) === (int) $unitSchool->id)>
+                                            {{ $unitSchool->display_label }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </form>
+                        @endif
+                    </div>
+                </div>
+            @endif
+
             @php
                 $dataMasterGroups = [
                     [
@@ -413,16 +476,24 @@
                                 'label' => 'Identitas Sekolah',
                                 'route' => 'sekolah.index',
                                 'active' => request()->is('data-master/sekolah*'),
+                                'visible' => $isGlobalSuperAdminView,
                             ],
                             [
                                 'label' => 'Tahun Ajaran',
                                 'route' => 'tahun-ajaran.index',
                                 'active' => request()->is('data-master/tahun-ajaran*'),
+                                'visible' => $isGlobalSuperAdminView,
                             ],
                             [
                                 'label' => 'Titimangsa Rapor',
                                 'route' => 'titimangsa.index',
                                 'active' => request()->is('data-master/titimangsa*'),
+                            ],
+                            [
+                                'label' => 'Akses Admin Unit',
+                                'route' => 'unit-scope.index',
+                                'active' => request()->is('data-master/unit-akses*'),
+                                'visible' => $isGlobalSuperAdminView,
                             ],
                         ],
                     ],
@@ -446,6 +517,7 @@
                                 'label' => 'Guru & Karyawan',
                                 'route' => 'karyawan.index',
                                 'active' => request()->is('data-master/karyawan*'),
+                                'visible' => $isGlobalSuperAdminView,
                             ],
                         ],
                     ],
@@ -469,6 +541,7 @@
                                 'label' => 'Jemputan',
                                 'route' => 'jemputan.index',
                                 'active' => request()->is('data-master/jemputan*') || request()->is('data-master/anggota-jemputan*'),
+                                'visible' => $isGlobalSuperAdminView,
                             ],
                         ],
                     ],
@@ -487,11 +560,13 @@
                                 'label' => 'Daftar Jilid',
                                 'route' => 'daftar-jilid.index',
                                 'active' => request()->is('data-master/daftar-jilid*'),
+                                'visible' => $isGlobalSuperAdminView,
                             ],
                             [
                                 'label' => 'Target Capaian',
                                 'route' => 'target-capaian.index',
                                 'active' => request()->is('data-master/target-capaian*'),
+                                'visible' => $isGlobalSuperAdminView,
                             ],
                             [
                                 'label' => 'Bank Komentar Rapor',
@@ -510,6 +585,13 @@
                 </p>
                 <nav class="space-y-1">
                     @foreach ($dataMasterGroups as $masterGroup)
+                        @php
+                            $visibleMasterItems = array_values(array_filter(
+                                $masterGroup['items'],
+                                static fn (array $item): bool => $item['visible'] ?? true
+                            ));
+                        @endphp
+                        @if ($visibleMasterItems !== [])
                         <div class="has-submenu relative group/submenu">
                             <button type="button" data-sidebar-toggle="{{ $masterGroup['id'] }}"
                                 aria-expanded="{{ $masterGroup['active'] ? 'true' : 'false' }}"
@@ -532,7 +614,7 @@
                                 <div class="flyout-header hidden">
                                     <span>{{ $masterGroup['label'] }}</span>
                                 </div>
-                                @foreach ($masterGroup['items'] as $masterItem)
+                                @foreach ($visibleMasterItems as $masterItem)
                                     <a href="{{ route($masterItem['route']) }}"
                                         class="block px-3 py-1.5 rounded-lg text-xs font-medium transition-colors {{ $masterItem['active'] ? 'text-orange-400 bg-orange-500/10 font-bold' : 'text-slate-400 hover:text-white hover:bg-slate-800/50' }}">
                                         {{ $masterItem['label'] }}
@@ -540,8 +622,10 @@
                                 @endforeach
                             </div>
                         </div>
+                        @endif
                     @endforeach
 
+                    @if ($isGlobalSuperAdminView)
                     <!-- Data Pelengkap Dropdown -->
                 <div class="has-submenu relative group/submenu">
                     <button type="button" data-sidebar-toggle="submenu-data-pelengkap"
@@ -588,6 +672,7 @@
                         </a>
                     </div>
                 </div>
+                    @endif
                 </nav>
             </div>
 
@@ -625,10 +710,12 @@
                             class="block px-3 py-1.5 rounded-lg text-xs font-medium transition-colors {{ request()->is('informasi/agenda-sekolah*') ? 'text-orange-400 bg-orange-500/10 font-bold' : 'text-slate-400 hover:text-white hover:bg-slate-800/50' }}">
                             Agenda Sekolah
                         </a>
+                        @if ($isGlobalSuperAdminView)
                         <a href="{{ route('pengumuman.index') }}"
                             class="block px-3 py-1.5 rounded-lg text-xs font-medium transition-colors {{ request()->is('informasi/pengumuman*') ? 'text-orange-400 bg-orange-500/10 font-bold' : 'text-slate-400 hover:text-white hover:bg-slate-800/50' }}">
                             Pengumuman
                         </a>
+                        @endif
                     </div>
                 </div>
 
@@ -655,10 +742,12 @@
                         <div class="flyout-header hidden">
                             <span>Pelajaran</span>
                         </div>
+                        @if ($isGlobalSuperAdminView)
                         <a href="{{ route('kelompok-pelajaran.index') }}"
                             class="block px-3 py-1.5 rounded-lg text-xs font-medium transition-colors {{ request()->is('pelajaran/kelompok-pelajaran*') ? 'text-orange-400 bg-orange-500/10 font-bold' : 'text-slate-400 hover:text-white hover:bg-slate-800/50' }}">
                             Kelompok Pelajaran
                         </a>
+                        @endif
                         <a href="{{ route('mata-pelajaran.index') }}"
                             class="block px-3 py-1.5 rounded-lg text-xs font-medium transition-colors {{ request()->is('pelajaran/mata-pelajaran*') ? 'text-orange-400 bg-orange-500/10 font-bold' : 'text-slate-400 hover:text-white hover:bg-slate-800/50' }}">
                             Mata Pelajaran
@@ -674,6 +763,7 @@
                     </div>
                 </div>
 
+                @if ($sidebarActiveJenjang === null || $sidebarActiveJenjang === 'SD')
                 <!-- Tujuan Pembelajaran Dropdown -->
                 <div class="has-submenu relative group/submenu">
                     <button type="button" data-sidebar-toggle="submenu-tujuan-pembelajaran"
@@ -745,6 +835,7 @@
                         </a>
                     </div>
                 </div>
+                @endif
 
                 <!-- Presensi Dropdown -->
                 <div class="has-submenu relative group/submenu">

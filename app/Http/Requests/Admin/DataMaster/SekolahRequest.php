@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin\DataMaster;
 
+use App\Models\Admin\DataMaster\Sekolah;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -37,8 +38,23 @@ class SekolahRequest extends FormRequest
             'website',
         ];
 
+        $jenjangKelas = strtoupper(trim((string) $this->input('jenjang_kelas', '')));
+        $rawKodeUnit = strtoupper(trim((string) $this->input('kode_unit', '')));
+        $normalizedKodeUnit = preg_replace('/[^A-Z0-9_-]+/', '-', $rawKodeUnit !== '' ? $rawKodeUnit : $jenjangKelas) ?? '';
+        $normalizedKodeUnit = trim($normalizedKodeUnit, '-');
+        if ($normalizedKodeUnit === '' && $jenjangKelas !== '') {
+            $normalizedKodeUnit = $jenjangKelas;
+        }
+
+        $rawUrutan = $this->input('urutan');
+        $urutan = is_numeric($rawUrutan) && (int) $rawUrutan > 0
+            ? (int) $rawUrutan
+            : Sekolah::resolveDefaultOrder($jenjangKelas);
+
         $normalized = [
-            'jenjang_kelas' => strtoupper(trim((string) $this->input('jenjang_kelas', ''))),
+            'kode_unit' => $normalizedKodeUnit,
+            'urutan' => $urutan,
+            'jenjang_kelas' => $jenjangKelas,
             'nama_sekolah' => trim((string) $this->input('nama_sekolah', '')),
             'alamat' => trim((string) $this->input('alamat', '')),
             'status' => $this->boolean('status', true),
@@ -62,11 +78,18 @@ class SekolahRequest extends FormRequest
         $sekolah = $this->route('sekolah');
 
         return [
+            'kode_unit' => [
+                'required',
+                'string',
+                'max:30',
+                'regex:/^[A-Z0-9_-]+$/',
+                Rule::unique('akademik_master_sekolah', 'kode_unit')->ignore($sekolah),
+            ],
+            'urutan' => ['nullable', 'integer', 'min:1', 'max:999'],
             'jenjang_kelas' => [
                 'required',
                 'string',
                 'max:20',
-                Rule::unique('akademik_master_sekolah', 'jenjang_kelas')->ignore($sekolah),
             ],
             'nama_yayasan' => ['nullable', 'string', 'max:150'],
             'nama_sekolah' => ['required', 'string', 'max:150'],
@@ -95,8 +118,11 @@ class SekolahRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'kode_unit.required' => 'Kode unit sekolah wajib diisi.',
+            'kode_unit.regex' => 'Kode unit hanya boleh berisi huruf, angka, tanda hubung (-), atau garis bawah (_).',
+            'kode_unit.unique' => 'Kode unit sekolah tersebut sudah terdaftar.',
+            'urutan.integer' => 'Urutan unit harus berupa angka.',
             'jenjang_kelas.required' => 'Jenjang sekolah wajib dipilih.',
-            'jenjang_kelas.unique' => 'Identitas sekolah untuk jenjang tersebut sudah terdaftar.',
             'nama_sekolah.required' => 'Nama resmi sekolah wajib diisi.',
             'nama_sekolah.max' => 'Nama sekolah maksimal 150 karakter.',
             'alamat.required' => 'Alamat sekolah wajib diisi.',

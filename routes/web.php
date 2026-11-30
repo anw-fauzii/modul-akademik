@@ -17,6 +17,7 @@ use App\Http\Controllers\Admin\DataMaster\SiswaMutasiController;
 use App\Http\Controllers\Admin\DataMaster\TahunAjaranController;
 use App\Http\Controllers\Admin\DataMaster\TargetCapaianController;
 use App\Http\Controllers\Admin\DataMaster\TitimangsaController;
+use App\Http\Controllers\Admin\DataMaster\UnitScopeController;
 use App\Http\Controllers\Admin\DataPelengkap\BerkebutuhanKhususController;
 use App\Http\Controllers\Admin\DataPelengkap\JenjangPendidikanController;
 use App\Http\Controllers\Admin\DataPelengkap\PekerjaanController;
@@ -51,6 +52,7 @@ use App\Http\Controllers\GuruT2q\YaumiyahTahfizhController as GuruT2qYaumiyahTah
 use App\Http\Controllers\GuruT2q\YaumiyahTahsinController as GuruT2qYaumiyahTahsinController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\SSOController;
+use App\Http\Controllers\UnitContextController;
 use App\Http\Controllers\WaliKelas\AnggotaKelasController as WaliKelasAnggotaKelasController;
 use App\Http\Controllers\WaliKelas\CatatanRaporController as WaliKelasCatatanRaporController;
 use App\Http\Controllers\WaliKelas\DashboardController as WaliKelasDashboardController;
@@ -75,6 +77,7 @@ Auth::routes();
 
 Route::middleware(['auth', 'sso.check', 'nocache', 'sqid.decode'])->group(function () {
     Route::get('/home', [HomeController::class, 'index'])->name('home');
+    Route::post('/unit-context/switch', [UnitContextController::class, 'switch'])->name('unit-context.switch');
     Route::get('/wali-kelas/dashboard', [WaliKelasDashboardController::class, 'index'])
         ->name('wali-kelas.dashboard');
     Route::get('/wali-kelas/anggota-kelas', [WaliKelasAnggotaKelasController::class, 'index'])
@@ -317,6 +320,9 @@ Route::middleware(['auth', 'sso.check', 'nocache', 'sqid.decode'])->group(functi
     Route::resource('/data-master/sekolah', SekolahController::class)
         ->except(['show'])
         ->parameters(['sekolah' => 'sekolah']);
+    Route::get('/data-master/unit-akses', [UnitScopeController::class, 'index'])->name('unit-scope.index');
+    Route::post('/data-master/unit-akses', [UnitScopeController::class, 'store'])->name('unit-scope.store');
+    Route::delete('/data-master/unit-akses/{user}', [UnitScopeController::class, 'destroy'])->name('unit-scope.destroy');
 
     // Data Pelengkap
     Route::resource('/data-pelengkap/berkebutuhan-khusus', BerkebutuhanKhususController::class)

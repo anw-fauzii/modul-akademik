@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests\Admin\Pelajaran;
 
+use App\Models\Admin\DataMaster\Sekolah;
 use App\Models\Admin\Pelajaran\JamPelajaran;
+use App\Support\Sqid;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -15,15 +17,35 @@ class JamPelajaranRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        $rawSekolah = trim((string) $this->input('akademik_master_sekolah_id', ''));
+        $decodedSekolahId = null;
+        if ($rawSekolah !== '') {
+            $decodedSekolahId = ctype_digit($rawSekolah) && (int) $rawSekolah > 0
+                ? (int) $rawSekolah
+                : Sqid::decodeFor(Sekolah::class, $rawSekolah);
+        }
+
         $rawJamKe = $this->input('jam_ke');
         $rawUnit = $this->input('unit');
+        $unit = is_string($rawUnit) ? strtoupper(trim($rawUnit)) : $rawUnit;
+        if ($decodedSekolahId !== null && (! is_string($unit) || trim($unit) === '')) {
+            try {
+                $sekolah = Sekolah::query()->select(['id', 'jenjang_kelas'])->find($decodedSekolahId);
+                if ($sekolah instanceof Sekolah) {
+                    $unit = strtoupper(trim((string) $sekolah->jenjang_kelas));
+                }
+            } catch (\Throwable) {
+            }
+        }
+
         $rawJamMulai = $this->input('jam_mulai');
         $rawJamSelesai = $this->input('jam_selesai');
         $rawKeterangan = $this->input('keterangan');
 
         $this->merge([
+            'akademik_master_sekolah_id' => $decodedSekolahId,
             'jam_ke' => is_string($rawJamKe) ? trim($rawJamKe) : $rawJamKe,
-            'unit' => is_string($rawUnit) ? strtoupper(trim($rawUnit)) : $rawUnit,
+            'unit' => $unit,
             'jam_mulai' => $this->normalizeTimeInput($rawJamMulai),
             'jam_selesai' => $this->normalizeTimeInput($rawJamSelesai),
             'keterangan' => is_string($rawKeterangan)
@@ -41,15 +63,27 @@ class JamPelajaranRequest extends FormRequest
         $jamPelajaranId = $jamPelajaran instanceof JamPelajaran
             ? $jamPelajaran->getKey()
             : $jamPelajaran;
+        $sekolahId = $this->input('akademik_master_sekolah_id');
 
         return [
+            'akademik_master_sekolah_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('akademik_master_sekolah', 'id'),
+            ],
             'jam_ke' => [
                 'required',
                 'integer',
                 'min:1',
                 'max:99',
                 Rule::unique('akademik_pelajaran_jam_pelajaran', 'jam_ke')
-                    ->where(fn ($query) => $query->where('unit', $this->input('unit')))
+                    ->where(fn ($query) => $query
+                        ->when(
+                            is_numeric($sekolahId) && (int) $sekolahId > 0,
+                            fn ($q) => $q->where('akademik_master_sekolah_id', (int) $sekolahId),
+                            fn ($q) => $q->whereNull('akademik_master_sekolah_id')
+                        )
+                        ->where('unit', $this->input('unit')))
                     ->ignore($jamPelajaranId),
             ],
             'unit' => [

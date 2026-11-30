@@ -19,7 +19,7 @@ class RaporController extends Controller
     public function __construct(
         protected RaporPdfService $service
     ) {
-        $this->middleware('role:super admin');
+        $this->middleware('role:super admin|admin unit');
         $this->middleware('can:viewAny,'.Kelas::class)->only(['index']);
         $this->middleware('can:view,kelas')->only(['identitasKelas', 'nilaiKelas']);
         $this->middleware('can:view,anggota_kelas')->only(['identitasSiswa', 'nilaiSiswa']);
@@ -36,7 +36,7 @@ class RaporController extends Controller
                 'tahun_ajaran_id',
                 'kelas_id',
                 'periode',
-            ]))
+            ]), $request->user())
         );
     }
 

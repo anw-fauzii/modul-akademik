@@ -10,6 +10,8 @@ class SekolahService
 {
     private const array INDEX_COLUMNS = [
         'id',
+        'kode_unit',
+        'urutan',
         'jenjang_kelas',
         'nama_yayasan',
         'nama_sekolah',
@@ -38,8 +40,10 @@ class SekolahService
     {
         return Sekolah::query()
             ->select(self::INDEX_COLUMNS)
+            ->orderBy('urutan')
             ->orderByRaw("CASE UPPER(jenjang_kelas) WHEN 'PG' THEN 1 WHEN 'PAUD' THEN 2 WHEN 'TK' THEN 3 WHEN 'SD' THEN 4 WHEN 'SMP' THEN 5 ELSE 6 END")
             ->orderBy('jenjang_kelas')
+            ->orderBy('kode_unit')
             ->orderBy('id');
     }
 
@@ -66,6 +70,26 @@ class SekolahService
     }
 
     /**
+     * Mengambil profil sekolah aktif berdasarkan ID sekolah atau jenjang pendidikan.
+     */
+    public function resolveByIdOrJenjang(?int $sekolahId, string $jenjangKelas): ?Sekolah
+    {
+        if ($sekolahId !== null && $sekolahId > 0) {
+            $byId = Sekolah::query()
+                ->select(self::INDEX_COLUMNS)
+                ->where('id', $sekolahId)
+                ->where('status', true)
+                ->first();
+
+            if ($byId instanceof Sekolah) {
+                return $byId;
+            }
+        }
+
+        return $this->resolveByJenjang($jenjangKelas);
+    }
+
+    /**
      * Mengambil profil sekolah aktif untuk jenjang tertentu (siap dipakai kop & halaman identitas PDF rapor).
      */
     public function resolveByJenjang(string $jenjangKelas): ?Sekolah
@@ -79,6 +103,8 @@ class SekolahService
             ->select(self::INDEX_COLUMNS)
             ->where('jenjang_kelas', $normJenjang)
             ->where('status', true)
+            ->orderBy('urutan')
+            ->orderBy('id')
             ->first();
     }
 
@@ -103,10 +129,24 @@ class SekolahService
     }
 
     /**
-     * Menghapus data identitas sekolah.
+     * Mengecek apakah unit sekolah masih direferensikan data kelas, titimangsa, atau akses admin unit.
+     */
+    public function hasDependentRecords(Sekolah $sekolah): bool
+    {
+        return $sekolah->classes()->exists()
+            || $sekolah->titimangsa()->exists()
+            || $sekolah->userUnitScopes()->exists();
+    }
+
+    /**
+     * Menghapus data identitas sekolah apabila tidak lagi terhubung ke data operasional unit.
      */
     public function delete(Sekolah $sekolah): bool
     {
+        if ($this->hasDependentRecords($sekolah)) {
+            return false;
+        }
+
         return (bool) $sekolah->delete();
     }
 

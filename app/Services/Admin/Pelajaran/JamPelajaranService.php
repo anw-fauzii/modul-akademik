@@ -2,29 +2,47 @@
 
 namespace App\Services\Admin\Pelajaran;
 
+use App\Models\Admin\DataMaster\Sekolah;
 use App\Models\Admin\Pelajaran\JamPelajaran;
+use App\Models\User;
+use App\Services\Admin\UnitScopeService;
+use App\Support\Sqid;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 
 class JamPelajaranService
 {
+    public function __construct(
+        protected ?UnitScopeService $unitScopeService = null
+    ) {
+        $this->unitScopeService ??= app(UnitScopeService::class);
+    }
+
+    private function scopeService(): UnitScopeService
+    {
+        return $this->unitScopeService ??= app(UnitScopeService::class);
+    }
+
     /**
      * Membangun query daftar jam pelajaran dengan kolom minimal dan eager loading relasi tanpa N+1.
      *
      * @param  array{
+     *     sekolah_id?: string|int|null,
      *     unit?: string|null,
      *     search?: string|null
      * }  $filters
      * @return Builder<JamPelajaran>
      */
-    public function buildIndexQuery(array $filters = []): Builder
+    public function buildIndexQuery(array $filters = [], ?User $user = null): Builder
     {
+        $sekolahId = $this->parseSekolahFilter($filters['sekolah_id'] ?? null);
         $unit = strtoupper(trim((string) ($filters['unit'] ?? '')));
         $search = trim((string) ($filters['search'] ?? ''));
 
-        return JamPelajaran::query()
+        $query = JamPelajaran::query()
             ->select([
                 'id',
+                'akademik_master_sekolah_id',
                 'jam_ke',
                 'unit',
                 'jam_mulai',
@@ -33,6 +51,10 @@ class JamPelajaranService
                 'created_at',
             ])
             ->withMasterRelations()
+            ->when(
+                $sekolahId !== null,
+                static fn (Builder $query) => $query->where($query->qualifyColumn('akademik_master_sekolah_id'), $sekolahId)
+            )
             ->when(
                 $unit !== '' && $unit !== 'ALL',
                 static fn (Builder $query) => $query->where($query->qualifyColumn('unit'), $unit)
@@ -54,7 +76,10 @@ class JamPelajaranService
                         ->orWhere($nested->qualifyColumn('jam_selesai'), 'like', $likePattern)
                         ->orWhere($nested->qualifyColumn('keterangan'), 'like', $likePattern);
                 });
-            })
+            });
+
+        return $this->scopeService()
+            ->scopeBySekolah($query, $user)
             ->ordered();
     }
 
@@ -62,14 +87,15 @@ class JamPelajaranService
      * Mengambil semua data jam pelajaran sesuai filter opsional tanpa N+1.
      *
      * @param  array{
+     *     sekolah_id?: string|int|null,
      *     unit?: string|null,
      *     search?: string|null
      * }  $filters
      * @return Collection<int, JamPelajaran>
      */
-    public function getAll(array $filters = []): Collection
+    public function getAll(array $filters = [], ?User $user = null): Collection
     {
-        return $this->buildIndexQuery($filters)->get();
+        return $this->buildIndexQuery($filters, $user)->get();
     }
 
     /**
@@ -82,22 +108,34 @@ class JamPelajaranService
      *         total: int,
      *         per_unit: array<string, array{total: int, jam_pertama: string|null, jam_terakhir: string|null}>
      *     },
-     *     filters: array{unit: string, search: string},
+     *     filters: array{sekolah_id: string, unit: string, search: string},
+     *     sekolahOptions: Collection<int, Sekolah>,
      *     unitOptions: list<string>
      * }
      */
-    public function getIndexData(array $input = []): array
+    public function getIndexData(array $input = [], ?User $user = null): array
     {
+        $parsedSekolahId = $this->parseSekolahFilter($input['sekolah_id'] ?? null);
         $filters = [
+            'sekolah_id' => $parsedSekolahId !== null ? (string) $parsedSekolahId : '',
             'unit' => strtoupper(trim((string) ($input['unit'] ?? ''))),
             'search' => trim((string) ($input['search'] ?? '')),
         ];
 
+        $sekolahOptions = $this->scopeService()->getSelectableSchools($user);
+        $allowedJenjangs = $sekolahOptions
+            ->map(static fn (Sekolah $s): string => strtoupper(trim((string) $s->jenjang_kelas)))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
         return [
-            'jamPelajaran' => $this->getAll($filters),
-            'summary' => $this->getUnitStatistics(),
+            'jamPelajaran' => $this->getAll($filters, $user),
+            'summary' => $this->getUnitStatistics($user),
             'filters' => $filters,
-            'unitOptions' => JamPelajaran::UNIT_OPTIONS,
+            'sekolahOptions' => $sekolahOptions,
+            'unitOptions' => $allowedJenjangs !== [] ? $allowedJenjangs : JamPelajaran::UNIT_OPTIONS,
         ];
     }
 
@@ -105,17 +143,29 @@ class JamPelajaranService
      * Mengambil opsi form tambah dan edit jam pelajaran serta saran jam_ke berikutnya per unit dalam 1 query.
      *
      * @return array{
+     *     sekolahOptions: Collection<int, Sekolah>,
+     *     activeSekolahId: ?int,
      *     unitOptions: list<string>,
      *     nextJamKeByUnit: array<string, int>,
      *     defaultNextJamKe: int
      * }
      */
-    public function getFormOptions(): array
+    public function getFormOptions(?User $user = null): array
     {
-        $nextJamKeByUnit = $this->getNextJamKeByUnit();
+        $unitContext = $this->scopeService()->resolveContext($user);
+        $sekolahOptions = $this->scopeService()->getSelectableSchools($user);
+        $allowedJenjangs = $sekolahOptions
+            ->map(static fn (Sekolah $s): string => strtoupper(trim((string) $s->jenjang_kelas)))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+        $nextJamKeByUnit = $this->getNextJamKeByUnit($user);
 
         return [
-            'unitOptions' => JamPelajaran::UNIT_OPTIONS,
+            'sekolahOptions' => $sekolahOptions,
+            'activeSekolahId' => ($unitContext['activeSekolahId'] ?? null) > 0 ? $unitContext['activeSekolahId'] : null,
+            'unitOptions' => $allowedJenjangs !== [] ? $allowedJenjangs : JamPelajaran::UNIT_OPTIONS,
             'nextJamKeByUnit' => $nextJamKeByUnit,
             'defaultNextJamKe' => min($nextJamKeByUnit),
         ];
@@ -126,9 +176,9 @@ class JamPelajaranService
      *
      * @param  array<string, mixed>  $data
      */
-    public function store(array $data): JamPelajaran
+    public function store(array $data, ?User $user = null): JamPelajaran
     {
-        return JamPelajaran::create($data);
+        return JamPelajaran::create($this->prepareAttributes($data, $user));
     }
 
     /**
@@ -136,9 +186,9 @@ class JamPelajaranService
      *
      * @param  array<string, mixed>  $data
      */
-    public function update(JamPelajaran $jamPelajaran, array $data): bool
+    public function update(JamPelajaran $jamPelajaran, array $data, ?User $user = null): bool
     {
-        return $jamPelajaran->update($data);
+        return $jamPelajaran->update($this->prepareAttributes($data, $user));
     }
 
     /**
@@ -157,9 +207,10 @@ class JamPelajaranService
      *     per_unit: array<string, array{total: int, jam_pertama: string|null, jam_terakhir: string|null}>
      * }
      */
-    private function getUnitStatistics(): array
+    private function getUnitStatistics(?User $user = null): array
     {
-        $rows = JamPelajaran::query()
+        $rows = $this->scopeService()
+            ->scopeBySekolah(JamPelajaran::query(), $user)
             ->selectRaw('unit, COUNT(*) as total, MIN(jam_mulai) as jam_pertama, MAX(jam_selesai) as jam_terakhir')
             ->groupBy('unit')
             ->get();
@@ -199,11 +250,12 @@ class JamPelajaranService
      *
      * @return array<string, int>
      */
-    private function getNextJamKeByUnit(): array
+    private function getNextJamKeByUnit(?User $user = null): array
     {
         $nextByUnit = array_fill_keys(JamPelajaran::UNIT_OPTIONS, 1);
 
-        $rows = JamPelajaran::query()
+        $rows = $this->scopeService()
+            ->scopeBySekolah(JamPelajaran::query(), $user)
             ->selectRaw('unit, MAX(jam_ke) as max_jam_ke')
             ->groupBy('unit')
             ->get();
@@ -218,5 +270,47 @@ class JamPelajaranService
         }
 
         return $nextByUnit;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function prepareAttributes(array $data, ?User $user = null): array
+    {
+        $unit = strtoupper(trim((string) ($data['unit'] ?? '')));
+        $sekolahId = $this->scopeService()->resolveWritableSekolahId(
+            $user,
+            $data['akademik_master_sekolah_id'] ?? null,
+            $unit !== '' ? $unit : null
+        );
+
+        if ($sekolahId !== null) {
+            $sekolah = Sekolah::query()->select(['id', 'jenjang_kelas'])->find($sekolahId);
+            if ($sekolah instanceof Sekolah && trim((string) $sekolah->jenjang_kelas) !== '') {
+                $unit = strtoupper(trim((string) $sekolah->jenjang_kelas));
+            }
+        }
+
+        $data['akademik_master_sekolah_id'] = $sekolahId;
+        if ($unit !== '') {
+            $data['unit'] = $unit;
+        }
+
+        return $data;
+    }
+
+    private function parseSekolahFilter(mixed $raw): ?int
+    {
+        $val = trim((string) $raw);
+        if ($val === '' || $val === 'all') {
+            return null;
+        }
+
+        if (ctype_digit($val) && (int) $val > 0) {
+            return (int) $val;
+        }
+
+        return Sqid::decodeFor(Sekolah::class, $val);
     }
 }

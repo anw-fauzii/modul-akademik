@@ -18,7 +18,7 @@ class YaumiyahTahsinController extends Controller
     public function __construct(
         protected YaumiyahTahsinService $service
     ) {
-        $this->middleware('role:super admin');
+        $this->middleware('role:super admin|admin unit');
         $this->middleware('can:viewAny,'.YaumiyahTahsin::class)->only(['index']);
         $this->middleware('can:viewMatriks,'.YaumiyahTahsin::class)->only(['matriks']);
         $this->middleware('can:viewStatistik,'.YaumiyahTahsin::class)->only(['statistik']);

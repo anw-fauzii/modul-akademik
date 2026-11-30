@@ -19,11 +19,11 @@ Hak akses dan batasan wewenang adalah bagian dari sistem keamanan terpadu demi m
 @section('heading', 'Wewenang Akses Terbatas')
 
 @section('description')
-{{ isset($exception) && $exception->getMessage() ? $exception->getMessage() : 'Akun Anda saat ini tidak memiliki peran (Role) atau wewenang yang diizinkan untuk membuka fitur atau halaman ini.' }}
+{{ isset($exception) && $exception->getMessage() ? $exception->getMessage() : 'Akun Anda saat ini tidak memiliki peran atau izin yang diperlukan untuk membuka halaman atau fitur ini.' }}
 @endsection
 
-@section('hint_title', 'Khusus Peran Super Admin')
+@section('hint_title', 'Periksa Hak Akses Akun')
 
 @section('hint')
-Menu ini dikhususkan bagi peran pengguna <strong>Super Admin</strong>. Silakan hubungi admin yayasan jika Anda memerlukan delegasi wewenang ini.
+Halaman ini hanya tersedia untuk peran pengguna tertentu. Silakan hubungi Admin IT atau pengelola sistem bila Anda memerlukan penyesuaian hak akses.
 @endsection

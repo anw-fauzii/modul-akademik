@@ -74,6 +74,31 @@
 
         <div class="col-md-6">
             <div class="position-relative form-group">
+                <label for="akademik_master_sekolah_id" class="font-weight-bold">Unit Sekolah</label>
+                @php
+                    $formSekolahOptions = $sekolahOptions ?? collect();
+                    $currentSekolahVal = (string) ($val('akademik_master_sekolah_id') ?? ($activeSekolahId ?? ''));
+                    if ($currentSekolahVal === '' && $formSekolahOptions->count() === 1) {
+                        $currentSekolahVal = (string) $formSekolahOptions->first()?->id;
+                    }
+                @endphp
+                <select name="akademik_master_sekolah_id" id="akademik_master_sekolah_id"
+                    class="form-control @error('akademik_master_sekolah_id') is-invalid @enderror">
+                    <option value="">-- Otomatis / Pilih Unit Sekolah --</option>
+                    @foreach ($formSekolahOptions as $sekolahItem)
+                        <option value="{{ $sekolahItem->id }}" @selected($currentSekolahVal === (string) $sekolahItem->id)>
+                            {{ $sekolahItem->display_label }}
+                        </option>
+                    @endforeach
+                </select>
+                @error('akademik_master_sekolah_id')
+                    <div class="invalid-feedback" style="font-style: italic; font-size: 0.75rem;">{{ $message }}</div>
+                @enderror
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            <div class="position-relative form-group">
                 <label for="akademik_master_kelas_id" class="font-weight-bold">Kelas</label>
                 <select name="akademik_master_kelas_id" id="akademik_master_kelas_id"
                     class="form-control @error('akademik_master_kelas_id') is-invalid @enderror">

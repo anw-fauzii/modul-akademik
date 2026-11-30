@@ -16,6 +16,7 @@ use App\Models\Admin\Penilaian\PenilaianFinalisasi;
 use App\Models\Admin\Penilaian\PeriodeTp;
 use App\Models\Admin\Penilaian\RekapMapel;
 use App\Models\User;
+use App\Services\Admin\UnitScopeService;
 use App\Services\WaliKelas\WaliKelasScopeService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -25,9 +26,11 @@ use Illuminate\Validation\ValidationException;
 class PenilaianFinalisasiService
 {
     public function __construct(
-        protected ?WaliKelasScopeService $scopeService = null
+        protected ?WaliKelasScopeService $scopeService = null,
+        protected ?UnitScopeService $unitScopeService = null
     ) {
         $this->scopeService ??= new WaliKelasScopeService;
+        $this->unitScopeService ??= new UnitScopeService;
     }
 
     public function normalizePeriode(mixed $periode): string
@@ -146,6 +149,26 @@ class PenilaianFinalisasiService
 
         if ($tahunAjaranId <= 0) {
             abort(403, 'Tahun Ajaran tidak valid untuk otorisasi finalisasi.');
+        }
+
+        if ($user->hasRole('admin unit')) {
+            if ($jenis === PenilaianFinalisasi::JENIS_EKSKUL_PILIHAN) {
+                if ($ekskulId === null) {
+                    abort(403, 'Ekstrakurikuler pilihan harus ditentukan.');
+                }
+                $ekskul = Ekstrakurikuler::query()->select(['id', 'unit'])->findOrFail($ekskulId);
+                $this->unitScopeService->authorizeJenjang($user, $ekskul->unit);
+
+                return;
+            }
+
+            if ($kelasId === null) {
+                abort(403, 'Konteks kelas harus ditentukan.');
+            }
+            $kelas = Kelas::query()->select(['id', 'akademik_master_sekolah_id', 'jenjang_kelas'])->findOrFail($kelasId);
+            $this->unitScopeService->authorizeSekolahId($user, $kelas->akademik_master_sekolah_id, $kelas->jenjang_kelas);
+
+            return;
         }
 
         if ($jenis === PenilaianFinalisasi::JENIS_MAPEL) {

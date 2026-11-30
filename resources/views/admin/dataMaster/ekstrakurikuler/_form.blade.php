@@ -3,7 +3,7 @@
     $val = fn(string $field, mixed $default = null) => session()->hasOldInput($field)
         ? old($field)
         : ($isEdit ? $ekstrakurikuler->$field : $default);
-    $unitOptions = \App\Models\Admin\DataMaster\Ekstrakurikuler::UNIT_OPTIONS;
+    $unitOptions = $unitOptions ?? \App\Models\Admin\DataMaster\Ekstrakurikuler::UNIT_OPTIONS;
     $currentUnit = $val('unit');
 @endphp
 

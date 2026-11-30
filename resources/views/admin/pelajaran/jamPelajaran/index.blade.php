@@ -300,9 +300,13 @@
                                         </span>
                                     </td>
                                     <td class="text-center">
+                                        @php $jamSekolah = $item->relationLoaded('sekolah') ? $item->sekolah : null; @endphp
                                         <span class="badge {{ $item->unit_badge_class }} px-2 py-1" style="font-size: 0.75rem;">
-                                            {{ strtoupper((string) $item->unit) }}
+                                            {{ strtoupper((string) ($jamSekolah?->kode_unit ?: $item->unit)) }}
                                         </span>
+                                        @if ($jamSekolah)
+                                            <div class="small text-muted mt-1">{{ $jamSekolah->nama_sekolah }}</div>
+                                        @endif
                                     </td>
                                     <td class="text-center">
                                         <span class="jp-time-pill">

@@ -288,7 +288,7 @@ class JadwalPelajaranModelAndViewTest extends TestCase
 
         $this->assertSame('admin.pelajaran.jadwalPelajaran.index', $controller->index(Request::create('/pelajaran/jadwal-pelajaran', 'GET'))->name());
         $this->assertSame('admin.pelajaran.jadwalPelajaran.create', $controller->create(Request::create('/pelajaran/jadwal-pelajaran/create', 'GET'))->name());
-        $this->assertSame('admin.pelajaran.jadwalPelajaran.edit', $controller->edit($jadwal)->name());
+        $this->assertSame('admin.pelajaran.jadwalPelajaran.edit', $controller->edit(Request::create('/pelajaran/jadwal-pelajaran/1/edit', 'GET'), $jadwal)->name());
 
         $formRequest = JadwalPelajaranRequest::create('/pelajaran/jadwal-pelajaran', 'POST', [
             'akademik_master_tahun_ajaran_id' => 1,

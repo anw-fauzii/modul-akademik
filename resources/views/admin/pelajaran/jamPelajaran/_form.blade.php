@@ -1,11 +1,16 @@
 @php
     $isEdit = isset($jamPelajaran);
+    $sekolahOptions = $sekolahOptions ?? collect();
     $unitOptions = $unitOptions ?? \App\Models\Admin\Pelajaran\JamPelajaran::UNIT_OPTIONS;
     $nextJamKeByUnit = $nextJamKeByUnit ?? array_fill_keys($unitOptions, 1);
     $defaultNextJamKe = $defaultNextJamKe ?? 1;
     $val = fn(string $field, mixed $default = null) => session()->hasOldInput($field)
         ? old($field)
         : ($isEdit ? $jamPelajaran->$field : $default);
+    $selectedSekolahId = (string) $val('akademik_master_sekolah_id', $activeSekolahId ?? '');
+    if ($selectedSekolahId === '' && $sekolahOptions->count() === 1) {
+        $selectedSekolahId = (string) $sekolahOptions->first()?->id;
+    }
     $formatTimeInput = static function (mixed $timeValue): string {
         $formatted = \App\Models\Admin\Pelajaran\JamPelajaran::formatTimeShort($timeValue);
 
@@ -16,15 +21,41 @@
 @endphp
 
 <div class="row">
+    <!-- Unit Sekolah -->
+    <div class="col-md-4">
+        <div class="position-relative form-group">
+            <label for="akademik_master_sekolah_id" class="font-weight-bold">
+                Unit Sekolah <span class="text-danger">*</span>
+            </label>
+            <select name="akademik_master_sekolah_id" id="akademik_master_sekolah_id"
+                onchange="var opt=this.options[this.selectedIndex];var j=opt?opt.getAttribute('data-jenjang'):'';var el=document.getElementById('unit');if(j&&el){el.value=j;el.dispatchEvent(new Event('change'));}"
+                class="form-control @error('akademik_master_sekolah_id') is-invalid @enderror" required>
+                <option value="">-- Pilih Unit Sekolah --</option>
+                @foreach ($sekolahOptions as $sekolahItem)
+                    <option value="{{ $sekolahItem->id }}"
+                        data-jenjang="{{ strtoupper((string) $sekolahItem->jenjang_kelas) }}"
+                        @selected($selectedSekolahId === (string) $sekolahItem->id)>
+                        {{ $sekolahItem->display_label }}
+                    </option>
+                @endforeach
+            </select>
+            @error('akademik_master_sekolah_id')
+                <div class="invalid-feedback" style="font-style: italic; font-size: 0.75rem;">
+                    {{ $message }}
+                </div>
+            @enderror
+        </div>
+    </div>
+
     <!-- Unit -->
-    <div class="col-md-6">
+    <div class="col-md-4">
         <div class="position-relative form-group">
             <label for="unit" class="font-weight-bold">
-                Unit Pendidikan <span class="text-danger">*</span>
+                Jenjang Pendidikan <span class="text-danger">*</span>
             </label>
             <select name="unit" id="unit" class="form-control @error('unit') is-invalid @enderror"
                 data-next-jam-by-unit='@json($nextJamKeByUnit)' required>
-                <option value="">-- Pilih Unit --</option>
+                <option value="">-- Pilih Jenjang --</option>
                 @foreach ($unitOptions as $unitOption)
                     <option value="{{ $unitOption }}" @selected((string) $val('unit') === $unitOption)>
                         {{ $unitOption }}
@@ -40,7 +71,7 @@
     </div>
 
     <!-- Jam Ke -->
-    <div class="col-md-6">
+    <div class="col-md-4">
         <div class="position-relative form-group">
             <label for="jam_ke" class="font-weight-bold">
                 Jam Ke <span class="text-danger">*</span>

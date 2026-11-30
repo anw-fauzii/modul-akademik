@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Concerns;
 
 use App\Http\Requests\Admin\T2q\BaseYaumiyahT2qRequest;
 use App\Services\Admin\T2q\BaseYaumiyahT2qService;
+use App\Services\Admin\UnitScopeService;
 use App\Support\Sqid;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
@@ -29,9 +30,11 @@ trait ManagesYaumiyahT2qActions
      */
     public function index(Request $request): View
     {
+        $scopedKelasIds = app(UnitScopeService::class)->getAllowedKelasIdsForUser($request->user());
+
         return view(
             $this->indexViewName(),
-            $this->yaumiyahService()->getWorkspaceData($this->extractFilterParams($request))
+            $this->yaumiyahService()->getWorkspaceData($this->extractFilterParams($request), null, $scopedKelasIds)
         );
     }
 
@@ -40,9 +43,11 @@ trait ManagesYaumiyahT2qActions
      */
     public function matriks(Request $request): View
     {
+        $scopedKelasIds = app(UnitScopeService::class)->getAllowedKelasIdsForUser($request->user());
+
         return view(
             $this->matriksViewName(),
-            $this->yaumiyahService()->getMatrixData($this->extractFilterParams($request))
+            $this->yaumiyahService()->getMatrixData($this->extractFilterParams($request), $scopedKelasIds)
         );
     }
 
@@ -51,13 +56,15 @@ trait ManagesYaumiyahT2qActions
      */
     public function statistik(Request $request): View
     {
+        $scopedKelasIds = app(UnitScopeService::class)->getAllowedKelasIdsForUser($request->user());
+
         return view(
             $this->statistikViewName(),
             $this->yaumiyahService()->getStatistikData($request->only([
                 'tahun_ajaran_id',
                 'karyawan_nipy',
                 'tingkat',
-            ]))
+            ]), $scopedKelasIds)
         );
     }
 
@@ -79,9 +86,12 @@ trait ManagesYaumiyahT2qActions
     protected function saveYaumiyahBatch(BaseYaumiyahT2qRequest $request): RedirectResponse
     {
         $validated = $request->validated();
+        $scopedKelasIds = app(UnitScopeService::class)->getAllowedKelasIdsForUser($request->user());
         $savedCount = $this->yaumiyahService()->saveBatch(
             (string) ($validated['tanggal'] ?? $request->input('tanggal', now()->toDateString())),
-            is_array($validated['rows'] ?? null) ? $validated['rows'] : []
+            is_array($validated['rows'] ?? null) ? $validated['rows'] : [],
+            null,
+            $scopedKelasIds
         );
 
         return redirect()

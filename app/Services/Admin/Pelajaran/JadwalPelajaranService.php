@@ -8,6 +8,8 @@ use App\Models\Admin\DataMaster\TahunAjaran;
 use App\Models\Admin\Pelajaran\JadwalPelajaran;
 use App\Models\Admin\Pelajaran\JamPelajaran;
 use App\Models\Admin\Pelajaran\MataPelajaran;
+use App\Models\User;
+use App\Services\Admin\UnitScopeService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Validation\Validator;
@@ -15,6 +17,17 @@ use Illuminate\Validation\Validator;
 class JadwalPelajaranService
 {
     public const string FILTER_ALL = 'all';
+
+    public function __construct(
+        protected ?UnitScopeService $unitScopeService = null
+    ) {
+        $this->unitScopeService ??= app(UnitScopeService::class);
+    }
+
+    private function scopeService(): UnitScopeService
+    {
+        return $this->unitScopeService ??= app(UnitScopeService::class);
+    }
 
     /**
      * Membangun query daftar jadwal pelajaran dengan kolom minimal dan eager loading lengkap tanpa N+1.
@@ -29,7 +42,7 @@ class JadwalPelajaranService
      * }  $filters
      * @return Builder<JadwalPelajaran>
      */
-    public function buildIndexQuery(array $filters = []): Builder
+    public function buildIndexQuery(array $filters = [], ?User $user = null): Builder
     {
         $tahunAjaranId = $this->resolvePositiveInt($filters['tahun_ajaran_id'] ?? null);
         $unit = strtoupper(trim((string) ($filters['unit'] ?? '')));
@@ -38,7 +51,7 @@ class JadwalPelajaranService
         $status = trim((string) ($filters['status'] ?? self::FILTER_ALL));
         $search = trim((string) ($filters['search'] ?? ''));
 
-        return JadwalPelajaran::query()
+        $query = JadwalPelajaran::query()
             ->select([
                 'id',
                 'akademik_master_tahun_ajaran_id',
@@ -100,7 +113,10 @@ class JadwalPelajaranService
                             $kelasQuery->where('nama_kelas', 'like', $likePattern);
                         });
                 });
-            })
+            });
+
+        return $this->scopeService()
+            ->scopeByKelasSekolah($query, $user, 'kelas')
             ->ordered();
     }
 
@@ -110,9 +126,9 @@ class JadwalPelajaranService
      * @param  array<string, mixed>  $filters
      * @return Collection<int, JadwalPelajaran>
      */
-    public function getAll(array $filters = []): Collection
+    public function getAll(array $filters = [], ?User $user = null): Collection
     {
-        return $this->buildIndexQuery($filters)->get();
+        return $this->buildIndexQuery($filters, $user)->get();
     }
 
     /**
@@ -137,7 +153,8 @@ class JadwalPelajaranService
     public function getIndexData(
         array $input = [],
         ?Collection $scopedKelasOptions = null,
-        ?Collection $scopedTahunAjaranOptions = null
+        ?Collection $scopedTahunAjaranOptions = null,
+        ?User $user = null
     ): array {
         $isScoped = $scopedKelasOptions !== null;
         $tahunAjaranOptions = $scopedTahunAjaranOptions ?? $this->getTahunAjaranOptions();
@@ -166,10 +183,11 @@ class JadwalPelajaranService
 
         $kelasOptions = $scopedKelasOptions ?? $this->getKelasOptions(
             $this->resolvePositiveInt($filters['tahun_ajaran_id']),
-            $filters['unit']
+            $filters['unit'],
+            $user
         );
 
-        $jadwalPelajaran = $this->getAll($filters);
+        $jadwalPelajaran = $this->getAll($filters, $isScoped ? null : $user);
         $sortedJadwal = $jadwalPelajaran->sortBy(static function (JadwalPelajaran $row): string {
             $hari = str_pad((string) $row->hari, 2, '0', STR_PAD_LEFT);
             $jamKe = str_pad((string) ($row->jamPelajaran?->jam_ke ?? 99), 3, '0', STR_PAD_LEFT);
@@ -184,13 +202,18 @@ class JadwalPelajaranService
             ? $this->buildWeeklyMatrix($selectedKelas, $jadwalPelajaran)
             : null;
 
+        $unitContext = $this->scopeService()->resolveContext($user);
+        $allowedUnitOptions = $unitContext['allowedJenjangs'] !== [] && $unitContext['activeSekolahId'] !== null
+            ? array_values(array_unique([$unitContext['activeJenjang']]))
+            : JamPelajaran::UNIT_OPTIONS;
+
         return [
             'jadwalPelajaran' => $sortedJadwal,
-            'summary' => $this->getHariStatistics($filters),
+            'summary' => $this->getHariStatistics($filters, $isScoped ? null : $user),
             'filters' => $filters,
             'tahunAjaranOptions' => $tahunAjaranOptions,
             'kelasOptions' => $kelasOptions,
-            'unitOptions' => JamPelajaran::UNIT_OPTIONS,
+            'unitOptions' => $allowedUnitOptions !== [] ? $allowedUnitOptions : JamPelajaran::UNIT_OPTIONS,
             'hariOptions' => JadwalPelajaran::HARI_OPTIONS,
             'selectedKelas' => $selectedKelas,
             'weeklyMatrix' => $weeklyMatrix,
@@ -212,7 +235,7 @@ class JadwalPelajaranService
      *     defaults: array{tahun_ajaran_id: string, kelas_id: string, jam_pelajaran_id: string, hari: string}
      * }
      */
-    public function getFormOptions(array $defaults = []): array
+    public function getFormOptions(array $defaults = [], ?User $user = null): array
     {
         $tahunAjaranOptions = $this->getTahunAjaranOptions();
         $activeTahunAjaran = $tahunAjaranOptions->firstWhere('is_active', true);
@@ -222,27 +245,34 @@ class JadwalPelajaranService
 
         return [
             'tahunAjaranOptions' => $tahunAjaranOptions,
-            'kelasOptions' => Kelas::query()
-                ->select(['id', 'akademik_master_tahun_ajaran_id', 'nama_kelas', 'jenjang_kelas', 'tingkatan_kelas'])
+            'kelasOptions' => $this->scopeService()
+                ->scopeBySekolah(
+                    Kelas::query()->select(['id', 'akademik_master_tahun_ajaran_id', 'akademik_master_sekolah_id', 'nama_kelas', 'jenjang_kelas', 'tingkatan_kelas']),
+                    $user
+                )
                 ->orderBy('jenjang_kelas')
                 ->orderBy('tingkatan_kelas')
                 ->orderBy('nama_kelas')
                 ->get(),
-            'jamPelajaranOptions' => JamPelajaran::query()
-                ->select(['id', 'jam_ke', 'unit', 'jam_mulai', 'jam_selesai', 'keterangan'])
+            'jamPelajaranOptions' => $this->scopeService()
+                ->scopeBySekolah(
+                    JamPelajaran::query()->select(['id', 'akademik_master_sekolah_id', 'jam_ke', 'unit', 'jam_mulai', 'jam_selesai', 'keterangan']),
+                    $user
+                )
                 ->ordered()
                 ->get(),
-            'mataPelajaranOptions' => MataPelajaran::query()
-                ->select(['id', 'singkatan', 'nama_mata_pelajaran', 'sifat', 'unit', 'urutan', 'status'])
+            'mataPelajaranOptions' => $this->scopeService()
+                ->scopeByJenjang(
+                    MataPelajaran::query()->select(['id', 'singkatan', 'nama_mata_pelajaran', 'sifat', 'unit', 'urutan', 'status']),
+                    $user,
+                    'unit'
+                )
                 ->orderByDesc('status')
                 ->orderBy('unit')
                 ->orderBy('urutan')
                 ->orderBy('nama_mata_pelajaran')
                 ->get(),
-            'guruOptions' => Karyawan::query()
-                ->select(['nipy', 'nama_lengkap', 'gelar', 'unit', 'jabatan'])
-                ->orderBy('nama_lengkap')
-                ->get(),
+            'guruOptions' => $this->scopeService()->getOrderedEmployees($user),
             'hariOptions' => JadwalPelajaran::HARI_OPTIONS,
             'nonMapelPresets' => JadwalPelajaran::NON_MAPEL_PRESETS,
             'defaults' => [
@@ -259,8 +289,12 @@ class JadwalPelajaranService
      *
      * @param  array<string, mixed>  $data
      */
-    public function validateScheduleRules(Validator $validator, array $data, int|string|null $ignoreId = null): void
-    {
+    public function validateScheduleRules(
+        Validator $validator,
+        array $data,
+        int|string|null $ignoreId = null,
+        ?User $user = null
+    ): void {
         $tahunAjaranId = (int) ($data['akademik_master_tahun_ajaran_id'] ?? 0);
         $kelasId = (int) ($data['akademik_master_kelas_id'] ?? 0);
         $jamId = (int) ($data['akademik_pelajaran_jam_pelajaran_id'] ?? 0);
@@ -272,10 +306,10 @@ class JadwalPelajaranService
         $isActive = (bool) ($data['status'] ?? true);
 
         $kelas = Kelas::query()
-            ->select(['id', 'akademik_master_tahun_ajaran_id', 'nama_kelas', 'jenjang_kelas'])
+            ->select(['id', 'akademik_master_tahun_ajaran_id', 'akademik_master_sekolah_id', 'nama_kelas', 'jenjang_kelas'])
             ->find($kelasId);
         $jam = JamPelajaran::query()
-            ->select(['id', 'jam_ke', 'unit', 'jam_mulai', 'jam_selesai'])
+            ->select(['id', 'akademik_master_sekolah_id', 'jam_ke', 'unit', 'jam_mulai', 'jam_selesai'])
             ->find($jamId);
         $mapel = $mapelId !== null
             ? MataPelajaran::query()->select(['id', 'unit', 'nama_mata_pelajaran'])->find($mapelId)
@@ -285,6 +319,13 @@ class JadwalPelajaranService
             return;
         }
 
+        if ($user !== null && $user->isAdminUnit() && ! $this->scopeService()->authorizeModelForAdminUnit($user, $kelas)) {
+            $validator->errors()->add(
+                'akademik_master_kelas_id',
+                'Anda tidak memiliki kewenangan mengelola jadwal pada unit kelas tersebut.'
+            );
+        }
+
         if ((int) $kelas->akademik_master_tahun_ajaran_id !== $tahunAjaranId) {
             $validator->errors()->add(
                 'akademik_master_kelas_id',
@@ -292,10 +333,17 @@ class JadwalPelajaranService
             );
         }
 
+        $kelasSekolahId = $kelas->akademik_master_sekolah_id !== null ? (int) $kelas->akademik_master_sekolah_id : null;
+        $jamSekolahId = $jam->akademik_master_sekolah_id !== null ? (int) $jam->akademik_master_sekolah_id : null;
         $kelasUnit = strtoupper(trim((string) $kelas->jenjang_kelas));
         $jamUnit = strtoupper(trim((string) $jam->unit));
 
-        if ($kelasUnit !== '' && $jamUnit !== '' && $kelasUnit !== $jamUnit) {
+        if ($kelasSekolahId !== null && $jamSekolahId !== null && $kelasSekolahId !== $jamSekolahId) {
+            $validator->errors()->add(
+                'akademik_pelajaran_jam_pelajaran_id',
+                'Jam pelajaran yang dipilih milik unit sekolah lain.'
+            );
+        } elseif ($kelasUnit !== '' && $jamUnit !== '' && $kelasUnit !== $jamUnit) {
             $validator->errors()->add(
                 'akademik_pelajaran_jam_pelajaran_id',
                 "Jam pelajaran unit {$jamUnit} tidak sesuai dengan unit kelas ({$kelasUnit})."
@@ -380,8 +428,15 @@ class JadwalPelajaranService
      *
      * @param  array<string, mixed>  $data
      */
-    public function store(array $data): JadwalPelajaran
+    public function store(array $data, ?User $user = null): JadwalPelajaran
     {
+        if ($user !== null) {
+            $kelas = Kelas::query()
+                ->select(['id', 'akademik_master_sekolah_id', 'jenjang_kelas'])
+                ->findOrFail((int) $data['akademik_master_kelas_id']);
+            $this->scopeService()->authorizeSekolahId($user, $kelas->akademik_master_sekolah_id, $kelas->jenjang_kelas);
+        }
+
         return JadwalPelajaran::create($data);
     }
 
@@ -390,8 +445,15 @@ class JadwalPelajaranService
      *
      * @param  array<string, mixed>  $data
      */
-    public function update(JadwalPelajaran $jadwalPelajaran, array $data): bool
+    public function update(JadwalPelajaran $jadwalPelajaran, array $data, ?User $user = null): bool
     {
+        if ($user !== null) {
+            $kelas = Kelas::query()
+                ->select(['id', 'akademik_master_sekolah_id', 'jenjang_kelas'])
+                ->findOrFail((int) $data['akademik_master_kelas_id']);
+            $this->scopeService()->authorizeSekolahId($user, $kelas->akademik_master_sekolah_id, $kelas->jenjang_kelas);
+        }
+
         return $jadwalPelajaran->update($data);
     }
 
@@ -419,32 +481,37 @@ class JadwalPelajaranService
      * @param  array<string, mixed>  $filters
      * @return array{total: int, aktif: int, nonaktif: int, per_hari: array<int, int>}
      */
-    private function getHariStatistics(array $filters): array
+    private function getHariStatistics(array $filters, ?User $user = null): array
     {
         $tahunAjaranId = $this->resolvePositiveInt($filters['tahun_ajaran_id'] ?? null);
         $unit = strtoupper(trim((string) ($filters['unit'] ?? '')));
         $kelasId = $this->resolvePositiveInt($filters['kelas_id'] ?? null);
         $status = trim((string) ($filters['status'] ?? self::FILTER_ALL));
 
-        $rows = JadwalPelajaran::query()
-            ->selectRaw('hari, COUNT(*) as total, SUM(CASE WHEN status = 1 THEN 1 ELSE 0 END) as total_aktif')
-            ->when(
-                $tahunAjaranId !== null,
-                static fn (Builder $query) => $query->where('akademik_master_tahun_ajaran_id', $tahunAjaranId)
-            )
-            ->when($unit !== '' && $unit !== 'ALL', function (Builder $query) use ($unit): void {
-                $variants = $this->unitVariants($unit);
-                $query->whereHas('kelas', static function (Builder $kelasQuery) use ($variants): void {
-                    $kelasQuery->whereIn('jenjang_kelas', $variants);
-                });
-            })
-            ->when(
-                $kelasId !== null,
-                static fn (Builder $query) => $query->where('akademik_master_kelas_id', $kelasId)
-            )
-            ->when(
-                $status === '1' || $status === '0',
-                static fn (Builder $query) => $query->where('status', $status === '1')
+        $rows = $this->scopeService()
+            ->scopeByKelasSekolah(
+                JadwalPelajaran::query()
+                    ->selectRaw('hari, COUNT(*) as total, SUM(CASE WHEN status = 1 THEN 1 ELSE 0 END) as total_aktif')
+                    ->when(
+                        $tahunAjaranId !== null,
+                        static fn (Builder $query) => $query->where('akademik_master_tahun_ajaran_id', $tahunAjaranId)
+                    )
+                    ->when($unit !== '' && $unit !== 'ALL', function (Builder $query) use ($unit): void {
+                        $variants = $this->unitVariants($unit);
+                        $query->whereHas('kelas', static function (Builder $kelasQuery) use ($variants): void {
+                            $kelasQuery->whereIn('jenjang_kelas', $variants);
+                        });
+                    })
+                    ->when(
+                        $kelasId !== null,
+                        static fn (Builder $query) => $query->where('akademik_master_kelas_id', $kelasId)
+                    )
+                    ->when(
+                        $status === '1' || $status === '0',
+                        static fn (Builder $query) => $query->where('status', $status === '1')
+                    ),
+                $user,
+                'kelas'
             )
             ->groupBy('hari')
             ->get();
@@ -481,11 +548,23 @@ class JadwalPelajaranService
      */
     private function buildWeeklyMatrix(Kelas $selectedKelas, Collection $jadwalPelajaran): array
     {
+        $sekolahId = $selectedKelas->akademik_master_sekolah_id !== null && (int) $selectedKelas->akademik_master_sekolah_id > 0
+            ? (int) $selectedKelas->akademik_master_sekolah_id
+            : null;
         $unit = strtoupper(trim((string) $selectedKelas->jenjang_kelas));
 
         $jamSlots = JamPelajaran::query()
-            ->select(['id', 'jam_ke', 'unit', 'jam_mulai', 'jam_selesai', 'keterangan'])
-            ->when($unit !== '', static fn (Builder $q) => $q->where('unit', $unit))
+            ->select(['id', 'akademik_master_sekolah_id', 'jam_ke', 'unit', 'jam_mulai', 'jam_selesai', 'keterangan'])
+            ->when($sekolahId !== null, static function (Builder $q) use ($sekolahId, $unit): void {
+                $q->where(static function (Builder $nested) use ($sekolahId, $unit): void {
+                    $nested->where('akademik_master_sekolah_id', $sekolahId)
+                        ->orWhere(static function (Builder $fallback) use ($unit): void {
+                            $fallback->whereNull('akademik_master_sekolah_id')
+                                ->when($unit !== '', static fn (Builder $uq) => $uq->where('unit', $unit));
+                        });
+                });
+            })
+            ->when($sekolahId === null && $unit !== '', static fn (Builder $q) => $q->where('unit', $unit))
             ->ordered()
             ->get();
 
@@ -520,19 +599,23 @@ class JadwalPelajaranService
     /**
      * @return Collection<int, Kelas>
      */
-    private function getKelasOptions(?int $tahunAjaranId, string $unit): Collection
+    private function getKelasOptions(?int $tahunAjaranId, string $unit, ?User $user = null): Collection
     {
         $normalizedUnit = strtoupper(trim($unit));
 
-        return Kelas::query()
-            ->select(['id', 'akademik_master_tahun_ajaran_id', 'nama_kelas', 'jenjang_kelas', 'tingkatan_kelas'])
-            ->when(
-                $tahunAjaranId !== null,
-                static fn (Builder $query) => $query->where('akademik_master_tahun_ajaran_id', $tahunAjaranId)
+        return $this->scopeService()
+            ->scopeBySekolah(
+                Kelas::query()
+                    ->select(['id', 'akademik_master_tahun_ajaran_id', 'akademik_master_sekolah_id', 'nama_kelas', 'jenjang_kelas', 'tingkatan_kelas'])
+                    ->when(
+                        $tahunAjaranId !== null,
+                        static fn (Builder $query) => $query->where('akademik_master_tahun_ajaran_id', $tahunAjaranId)
+                    )
+                    ->when($normalizedUnit !== '' && $normalizedUnit !== 'ALL', function (Builder $query) use ($normalizedUnit): void {
+                        $query->whereIn($query->qualifyColumn('jenjang_kelas'), $this->unitVariants($normalizedUnit));
+                    }),
+                $user
             )
-            ->when($normalizedUnit !== '' && $normalizedUnit !== 'ALL', function (Builder $query) use ($normalizedUnit): void {
-                $query->whereIn($query->qualifyColumn('jenjang_kelas'), $this->unitVariants($normalizedUnit));
-            })
             ->orderBy('jenjang_kelas')
             ->orderBy('tingkatan_kelas')
             ->orderBy('nama_kelas')

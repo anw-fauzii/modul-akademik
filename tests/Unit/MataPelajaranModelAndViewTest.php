@@ -214,10 +214,10 @@ class MataPelajaranModelAndViewTest extends TestCase
         $indexView = $controller->index(Request::create('/pelajaran/mata-pelajaran?unit=SD', 'GET'));
         $this->assertSame('admin.pelajaran.mataPelajaran.index', $indexView->name());
 
-        $createView = $controller->create();
+        $createView = $controller->create(Request::create('/pelajaran/mata-pelajaran/create', 'GET'));
         $this->assertSame('admin.pelajaran.mataPelajaran.create', $createView->name());
 
-        $editView = $controller->edit($mapel);
+        $editView = $controller->edit(Request::create('/pelajaran/mata-pelajaran/1/edit', 'GET'), $mapel);
         $this->assertSame('admin.pelajaran.mataPelajaran.edit', $editView->name());
 
         $formRequest = MataPelajaranRequest::create('/pelajaran/mata-pelajaran', 'POST', [

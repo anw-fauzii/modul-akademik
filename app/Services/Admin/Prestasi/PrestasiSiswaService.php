@@ -7,6 +7,8 @@ use App\Models\Admin\DataMaster\Siswa;
 use App\Models\Admin\DataMaster\TahunAjaran;
 use App\Models\Admin\Pelajaran\MataPelajaran;
 use App\Models\Admin\Prestasi\PrestasiSiswa;
+use App\Models\User;
+use App\Services\Admin\UnitScopeService;
 use App\Support\Sqid;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -111,9 +113,11 @@ class PrestasiSiswaService
      * @param  array<string, mixed>  $filters
      * @return Builder<PrestasiSiswa>
      */
-    public function buildIndexQuery(array $filters = []): Builder
+    public function buildIndexQuery(array $filters = [], ?User $user = null): Builder
     {
         $normalized = $this->normalizeFilters($filters);
+        $unitScope = app(UnitScopeService::class);
+        $unitContext = $unitScope->resolveContext($user);
 
         $query = PrestasiSiswa::query()
             ->select([
@@ -129,6 +133,11 @@ class PrestasiSiswaService
                 'foto',
                 'created_at',
             ])
+            ->when(($unitContext['activeSekolahId'] ?? null) !== null, static function (Builder $q) use ($unitScope, $user): void {
+                $q->whereHas('siswa', static function (Builder $sq) use ($unitScope, $user): void {
+                    $unitScope->scopeSiswaQuery($sq, $user);
+                });
+            })
             ->withMasterRelations()
             ->orderedLatest();
 
@@ -193,14 +202,14 @@ class PrestasiSiswaService
      * @param  array<string, mixed>  $filters
      * @return Collection<int, PrestasiSiswa>
      */
-    public function getFiltered(array $filters = []): Collection
+    public function getFiltered(array $filters = [], ?User $user = null): Collection
     {
         $normalized = $this->normalizeFilters($filters);
         if (! $this->hasActiveFilters($normalized)) {
             return new Collection;
         }
 
-        return $this->buildIndexQuery($normalized)->get();
+        return $this->buildIndexQuery($normalized, $user)->get();
     }
 
     /**
@@ -215,13 +224,38 @@ class PrestasiSiswaService
      *     per_unit: array<string, int>
      * }
      */
-    public function getStatistics(): array
+    public function getStatistics(?User $user = null): array
     {
+        $unitScope = app(UnitScopeService::class);
+        $context = $unitScope->resolveContext($user);
+        $activeSekolahId = $context['activeSekolahId'];
+        $allowedUnits = match (true) {
+            $activeSekolahId === UnitScopeService::EMPTY_SCOPE_SENTINEL => [],
+            $context['activeJenjang'] !== null => [$context['activeJenjang']],
+            default => MataPelajaran::UNIT_OPTIONS,
+        };
+
+        if ($activeSekolahId === UnitScopeService::EMPTY_SCOPE_SENTINEL) {
+            return [
+                'total' => 0,
+                'akademik' => 0,
+                'non_akademik' => 0,
+                'beregu' => 0,
+                'dengan_foto' => 0,
+                'per_unit' => [],
+            ];
+        }
+
         $anggotaCountsSub = DB::table('akademik_prestasi_siswa_anggota')
             ->selectRaw('prestasi_siswa_id, COUNT(*) as anggota_count')
             ->groupBy('prestasi_siswa_id');
 
         $summary = PrestasiSiswa::query()
+            ->when($activeSekolahId !== null, static function (Builder $query) use ($unitScope, $user): void {
+                $query->whereHas('siswa', static function (Builder $siswaQuery) use ($unitScope, $user): void {
+                    $unitScope->scopeSiswaQuery($siswaQuery, $user);
+                });
+            })
             ->leftJoinSub($anggotaCountsSub, 'anggota_counts', static function ($join): void {
                 $join->on('anggota_counts.prestasi_siswa_id', '=', 'akademik_prestasi_siswa.id');
             })
@@ -241,14 +275,26 @@ class PrestasiSiswaService
         $unitRows = DB::table('akademik_prestasi_siswa_anggota')
             ->join('akademik_master_siswa', 'akademik_master_siswa.nis', '=', 'akademik_prestasi_siswa_anggota.siswa_nis')
             ->leftJoin('akademik_master_kelas', 'akademik_master_kelas.id', '=', 'akademik_master_siswa.akademik_master_kelas_id')
+            ->when($activeSekolahId !== null, static function ($query) use ($activeSekolahId): void {
+                $query->where(static function ($nested) use ($activeSekolahId): void {
+                    $nested->where('akademik_master_siswa.akademik_master_sekolah_id', $activeSekolahId)
+                        ->orWhere(static function ($fallback) use ($activeSekolahId): void {
+                            $fallback->whereNull('akademik_master_siswa.akademik_master_sekolah_id')
+                                ->where('akademik_master_kelas.akademik_master_sekolah_id', $activeSekolahId);
+                        });
+                });
+            })
             ->selectRaw('akademik_master_kelas.jenjang_kelas as jenjang, COUNT(DISTINCT akademik_prestasi_siswa_anggota.prestasi_siswa_id) as total')
             ->groupBy('akademik_master_kelas.jenjang_kelas')
             ->get();
 
-        $perUnit = array_fill_keys(MataPelajaran::UNIT_OPTIONS, 0);
+        $perUnit = array_fill_keys($allowedUnits, 0);
         foreach ($unitRows as $row) {
             $unitCode = strtoupper(trim((string) ($row->jenjang ?? '')));
             if ($unitCode === '') {
+                continue;
+            }
+            if ($activeSekolahId !== null && ! in_array($unitCode, $allowedUnits, true)) {
                 continue;
             }
             $perUnit[$unitCode] = ($perUnit[$unitCode] ?? 0) + (int) ($row->total ?? 0);
@@ -297,7 +343,7 @@ class PrestasiSiswaService
      *     tingkatOptions: list<string>
      * }
      */
-    public function getIndexData(array $input = []): array
+    public function getIndexData(array $input = [], ?User $user = null): array
     {
         $tahunAjaranOptions = $this->getTahunAjaranOptions();
         /** @var TahunAjaran|null $activeTahunAjaran */
@@ -305,8 +351,8 @@ class PrestasiSiswaService
 
         $filters = $this->normalizeFilters($input);
         $hasActiveFilter = $this->hasActiveFilters($filters);
-        $prestasi = $hasActiveFilter ? $this->getFiltered($filters) : new Collection;
-        $statistics = $this->getStatistics();
+        $prestasi = $hasActiveFilter ? $this->getFiltered($filters, $user) : new Collection;
+        $statistics = $this->getStatistics($user);
 
         return [
             'prestasi' => $prestasi,
@@ -351,15 +397,19 @@ class PrestasiSiswaService
      *     prefillSiswaNis: ?string
      * }
      */
-    public function getFormOptions(?string $rawSiswaNis = null): array
+    public function getFormOptions(?string $rawSiswaNis = null, ?User $user = null): array
     {
         $tahunAjaranOptions = $this->getTahunAjaranOptions();
         /** @var TahunAjaran|null $activeTahunAjaran */
         $activeTahunAjaran = $tahunAjaranOptions->firstWhere('is_active', true);
 
-        $siswaOptions = Siswa::query()
-            ->select(['nis', 'akademik_master_kelas_id', 'nama_lengkap', 'jenis_kelamin', 'status'])
-            ->with(['kelas:id,nama_kelas,jenjang_kelas'])
+        $siswaOptions = app(UnitScopeService::class)
+            ->scopeSiswaQuery(
+                Siswa::query()
+                    ->select(['nis', 'akademik_master_sekolah_id', 'akademik_master_kelas_id', 'nama_lengkap', 'jenis_kelamin', 'status'])
+                    ->with(['kelas:id,nama_kelas,jenjang_kelas']),
+                $user
+            )
             ->orderBy('nama_lengkap')
             ->get();
 
@@ -387,9 +437,10 @@ class PrestasiSiswaService
      *
      * @param  array<string, mixed>  $data
      */
-    public function store(array $data, ?UploadedFile $fotoFile = null): PrestasiSiswa
+    public function store(array $data, ?UploadedFile $fotoFile = null, ?User $user = null): PrestasiSiswa
     {
         $siswaNisList = $this->extractSiswaNisList($data['siswa_nis'] ?? []);
+        $this->authorizeStudentsForUser($siswaNisList, $user);
         $payload = Arr::except($data, ['siswa_nis', 'foto', 'remove_foto']);
 
         if ($fotoFile !== null) {
@@ -414,9 +465,11 @@ class PrestasiSiswaService
         PrestasiSiswa $prestasiSiswa,
         array $data,
         ?UploadedFile $fotoFile = null,
-        bool $removeFoto = false
+        bool $removeFoto = false,
+        ?User $user = null
     ): bool {
         $siswaNisList = $this->extractSiswaNisList($data['siswa_nis'] ?? []);
+        $this->authorizeStudentsForUser($siswaNisList, $user);
         $payload = Arr::except($data, ['siswa_nis', 'foto', 'remove_foto']);
         $oldFoto = $prestasiSiswa->foto;
 
@@ -506,5 +559,48 @@ class PrestasiSiswaService
         $decoded = Sqid::decodeFor(Siswa::class, $trimmed);
 
         return $decoded !== null ? (string) $decoded : $trimmed;
+    }
+
+    /**
+     * Memastikan seluruh siswa penerima prestasi berasal dari unit sekolah yang diizinkan (anti-IDOR).
+     *
+     * @param  list<string>  $nisList
+     */
+    private function authorizeStudentsForUser(array $nisList, ?User $user): void
+    {
+        if ($user === null) {
+            return;
+        }
+
+        $unitScope = app(UnitScopeService::class);
+        $context = $unitScope->resolveContext($user);
+
+        if ($context['isSuperAdmin'] && $context['isAllUnitsMode']) {
+            return;
+        }
+
+        if (($context['activeSekolahId'] ?? null) === UnitScopeService::EMPTY_SCOPE_SENTINEL) {
+            abort(403, 'Akun Admin Unit Anda belum ditugaskan ke unit sekolah mana pun.');
+        }
+
+        if ($nisList === []) {
+            return;
+        }
+
+        $students = Siswa::query()
+            ->select(['nis', 'akademik_master_sekolah_id', 'akademik_master_kelas_id'])
+            ->with(['kelas:id,akademik_master_sekolah_id,jenjang_kelas'])
+            ->whereIn('nis', $nisList)
+            ->get();
+
+        foreach ($students as $student) {
+            $targetSekolahId = $student->akademik_master_sekolah_id !== null
+                ? (int) $student->akademik_master_sekolah_id
+                : ($student->kelas?->akademik_master_sekolah_id !== null
+                    ? (int) $student->kelas->akademik_master_sekolah_id
+                    : null);
+
+            $unitScope->authorizeSekolahId($user, $targetSekolahId, $student->kelas?->jenjang_kelas);
+        }
     }
 }

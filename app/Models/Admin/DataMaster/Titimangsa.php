@@ -18,6 +18,7 @@ use Illuminate\Support\Collection;
 
 #[Fillable([
     'akademik_master_tahun_ajaran_id',
+    'akademik_master_sekolah_id',
     'jenjang_kelas',
     'tingkatan_kelas',
     'periode',
@@ -62,6 +63,7 @@ class Titimangsa extends Model
      */
     public const array INDEX_RELATIONS = [
         'tahunAjaran:id,nama_tahun_ajaran,semester,is_active',
+        'sekolah:id,kode_unit,nama_sekolah,jenjang_kelas',
         'kepalaSekolah:nipy,nama_lengkap,gelar',
     ];
 
@@ -85,6 +87,7 @@ class Titimangsa extends Model
     {
         return [
             'akademik_master_tahun_ajaran_id' => 'integer',
+            'akademik_master_sekolah_id' => 'integer',
             'tanggal_titimangsa' => 'date',
             'status' => 'boolean',
         ];
@@ -92,8 +95,8 @@ class Titimangsa extends Model
 
     /**
      * Menentukan titimangsa paling spesifik untuk kelas & periode dari koleksi yang sudah dimuat (anti-N+1).
-     * Prioritas 1: kecocokan tepat (tahun_ajaran_id, jenjang_kelas, tingkatan_kelas, periode).
-     * Prioritas 2: fallback aturan umum jenjang (tingkatan_kelas = '*').
+     * Prioritas 1: kecocokan tepat (tahun_ajaran_id, sekolah/jenjang, tingkatan_kelas, periode).
+     * Prioritas 2: fallback aturan umum sekolah/jenjang (tingkatan_kelas = '*').
      *
      * @param  Collection<int, self>  $titimangsaList
      */
@@ -102,16 +105,26 @@ class Titimangsa extends Model
         int $tahunAjaranId,
         string $jenjangKelas,
         string $tingkatanKelas,
-        string $periode
+        string $periode,
+        ?int $sekolahId = null
     ): ?self {
         $normJenjang = strtoupper(trim($jenjangKelas));
         $normTingkatan = trim($tingkatanKelas);
         $normPeriode = strtolower(trim($periode));
 
-        $candidates = $titimangsaList->filter(static fn (self $item): bool => (bool) $item->status
+        $baseCandidates = $titimangsaList->filter(static fn (self $item): bool => (bool) $item->status
             && (int) $item->akademik_master_tahun_ajaran_id === $tahunAjaranId
-            && strtoupper(trim((string) $item->jenjang_kelas)) === $normJenjang
             && strtolower(trim((string) $item->periode)) === $normPeriode);
+
+        $candidates = $sekolahId !== null && $sekolahId > 0
+            ? $baseCandidates->filter(static fn (self $item): bool => (int) ($item->akademik_master_sekolah_id ?? 0) === $sekolahId)
+            : collect();
+
+        if ($candidates->isEmpty()) {
+            $candidates = $baseCandidates->filter(
+                static fn (self $item): bool => strtoupper(trim((string) $item->jenjang_kelas)) === $normJenjang
+            );
+        }
 
         if ($normTingkatan !== '' && $normTingkatan !== self::TINGKATAN_SEMUA) {
             $specific = $candidates->first(
@@ -232,6 +245,11 @@ class Titimangsa extends Model
     public function tahunAjaran(): BelongsTo
     {
         return $this->belongsTo(TahunAjaran::class, 'akademik_master_tahun_ajaran_id');
+    }
+
+    public function sekolah(): BelongsTo
+    {
+        return $this->belongsTo(Sekolah::class, 'akademik_master_sekolah_id');
     }
 
     /**

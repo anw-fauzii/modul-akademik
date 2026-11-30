@@ -7,6 +7,7 @@ use App\Http\Requests\Admin\DataMaster\EkstrakurikulerRequest;
 use App\Models\Admin\DataMaster\Ekstrakurikuler;
 use App\Services\Admin\DataMaster\EkstrakurikulerService;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class EkstrakurikulerController extends Controller
@@ -14,34 +15,34 @@ class EkstrakurikulerController extends Controller
     public function __construct(
         protected EkstrakurikulerService $service
     ) {
-        $this->middleware('role:super admin');
+        $this->middleware('role:super admin|admin unit');
         $this->authorizeResource(Ekstrakurikuler::class, 'ekstrakurikuler');
     }
 
     /**
      * Menampilkan daftar data ekstrakurikuler.
      */
-    public function index(): View
+    public function index(Request $request): View
     {
         return view('admin.dataMaster.ekstrakurikuler.index', [
-            'ekstrakurikuler' => $this->service->getAll(),
+            'ekstrakurikuler' => $this->service->getAll($request->user()),
         ]);
     }
 
     /**
      * Menampilkan detail ekstrakurikuler, daftar anggota, dan modal tambah anggota aktif.
      */
-    public function show(Ekstrakurikuler $ekstrakurikuler): View
+    public function show(Request $request, Ekstrakurikuler $ekstrakurikuler): View
     {
-        return view('admin.dataMaster.ekstrakurikuler.show', $this->service->getShowData($ekstrakurikuler));
+        return view('admin.dataMaster.ekstrakurikuler.show', $this->service->getShowData($ekstrakurikuler, $request->user()));
     }
 
     /**
      * Menampilkan form tambah ekstrakurikuler baru.
      */
-    public function create(): View
+    public function create(Request $request): View
     {
-        return view('admin.dataMaster.ekstrakurikuler.create', $this->service->getFormOptions());
+        return view('admin.dataMaster.ekstrakurikuler.create', $this->service->getFormOptions($request->user()));
     }
 
     /**
@@ -49,7 +50,7 @@ class EkstrakurikulerController extends Controller
      */
     public function store(EkstrakurikulerRequest $request): RedirectResponse
     {
-        $this->service->store($request->validated());
+        $this->service->store($request->validated(), $request->user());
 
         return redirect()->route('ekstrakurikuler.index')
             ->with('success', 'Data Ekstrakurikuler berhasil disimpan.');
@@ -58,11 +59,11 @@ class EkstrakurikulerController extends Controller
     /**
      * Menampilkan form edit ekstrakurikuler.
      */
-    public function edit(Ekstrakurikuler $ekstrakurikuler): View
+    public function edit(Request $request, Ekstrakurikuler $ekstrakurikuler): View
     {
         return view('admin.dataMaster.ekstrakurikuler.edit', [
             'ekstrakurikuler' => $ekstrakurikuler,
-            ...$this->service->getFormOptions(),
+            ...$this->service->getFormOptions($request->user()),
         ]);
     }
 
@@ -71,7 +72,7 @@ class EkstrakurikulerController extends Controller
      */
     public function update(EkstrakurikulerRequest $request, Ekstrakurikuler $ekstrakurikuler): RedirectResponse
     {
-        $this->service->update($ekstrakurikuler, $request->validated());
+        $this->service->update($ekstrakurikuler, $request->validated(), $request->user());
 
         return redirect()->route('ekstrakurikuler.index')
             ->with('success', 'Data Ekstrakurikuler berhasil diperbarui.');

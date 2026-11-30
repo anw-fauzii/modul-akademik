@@ -2,6 +2,7 @@
 
 namespace App\Models\Admin\Pelajaran;
 
+use App\Models\Admin\DataMaster\Sekolah;
 use App\Models\Concerns\HasSqidRouteKey;
 use App\Models\Concerns\HasUnitMetadata;
 use Database\Factories\Admin\Pelajaran\JamPelajaranFactory;
@@ -13,11 +14,13 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
     'jam_ke',
     'unit',
+    'akademik_master_sekolah_id',
     'jam_mulai',
     'jam_selesai',
     'keterangan',
@@ -55,6 +58,7 @@ class JamPelajaran extends Model
     {
         return [
             'jam_ke' => 'integer',
+            'akademik_master_sekolah_id' => 'integer',
         ];
     }
 
@@ -171,6 +175,11 @@ class JamPelajaran extends Model
         }
 
         return ($hours * 60) + $minutes;
+    }
+
+    public function sekolah(): BelongsTo
+    {
+        return $this->belongsTo(Sekolah::class, 'akademik_master_sekolah_id');
     }
 
     /**

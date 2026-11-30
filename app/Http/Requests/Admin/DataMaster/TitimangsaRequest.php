@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests\Admin\DataMaster;
 
+use App\Models\Admin\DataMaster\Sekolah;
 use App\Models\Admin\DataMaster\Titimangsa;
+use App\Support\Sqid;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -31,11 +33,31 @@ class TitimangsaRequest extends FormRequest
             $normalizedTingkatan = $rawTingkatan;
         }
 
+        $rawSekolah = trim((string) $this->input('akademik_master_sekolah_id', ''));
+        $decodedSekolahId = null;
+        if ($rawSekolah !== '') {
+            $decodedSekolahId = ctype_digit($rawSekolah) && (int) $rawSekolah > 0
+                ? (int) $rawSekolah
+                : Sqid::decodeFor(Sekolah::class, $rawSekolah);
+        }
+
+        $jenjang = strtoupper(trim((string) $this->input('jenjang_kelas', '')));
+        if ($decodedSekolahId !== null && $jenjang === '') {
+            try {
+                $matchedSekolah = Sekolah::query()->select(['id', 'jenjang_kelas'])->find($decodedSekolahId);
+                if ($matchedSekolah instanceof Sekolah) {
+                    $jenjang = strtoupper(trim((string) $matchedSekolah->jenjang_kelas));
+                }
+            } catch (\Throwable) {
+            }
+        }
+
         $nipy = trim((string) $this->input('kepala_sekolah_nipy', ''));
         $snapshot = trim((string) $this->input('nama_kepala_sekolah_snapshot', ''));
 
         $this->merge([
-            'jenjang_kelas' => strtoupper(trim((string) $this->input('jenjang_kelas', ''))),
+            'akademik_master_sekolah_id' => $decodedSekolahId,
+            'jenjang_kelas' => $jenjang,
             'tingkatan_kelas' => $normalizedTingkatan,
             'periode' => strtolower(trim((string) $this->input('periode', ''))),
             'tempat' => trim((string) $this->input('tempat', '')),
@@ -54,12 +76,18 @@ class TitimangsaRequest extends FormRequest
     public function rules(): array
     {
         $titimangsa = $this->route('titimangsa');
+        $sekolahId = $this->input('akademik_master_sekolah_id');
 
         return [
             'akademik_master_tahun_ajaran_id' => [
                 'required',
                 'integer',
                 'exists:akademik_master_tahun_ajaran,id',
+            ],
+            'akademik_master_sekolah_id' => [
+                'nullable',
+                'integer',
+                'exists:akademik_master_sekolah,id',
             ],
             'jenjang_kelas' => [
                 'required',
@@ -78,7 +106,11 @@ class TitimangsaRequest extends FormRequest
                 Rule::unique('akademik_master_titimangsa', 'periode')
                     ->where(fn ($query) => $query
                         ->where('akademik_master_tahun_ajaran_id', $this->input('akademik_master_tahun_ajaran_id'))
-                        ->where('jenjang_kelas', $this->input('jenjang_kelas'))
+                        ->when(
+                            is_numeric($sekolahId) && (int) $sekolahId > 0,
+                            fn ($q) => $q->where('akademik_master_sekolah_id', (int) $sekolahId),
+                            fn ($q) => $q->whereNull('akademik_master_sekolah_id')->where('jenjang_kelas', $this->input('jenjang_kelas'))
+                        )
                         ->where('tingkatan_kelas', $this->input('tingkatan_kelas'))
                     )
                     ->ignore($titimangsa),

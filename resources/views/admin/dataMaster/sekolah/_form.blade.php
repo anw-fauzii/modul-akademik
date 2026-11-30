@@ -5,10 +5,26 @@
         : ($isEdit ? $sekolah->$field : $default);
     $jenjangOptions = $jenjangOptions ?? \App\Models\Admin\DataMaster\Sekolah::JENJANG_OPTIONS;
     $currentJenjang = strtoupper((string) $val('jenjang_kelas', 'SD'));
+    $defaultUrutan = \App\Models\Admin\DataMaster\Sekolah::resolveDefaultOrder($currentJenjang);
 @endphp
 
 <div class="row">
-    <div class="col-md-4">
+    <div class="col-md-3">
+        <div class="position-relative form-group">
+            <label for="kode_unit" class="font-weight-bold">
+                Kode Unit <span class="text-danger">*</span>
+            </label>
+            <input name="kode_unit" id="kode_unit" placeholder="Contoh: SD-1, SD-2, TK" type="text"
+                class="form-control text-uppercase @error('kode_unit') is-invalid @enderror"
+                value="{{ $val('kode_unit') }}" required>
+            <small class="form-text text-muted">Unik per sekolah/kampus (huruf/angka/-/_).</small>
+            @error('kode_unit')
+                <div class="invalid-feedback" style="font-style: italic; font-size: 0.75rem;">{{ $message }}</div>
+            @enderror
+        </div>
+    </div>
+
+    <div class="col-md-3">
         <div class="position-relative form-group">
             <label for="jenjang_kelas" class="font-weight-bold">
                 Jenjang Pendidikan <span class="text-danger">*</span>
@@ -31,6 +47,18 @@
         </div>
     </div>
 
+    <div class="col-md-2">
+        <div class="position-relative form-group">
+            <label for="urutan" class="font-weight-bold">Urutan</label>
+            <input name="urutan" id="urutan" type="number" min="1" max="999"
+                class="form-control @error('urutan') is-invalid @enderror"
+                value="{{ $val('urutan', $defaultUrutan) }}">
+            @error('urutan')
+                <div class="invalid-feedback" style="font-style: italic; font-size: 0.75rem;">{{ $message }}</div>
+            @enderror
+        </div>
+    </div>
+
     <div class="col-md-4">
         <div class="position-relative form-group">
             <label for="nama_yayasan" class="font-weight-bold">Nama Yayasan</label>
@@ -43,7 +71,7 @@
         </div>
     </div>
 
-    <div class="col-md-4">
+    <div class="col-md-12">
         <div class="position-relative form-group">
             <label for="nama_sekolah" class="font-weight-bold">
                 Nama Resmi Sekolah <span class="text-danger">*</span>

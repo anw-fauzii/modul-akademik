@@ -17,7 +17,7 @@ class AnggotaKelasController extends Controller
     public function __construct(
         protected AnggotaKelasService $service
     ) {
-        $this->middleware('role:super admin');
+        $this->middleware('role:super admin|admin unit');
         $this->authorizeResource(AnggotaKelas::class, 'anggota_kelas');
     }
 
@@ -30,10 +30,10 @@ class AnggotaKelasController extends Controller
         $kelasId = $request->integer('kelas_id') ?: null;
 
         return view('admin.dataMaster.anggotaKelas.index', [
-            'anggotaKelas' => $this->service->getAll($tahunAjaranId, $kelasId),
+            'anggotaKelas' => $this->service->getAll($tahunAjaranId, $kelasId, $request->user()),
             'selectedTahunAjaranId' => $tahunAjaranId,
             'selectedKelasId' => $kelasId,
-            ...$this->service->getFilterOptions(),
+            ...$this->service->getFilterOptions($request->user()),
         ]);
     }
 
@@ -47,7 +47,7 @@ class AnggotaKelasController extends Controller
             ?: (is_numeric($oldKelasId) ? (int) $oldKelasId : null);
 
         return view('admin.dataMaster.anggotaKelas.create', [
-            ...$this->service->getCreateFormOptions($targetKelasId),
+            ...$this->service->getCreateFormOptions($targetKelasId, $request->user()),
             'preselectedKelasId' => $targetKelasId,
             'preselectedPendaftaran' => $request->string('pendaftaran')->toString() ?: null,
         ]);
@@ -58,7 +58,7 @@ class AnggotaKelasController extends Controller
      */
     public function store(AnggotaKelasRequest $request): RedirectResponse
     {
-        $created = $this->service->store($request->validated());
+        $created = $this->service->store($request->validated(), $request->user());
         $jumlah = $created->count();
         $redirectKelasId = $this->resolveKelasRedirect($request);
 
@@ -76,7 +76,7 @@ class AnggotaKelasController extends Controller
         return view('admin.dataMaster.anggotaKelas.edit', [
             'anggotaKelas' => $anggotaKelas,
             'fromKelasId' => $fromKelasId,
-            ...$this->service->getFormOptions(),
+            ...$this->service->getFormOptions($request->user()),
         ]);
     }
 
@@ -85,7 +85,7 @@ class AnggotaKelasController extends Controller
      */
     public function update(AnggotaKelasRequest $request, AnggotaKelas $anggotaKelas): RedirectResponse
     {
-        $this->service->update($anggotaKelas, $request->validated());
+        $this->service->update($anggotaKelas, $request->validated(), $request->user());
         $redirectKelasId = $this->resolveKelasRedirect($request);
 
         return $this->redirectAfterMutation($redirectKelasId)
