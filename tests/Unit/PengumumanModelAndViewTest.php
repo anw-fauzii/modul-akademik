@@ -25,6 +25,8 @@ class PengumumanModelAndViewTest extends TestCase
         $this->assertSame('akademik_informasi_pengumuman', $pengumuman->getTable());
         $this->assertSame([
             'akademik_master_tahun_ajaran_id',
+            'unit',
+            'akademik_master_sekolah_id',
             'judul',
             'isi',
             'jenis',
@@ -96,6 +98,8 @@ class PengumumanModelAndViewTest extends TestCase
         $this->assertSame([
             'id',
             'akademik_master_tahun_ajaran_id',
+            'unit',
+            'akademik_master_sekolah_id',
             'judul',
             'isi',
             'jenis',
@@ -112,6 +116,7 @@ class PengumumanModelAndViewTest extends TestCase
 
         $eagerLoads = $builder->getEagerLoads();
         $this->assertArrayHasKey('tahunAjaran', $eagerLoads);
+        $this->assertArrayHasKey('sekolah', $eagerLoads);
 
         $tahunAjaranQuery = TahunAjaran::query();
         ($eagerLoads['tahunAjaran'])($tahunAjaranQuery);
@@ -133,9 +138,12 @@ class PengumumanModelAndViewTest extends TestCase
         $this->assertSame('Libur Awal Ramadhan', $request->input('judul'));
         $this->assertSame("Kegiatan belajar diliburkan.\n\nMasuk kembali sesuai jadwal.", $request->input('isi'));
         $this->assertSame(Pengumuman::JENIS_SISWA, $request->input('jenis'));
+        $this->assertSame('Semua Unit', $request->input('unit'));
 
         $rules = $request->rules();
         $this->assertArrayHasKey('akademik_master_tahun_ajaran_id', $rules);
+        $this->assertArrayHasKey('unit', $rules);
+        $this->assertArrayHasKey('akademik_master_sekolah_id', $rules);
         $this->assertArrayHasKey('judul', $rules);
         $this->assertArrayHasKey('isi', $rules);
         $this->assertArrayHasKey('jenis', $rules);
@@ -206,10 +214,10 @@ class PengumumanModelAndViewTest extends TestCase
         $indexView = $controller->index(Request::create('/informasi/pengumuman?search=Rapor', 'GET'));
         $this->assertSame('admin.informasi.pengumuman.index', $indexView->name());
 
-        $createView = $controller->create();
+        $createView = $controller->create(Request::create('/informasi/pengumuman/create', 'GET'));
         $this->assertSame('admin.informasi.pengumuman.create', $createView->name());
 
-        $editView = $controller->edit($pengumuman);
+        $editView = $controller->edit(Request::create('/informasi/pengumuman/1/edit', 'GET'), $pengumuman);
         $this->assertSame('admin.informasi.pengumuman.edit', $editView->name());
 
         $formRequest = PengumumanRequest::create('/informasi/pengumuman', 'POST', [

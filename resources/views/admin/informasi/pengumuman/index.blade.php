@@ -79,8 +79,10 @@
     @php
         $pengumuman = $pengumuman ?? collect();
         $tahunAjaranOptions = $tahunAjaranOptions ?? collect();
+        $unitOptions = $unitOptions ?? \App\Models\Admin\Informasi\Pengumuman::UNIT_OPTIONS;
         $filters = $filters ?? [
             'tahun_ajaran_id' => \App\Services\Admin\Informasi\PengumumanService::FILTER_TAHUN_AJARAN_ALL,
+            'unit' => '',
             'search' => '',
         ];
         $totalPengumuman = $totalPengumuman ?? $pengumuman->count();
@@ -103,12 +105,14 @@
                     </div>
                 </div>
 
-                <div class="page-title-actions">
-                    <a href="{{ route('pengumuman.create') }}" class="btn text-white shadow-sm font-weight-bold"
-                        style="background: linear-gradient(135deg, #ea580c 0%, #d97706 100%) !important; border-radius: 8px;">
-                        <i class="fa fa-plus-circle mr-1"></i> TAMBAH PENGUMUMAN
-                    </a>
-                </div>
+                @if (auth()->user() === null || auth()->user()->can('create', \App\Models\Admin\Informasi\Pengumuman::class))
+                    <div class="page-title-actions">
+                        <a href="{{ route('pengumuman.create') }}" class="btn text-white shadow-sm font-weight-bold"
+                            style="background: linear-gradient(135deg, #ea580c 0%, #d97706 100%) !important; border-radius: 8px;">
+                            <i class="fa fa-plus-circle mr-1"></i> TAMBAH PENGUMUMAN
+                        </a>
+                    </div>
+                @endif
             </div>
         </div>
 
@@ -116,6 +120,7 @@
         @php
             $allTaPengumumanKey = \App\Services\Admin\Informasi\PengumumanService::FILTER_TAHUN_AJARAN_ALL;
             $hasActivePengumumanFilter = (($filters['tahun_ajaran_id'] ?? $allTaPengumumanKey) !== $allTaPengumumanKey)
+                || (($filters['unit'] ?? '') !== '')
                 || (($filters['search'] ?? '') !== '');
         @endphp
         <div class="filter-card">
@@ -134,7 +139,7 @@
             </div>
             <div class="filter-card-body">
                 <form method="GET" action="{{ route('pengumuman.index') }}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
-                    <div class="lg:col-span-4">
+                    <div class="lg:col-span-3">
                         <label for="filter_tahun_ajaran_id" class="filter-label">
                             Tahun Ajaran
                         </label>
@@ -153,7 +158,22 @@
                         </select>
                     </div>
 
-                    <div class="lg:col-span-5">
+                    <div class="lg:col-span-3">
+                        <label for="filter_unit" class="filter-label">
+                            Filter Unit
+                        </label>
+                        <select name="unit" id="filter_unit" class="filter-control">
+                            <option value="">Semua Unit</option>
+                            @foreach ($unitOptions as $unitOpt)
+                                <option value="{{ $unitOpt }}"
+                                    @selected(strcasecmp((string) ($filters['unit'] ?? ''), (string) $unitOpt) === 0)>
+                                    {{ $unitOpt }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div class="lg:col-span-3">
                         <label for="filter_search" class="filter-label">
                             Cari Judul / Isi
                         </label>
@@ -183,8 +203,9 @@
                             <tr>
                                 <th style="width: 5%;">No</th>
                                 <th>Judul &amp; Isi Pengumuman</th>
-                                <th class="text-center" style="width: 12%;">Target</th>
-                                <th style="width: 20%;">Tahun Ajaran</th>
+                                <th class="text-center" style="width: 14%;">Unit</th>
+                                <th class="text-center" style="width: 10%;">Target</th>
+                                <th style="width: 18%;">Tahun Ajaran</th>
                                 <th style="width: 72px; text-align: center;">Aksi</th>
                             </tr>
                         </thead>
@@ -221,6 +242,17 @@
                                         @endif
                                     </td>
                                     <td class="text-center">
+                                        <span class="badge {{ $item->unit_badge_class }} px-2 py-1" style="font-size: 0.72rem;">
+                                            {{ strtoupper((string) ($item->unit ?? 'Semua Unit')) }}
+                                        </span>
+                                        @if ($item->relationLoaded('sekolah') && $item->sekolah)
+                                            <div class="small text-muted font-weight-bold mt-1" style="font-size: 0.69rem;"
+                                                title="{{ $item->sekolah->nama_sekolah }}">
+                                                {{ $item->sekolah->kode_unit ?: $item->sekolah->nama_sekolah }}
+                                            </div>
+                                        @endif
+                                    </td>
+                                    <td class="text-center">
                                         <span class="badge badge-info px-2 py-1" style="font-size: 0.75rem;">
                                             <i class="fa fa-graduation-cap mr-1"></i>
                                             {{ ucfirst((string) ($item->jenis ?? \App\Models\Admin\Informasi\Pengumuman::JENIS_SISWA)) }}
@@ -242,21 +274,37 @@
                                         @endif
                                     </td>
                                     <td class="text-center">
-                                        <x-action-dropdown>
-                                            <a href="{{ route('pengumuman.edit', $item) }}" class="action-dropdown-item" role="menuitem">
-                                                <i class="fa fa-edit text-primary action-item-icon"></i>
-                                                <span>Edit Pengumuman</span>
-                                            </a>
-                                            <div class="action-dropdown-divider"></div>
-                                            <form action="{{ route('pengumuman.destroy', $item) }}" method="POST" class="delete-form">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="button" class="action-dropdown-item action-dropdown-item--danger delete-button" role="menuitem">
-                                                    <i class="fa fa-trash action-item-icon"></i>
-                                                    <span>Hapus Pengumuman</span>
-                                                </button>
-                                            </form>
-                                        </x-action-dropdown>
+                                        @php
+                                            $canUpdatePengumuman = auth()->user() === null || auth()->user()->can('update', $item);
+                                            $canDeletePengumuman = auth()->user() === null || auth()->user()->can('delete', $item);
+                                        @endphp
+                                        @if ($canUpdatePengumuman || $canDeletePengumuman)
+                                            <x-action-dropdown>
+                                                @if ($canUpdatePengumuman)
+                                                    <a href="{{ route('pengumuman.edit', $item) }}" class="action-dropdown-item" role="menuitem">
+                                                        <i class="fa fa-edit text-primary action-item-icon"></i>
+                                                        <span>Edit Pengumuman</span>
+                                                    </a>
+                                                @endif
+                                                @if ($canUpdatePengumuman && $canDeletePengumuman)
+                                                    <div class="action-dropdown-divider"></div>
+                                                @endif
+                                                @if ($canDeletePengumuman)
+                                                    <form action="{{ route('pengumuman.destroy', $item) }}" method="POST" class="delete-form">
+                                                        @csrf
+                                                        @method('DELETE')
+                                                        <button type="button" class="action-dropdown-item action-dropdown-item--danger delete-button" role="menuitem">
+                                                            <i class="fa fa-trash action-item-icon"></i>
+                                                            <span>Hapus Pengumuman</span>
+                                                        </button>
+                                                    </form>
+                                                @endif
+                                            </x-action-dropdown>
+                                        @else
+                                            <span class="badge badge-light border text-muted" title="Pengumuman global hanya dapat diubah oleh Super Admin Yayasan">
+                                                <i class="fa fa-globe mr-1"></i>Global
+                                            </span>
+                                        @endif
                                     </td>
                                 </tr>
                             @endforeach

@@ -667,9 +667,12 @@
                                         <div class="font-weight-bold text-dark text-truncate" style="font-size: 0.78rem;">
                                             {{ $info->judul }}
                                         </div>
-                                        <span class="text-muted flex-shrink-0" style="font-size: 0.64rem;">
-                                            {{ $info->tanggal_dibuat_formatted }}
+                                        <span class="badge {{ $info->unit_badge_class }} flex-shrink-0" style="font-size: 0.6rem;">
+                                            {{ $info->relationLoaded('sekolah') && $info->sekolah ? ($info->sekolah->kode_unit ?: $info->unit) : ($info->unit ?? 'Semua Unit') }}
                                         </span>
+                                    </div>
+                                    <div class="text-muted" style="font-size: 0.63rem;">
+                                        {{ $info->tanggal_dibuat_formatted }}
                                     </div>
                                     <div class="text-muted mt-1" style="font-size: 0.71rem; line-height: 1.4;">
                                         {{ $info->ringkasan_isi }}

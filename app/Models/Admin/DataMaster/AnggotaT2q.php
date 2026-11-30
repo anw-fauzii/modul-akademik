@@ -71,7 +71,7 @@ class AnggotaT2q extends Model
     public const array MASTER_RELATIONS = [
         'anggotaKelas:id,siswa_nis,akademik_master_kelas_id,pendaftaran',
         'anggotaKelas.siswa:nis,nama_lengkap,nisn,jenis_kelamin,status',
-        'anggotaKelas.kelas:id,akademik_master_tahun_ajaran_id,karyawan_nipy,nama_kelas,jenjang_kelas,tingkatan_kelas',
+        'anggotaKelas.kelas:id,akademik_master_tahun_ajaran_id,akademik_master_sekolah_id,karyawan_nipy,nama_kelas,jenjang_kelas,tingkatan_kelas',
         'anggotaKelas.kelas.tahunAjaran:id,nama_tahun_ajaran,semester,is_active',
         'guruT2q:nipy,nama_lengkap,gelar',
     ];

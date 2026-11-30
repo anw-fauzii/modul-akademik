@@ -237,9 +237,26 @@ class GuruT2qDashboardService
                 ->get();
         }
 
+        $t2qSekolahIds = $members
+            ->map(static fn (AnggotaT2q $m): int => (int) ($m->anggotaKelas?->kelas?->akademik_master_sekolah_id ?? 0))
+            ->filter(static fn (int $id): bool => $id > 0)
+            ->unique()
+            ->values()
+            ->all();
+
+        $t2qJenjangs = $members
+            ->map(static fn (AnggotaT2q $m): string => strtoupper(trim((string) ($m->anggotaKelas?->kelas?->jenjang_kelas ?? ''))))
+            ->filter(static fn (string $j): bool => $j !== '')
+            ->unique()
+            ->values()
+            ->all();
+
         $latestPengumuman = Pengumuman::query()
+            ->select(['id', 'akademik_master_tahun_ajaran_id', 'unit', 'akademik_master_sekolah_id', 'judul', 'isi', 'jenis', 'created_at'])
+            ->with(['sekolah:id,kode_unit,jenjang_kelas,nama_sekolah'])
             ->forSiswa()
             ->where('akademik_master_tahun_ajaran_id', $activeTahunAjaran->id)
+            ->visibleForSekolahOrUnits($t2qSekolahIds, $t2qJenjangs)
             ->orderedLatest()
             ->limit(3)
             ->get();

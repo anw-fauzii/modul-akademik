@@ -123,7 +123,7 @@ class GuruMapelDashboardService
                 'status',
             ])
             ->with([
-                'kelas:id,nama_kelas,tingkatan_kelas,jenjang_kelas',
+                'kelas:id,akademik_master_sekolah_id,nama_kelas,tingkatan_kelas,jenjang_kelas',
                 'jamPelajaran:id,jam_ke,unit,jam_mulai,jam_selesai,keterangan',
                 'mataPelajaran:id,singkatan,nama_mata_pelajaran,unit,status',
             ])
@@ -278,9 +278,20 @@ class GuruMapelDashboardService
                 ->get();
         }
 
+        $taughtSekolahIds = $taughtClasses
+            ->pluck('akademik_master_sekolah_id')
+            ->filter(static fn (mixed $id): bool => is_numeric($id) && (int) $id > 0)
+            ->map(static fn (mixed $id): int => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
         $latestPengumuman = Pengumuman::query()
+            ->select(['id', 'akademik_master_tahun_ajaran_id', 'unit', 'akademik_master_sekolah_id', 'judul', 'isi', 'jenis', 'created_at'])
+            ->with(['sekolah:id,kode_unit,jenjang_kelas,nama_sekolah'])
             ->forSiswa()
             ->where('akademik_master_tahun_ajaran_id', $activeTahunAjaran->id)
+            ->visibleForSekolahOrUnits($taughtSekolahIds, [Kkm::TARGET_UNIT])
             ->orderedLatest()
             ->limit(3)
             ->get();

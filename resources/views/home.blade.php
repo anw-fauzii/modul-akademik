@@ -839,9 +839,7 @@
                         <h6 class="wk-surface-title">Agenda &amp; Pengumuman</h6>
                         <div class="d-flex align-items-center" style="gap: 0.35rem;">
                             <a href="{{ route('agenda-sekolah.index') }}" class="adm-ghost-btn">Agenda</a>
-                            @if ($isGlobalSuperAdminView)
-                                <a href="{{ route('pengumuman.index') }}" class="adm-ghost-btn">Pengumuman</a>
-                            @endif
+                            <a href="{{ route('pengumuman.index') }}" class="adm-ghost-btn">Pengumuman</a>
                         </div>
                     </div>
 
@@ -879,8 +877,18 @@
                         </div>
                         @forelse ($latestPengumuman as $pengumumanItem)
                             <div class="adm-list-item">
-                                <div class="font-weight-bold text-slate-800 text-truncate" style="font-size: 0.78rem;">
-                                    {{ $pengumumanItem->judul }}
+                                <div class="d-flex align-items-start justify-content-between" style="gap: 0.5rem;">
+                                    <div class="font-weight-bold text-slate-800 text-truncate" style="font-size: 0.78rem; min-width: 0;">
+                                        {{ $pengumumanItem->judul }}
+                                    </div>
+                                    @php
+                                        $pengumumanUnitBadge = $pengumumanItem->relationLoaded('sekolah') && $pengumumanItem->sekolah
+                                            ? ($pengumumanItem->sekolah->kode_unit ?: ($pengumumanItem->unit ?? 'Semua Unit'))
+                                            : ($pengumumanItem->unit ?? 'Semua Unit');
+                                    @endphp
+                                    <span class="badge {{ $pengumumanItem->unit_badge_class }} px-2 py-0.5 flex-shrink-0" style="font-size: 0.62rem;">
+                                        {{ $pengumumanUnitBadge }}
+                                    </span>
                                 </div>
                                 <div class="small text-muted text-truncate" style="font-size: 0.7rem;">
                                     {{ $pengumumanItem->ringkasan_isi }}

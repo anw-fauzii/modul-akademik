@@ -33,6 +33,8 @@ class PengumumanFactory extends Factory
                 'Sosialisasi Program Ekstrakurikuler Baru',
             ]),
             'isi' => fake()->paragraphs(2, true),
+            'unit' => 'Semua Unit',
+            'akademik_master_sekolah_id' => null,
             'jenis' => Pengumuman::JENIS_SISWA,
         ];
     }

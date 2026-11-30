@@ -124,6 +124,69 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
+    // 3b. Sidebar Unit / Sekolah Switcher Popover
+    const unitSwitcher = document.getElementById('pionUnitSwitcher');
+    const unitTrigger = document.getElementById('pionUnitTrigger');
+    const unitSearchInput = unitSwitcher ? unitSwitcher.querySelector('[data-unit-filter]') : null;
+
+    if (unitSwitcher && unitTrigger) {
+        const closeUnitSwitcher = () => {
+            unitSwitcher.classList.remove('is-open');
+            unitTrigger.setAttribute('aria-expanded', 'false');
+        };
+
+        unitTrigger.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+
+            document.querySelectorAll('.has-submenu.flyout-open').forEach(el => el.classList.remove('flyout-open'));
+
+            const willOpen = !unitSwitcher.classList.contains('is-open');
+            unitSwitcher.classList.toggle('is-open', willOpen);
+            unitTrigger.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+
+            if (willOpen && unitSearchInput) {
+                setTimeout(() => unitSearchInput.focus(), 40);
+            }
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!unitSwitcher.contains(e.target)) {
+                closeUnitSwitcher();
+            }
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && unitSwitcher.classList.contains('is-open')) {
+                closeUnitSwitcher();
+                unitTrigger.focus();
+            }
+        });
+
+        if (unitSearchInput) {
+            const optionItems = Array.from(unitSwitcher.querySelectorAll('[data-unit-option]'));
+            const emptyState = unitSwitcher.querySelector('[data-unit-empty]');
+
+            unitSearchInput.addEventListener('input', () => {
+                const keyword = unitSearchInput.value.trim().toLowerCase();
+                let visibleCount = 0;
+
+                optionItems.forEach((btn) => {
+                    const haystack = (btn.getAttribute('data-unit-search') || '').toLowerCase();
+                    const matched = keyword === '' || haystack.includes(keyword);
+                    btn.classList.toggle('hidden', !matched);
+                    if (matched) {
+                        visibleCount++;
+                    }
+                });
+
+                if (emptyState) {
+                    emptyState.classList.toggle('hidden', visibleCount > 0);
+                }
+            });
+        }
+    }
+
     // 4. User Profile Dropdown
     const userMenuBtn = document.getElementById('userMenuButton');
     const userMenuDropdown = document.getElementById('userMenuDropdown');

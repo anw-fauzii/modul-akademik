@@ -160,8 +160,24 @@ class AdminDashboardService
             ->get();
 
         $latestPengumuman = Pengumuman::query()
-            ->select(['id', 'akademik_master_tahun_ajaran_id', 'judul', 'isi', 'jenis', 'created_at'])
+            ->select(['id', 'akademik_master_tahun_ajaran_id', 'unit', 'akademik_master_sekolah_id', 'judul', 'isi', 'jenis', 'created_at'])
+            ->with(['sekolah:id,kode_unit,jenjang_kelas,nama_sekolah'])
             ->when($activeTaId !== null, static fn (Builder $query) => $query->where('akademik_master_tahun_ajaran_id', $activeTaId))
+            ->when(
+                ($unitContext['activeSekolahId'] ?? null) === UnitScopeService::EMPTY_SCOPE_SENTINEL,
+                static fn (Builder $query) => $query->whereRaw('1 = 0'),
+                static function (Builder $query) use ($unitContext): void {
+                    $activeSekolahId = $unitContext['activeSekolahId'] ?? null;
+                    if ($activeSekolahId === null) {
+                        return;
+                    }
+                    $activeJenjang = trim((string) ($unitContext['activeJenjang'] ?? ''));
+                    $query->visibleForSekolahOrUnits(
+                        [(int) $activeSekolahId],
+                        $activeJenjang !== '' ? [$activeJenjang] : []
+                    );
+                }
+            )
             ->orderedLatest()
             ->limit(4)
             ->get();

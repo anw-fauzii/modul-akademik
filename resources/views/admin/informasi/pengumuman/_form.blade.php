@@ -1,10 +1,24 @@
 @php
     $isEdit = isset($pengumuman);
     $tahunAjaran = $tahunAjaran ?? collect();
+    $sekolahOptions = $sekolahOptions ?? collect();
+    $canCreateGlobalUnit = $canCreateGlobalUnit ?? true;
+    $availableUnits = $unitOptions ?? \App\Models\Admin\Informasi\Pengumuman::UNIT_OPTIONS;
     $defaultTahunAjaranId = optional($tahunAjaran->firstWhere('is_active', true))->id;
     $val = fn(string $field, mixed $default = null) => session()->hasOldInput($field)
         ? old($field)
         : ($isEdit ? $pengumuman->$field : $default);
+    $selectedSekolahId = (string) $val('akademik_master_sekolah_id', $activeSekolahId ?? '');
+    if ($selectedSekolahId === '' && $sekolahOptions->count() === 1 && ! $canCreateGlobalUnit) {
+        $selectedSekolahId = (string) $sekolahOptions->first()?->id;
+    }
+    $selectedUnit = (string) ($val('unit', $canCreateGlobalUnit ? 'Semua Unit' : '') ?: 'Semua Unit');
+    if ($selectedSekolahId !== '' && $sekolahOptions->isNotEmpty()) {
+        $matchedOpt = $sekolahOptions->firstWhere('id', (int) $selectedSekolahId);
+        if ($matchedOpt) {
+            $selectedUnit = strtoupper((string) $matchedOpt->jenjang_kelas);
+        }
+    }
     $editorIsi = \App\Support\HtmlSanitizer::toEditorHtml((string) ($val('isi', '') ?? ''));
 @endphp
 
@@ -31,7 +45,7 @@
 
 <div class="row">
     <!-- Tahun Ajaran -->
-    <div class="col-md-6">
+    <div class="col-md-5">
         <div class="position-relative form-group">
             <label for="akademik_master_tahun_ajaran_id" class="font-weight-bold">
                 Tahun Ajaran <span class="text-danger">*</span>
@@ -54,16 +68,72 @@
         </div>
     </div>
 
-    <!-- Target Jenis (Otomatis Siswa) -->
-    <div class="col-md-6">
+    <!-- Unit / Sekolah Sasaran -->
+    <div class="col-md-4">
         <div class="position-relative form-group">
-            <label for="jenis_display" class="font-weight-bold">
-                Sasaran Pengumuman
+            @if ($sekolahOptions->isNotEmpty())
+                <label for="akademik_master_sekolah_id" class="font-weight-bold">
+                    Unit / Sekolah Sasaran @if (! $canCreateGlobalUnit) <span class="text-danger">*</span> @endif
+                </label>
+                <select name="akademik_master_sekolah_id" id="akademik_master_sekolah_id"
+                    onchange="var opt=this.options[this.selectedIndex];var j=opt?opt.getAttribute('data-jenjang'):'';var el=document.getElementById('unit');var d=document.getElementById('unit_display');if(el){el.value=j||'Semua Unit';}if(d){d.value=j==='Semua Unit'||!j?'Semua Unit (Global Yayasan)':'Jenjang '+(j||'-');}"
+                    class="form-control @error('akademik_master_sekolah_id') is-invalid @enderror"
+                    @required(! $canCreateGlobalUnit)>
+                    @if ($canCreateGlobalUnit)
+                        <option value="" data-jenjang="Semua Unit" @selected($selectedSekolahId === '')>
+                            -- Semua Unit (Global Yayasan) --
+                        </option>
+                    @else
+                        <option value="">-- Pilih Unit Sekolah --</option>
+                    @endif
+                    @foreach ($sekolahOptions as $sekolahItem)
+                        <option value="{{ $sekolahItem->id }}"
+                            data-jenjang="{{ strtoupper((string) $sekolahItem->jenjang_kelas) }}"
+                            @selected($selectedSekolahId === (string) $sekolahItem->id)>
+                            {{ $sekolahItem->display_label }}
+                        </option>
+                    @endforeach
+                </select>
+                <input type="hidden" name="unit" id="unit" value="{{ $selectedUnit }}">
+                @error('akademik_master_sekolah_id')
+                    <div class="invalid-feedback" style="font-style: italic; font-size: 0.75rem;">
+                        {{ $message }}
+                    </div>
+                @enderror
+                @error('unit')
+                    <div class="text-danger mt-1" style="font-style: italic; font-size: 0.75rem;">
+                        {{ $message }}
+                    </div>
+                @enderror
+            @else
+                <label for="unit" class="font-weight-bold">
+                    Unit Sasaran <span class="text-danger">*</span>
+                </label>
+                <select name="unit" id="unit" class="form-control @error('unit') is-invalid @enderror" required>
+                    @foreach ($availableUnits as $unitOpt)
+                        <option value="{{ $unitOpt }}" @selected($selectedUnit === $unitOpt)>{{ $unitOpt }}</option>
+                    @endforeach
+                </select>
+                @error('unit')
+                    <div class="invalid-feedback" style="font-style: italic; font-size: 0.75rem;">
+                        {{ $message }}
+                    </div>
+                @enderror
+            @endif
+        </div>
+    </div>
+
+    <!-- Jenjang / Sasaran -->
+    <div class="col-md-3">
+        <div class="position-relative form-group">
+            <label for="unit_display" class="font-weight-bold">
+                Cakupan Tampil
             </label>
-            <input type="text" id="jenis_display" class="form-control bg-light font-weight-600 text-slate-700"
-                value="Siswa (Otomatis untuk Aplikasi Akademik)" readonly disabled>
+            <input type="text" id="unit_display" class="form-control bg-light font-weight-600 text-slate-700"
+                value="{{ strcasecmp($selectedUnit, 'Semua Unit') === 0 ? 'Semua Unit (Global Yayasan)' : 'Jenjang ' . strtoupper($selectedUnit) }}"
+                readonly disabled>
             <small class="form-text text-muted" style="font-size: 0.75rem;">
-                Kolom <code>jenis</code> diisi otomatis dengan nilai <strong>siswa</strong>.
+                Sasaran jenis otomatis: <strong>Siswa</strong>.
             </small>
         </div>
     </div>

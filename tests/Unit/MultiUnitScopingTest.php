@@ -48,6 +48,7 @@ use App\Services\Admin\DataMaster\SiswaMutasiService;
 use App\Services\Admin\DataMaster\SiswaService;
 use App\Services\Admin\DataMaster\TitimangsaService;
 use App\Services\Admin\Informasi\AgendaSekolahService;
+use App\Services\Admin\Informasi\PengumumanService;
 use App\Services\Admin\Pelajaran\JamPelajaranService;
 use App\Services\Admin\Pelajaran\MataPelajaranService;
 use App\Services\Admin\Prestasi\PrestasiSiswaService;
@@ -293,6 +294,10 @@ class MultiUnitScopingTest extends TestCase
         $agendaSd2 = AgendaSekolah::make(['akademik_master_sekolah_id' => 11, 'unit' => 'SD']);
         $agendaGlobal = AgendaSekolah::make(['akademik_master_sekolah_id' => null, 'unit' => 'Semua Unit']);
 
+        $pengumumanSd1 = Pengumuman::make(['akademik_master_sekolah_id' => 10, 'unit' => 'SD', 'judul' => 'Info SD1']);
+        $pengumumanSd2 = Pengumuman::make(['akademik_master_sekolah_id' => 11, 'unit' => 'SD', 'judul' => 'Info SD2']);
+        $pengumumanGlobal = Pengumuman::make(['akademik_master_sekolah_id' => null, 'unit' => 'Semua Unit', 'judul' => 'Info Yayasan']);
+
         $mutasiSd1 = SiswaMutasi::make(['akademik_master_sekolah_id' => 10, 'unit' => 'SD']);
         $mutasiSd2 = SiswaMutasi::make(['akademik_master_sekolah_id' => 11, 'unit' => 'SD']);
 
@@ -336,6 +341,7 @@ class MultiUnitScopingTest extends TestCase
                 [CatatanRaporWali::make(['anggota_kelas_id' => 1001])->setRelation('anggotaKelas', $anggotaKelasSd1), CatatanRaporWali::make(['anggota_kelas_id' => 1002])->setRelation('anggotaKelas', $anggotaKelasSd2)],
                 [RekapMapel::make(['anggota_kelas_id' => 1001])->setRelation('anggotaKelas', $anggotaKelasSd1), RekapMapel::make(['anggota_kelas_id' => 1002])->setRelation('anggotaKelas', $anggotaKelasSd2)],
                 [$agendaSd1, $agendaSd2],
+                [$pengumumanSd1, $pengumumanSd2],
                 [$mutasiSd1, $mutasiSd2],
             ] as [$sd1Model, $sd2Model]) {
                 $class = get_class($sd1Model);
@@ -346,8 +352,10 @@ class MultiUnitScopingTest extends TestCase
 
             // Global items remain uneditable for Admin Unit
             $this->assertFalse($unitScope->authorizeModelForAdminUnit($adminSd1, $agendaGlobal));
+            $this->assertFalse($unitScope->authorizeModelForAdminUnit($adminSd1, $pengumumanGlobal));
             $this->assertFalse($unitScope->authorizeModelForAdminUnit($adminSd1, $komentarUmum));
             $this->assertTrue($unitScope->authorizeModelForAdminUnit($superAdmin, $agendaGlobal));
+            $this->assertTrue($unitScope->authorizeModelForAdminUnit($superAdmin, $pengumumanGlobal));
 
             // Shared jenjang curriculum: SD-1 & SD-2 allowed, TK blocked
             foreach ([$mapelSd, $ekskulSd, $komentarSd, $tpSd, $kkmSd, $sumatifSd, $aspekSd] as $sharedSdCurriculum) {
@@ -362,6 +370,9 @@ class MultiUnitScopingTest extends TestCase
             $this->assertTrue(Gate::forUser($adminSd1)->denies('update', $kelasSd2));
             $this->assertTrue(Gate::forUser($adminSd1)->allows('update', $agendaSd1));
             $this->assertTrue(Gate::forUser($adminSd1)->denies('update', $agendaGlobal));
+            $this->assertTrue(Gate::forUser($adminSd1)->allows('update', $pengumumanSd1));
+            $this->assertTrue(Gate::forUser($adminSd1)->denies('update', $pengumumanSd2));
+            $this->assertTrue(Gate::forUser($adminSd1)->denies('update', $pengumumanGlobal));
 
             foreach ([
                 Sekolah::class,
@@ -371,7 +382,6 @@ class MultiUnitScopingTest extends TestCase
                 AnggotaJemputan::class,
                 DaftarJilid::class,
                 TargetCapaian::class,
-                Pengumuman::class,
                 KelompokPelajaran::class,
                 KomentarT2q::class,
                 UserUnitScope::class,
@@ -478,6 +488,16 @@ class MultiUnitScopingTest extends TestCase
         $this->assertContains(10, $agendaQuery->getBindings());
         $this->assertContains('Semua Unit', $agendaQuery->getBindings());
 
+        $pengumumanQuery = app(PengumumanService::class)->buildIndexQuery([], $adminSd1);
+        $this->assertContains(10, $pengumumanQuery->getBindings());
+        $this->assertContains('Semua Unit', $pengumumanQuery->getBindings());
+
+        $visiblePengumumanQuery = Pengumuman::query()->visibleForSekolahOrUnits([10], ['SD']);
+        $this->assertContains(10, $visiblePengumumanQuery->getBindings());
+        $this->assertContains('Semua Unit', $visiblePengumumanQuery->getBindings());
+        $this->assertContains('SD', $visiblePengumumanQuery->getBindings());
+        $this->assertStringContainsString('1 = 0', app(PengumumanService::class)->buildIndexQuery([], $unassigned)->toSql());
+
         $emptyFilters = app(BankKomentarService::class)->normalizeFilters(['tab' => 'wali', 'jenjang' => 'sd']);
         $this->assertSame('SD', $emptyFilters['jenjang']);
 
@@ -516,6 +536,7 @@ class MultiUnitScopingTest extends TestCase
         $this->assertStringContainsString('SD Prima Insani 1', $sdSidebarHtml);
         $this->assertStringContainsString('Penilaian (SD)', $sdSidebarHtml);
         $this->assertStringContainsString('Tujuan Pembelajaran', $sdSidebarHtml);
+        $this->assertStringContainsString(route('pengumuman.index'), $sdSidebarHtml);
         $this->assertStringNotContainsString(route('sekolah.index'), $sdSidebarHtml);
         $this->assertStringNotContainsString(route('unit-scope.index'), $sdSidebarHtml);
         $this->assertStringNotContainsString(route('tahun-ajaran.index'), $sdSidebarHtml);
@@ -530,6 +551,14 @@ class MultiUnitScopingTest extends TestCase
         $this->assertStringContainsString(route('sekolah.index'), $superSidebarHtml);
         $this->assertStringContainsString(route('unit-scope.index'), $superSidebarHtml);
         $this->assertStringContainsString('Penilaian (SD)', $superSidebarHtml);
+
+        $sd2 = $this->makeSekolah(11, 'SD-2', 'SD', 'SD Prima Insani 2', 31);
+        $multiSdAdmin = $this->makeAdminUnitUser(303, [$sd1, $sd2], 10);
+        $multiSidebarHtml = $renderSidebar($multiSdAdmin);
+        $this->assertStringContainsString('id="pionUnitSwitcher"', $multiSidebarHtml);
+        $this->assertStringContainsString('SD Prima Insani 1', $multiSidebarHtml);
+        $this->assertStringContainsString('SD Prima Insani 2', $multiSidebarHtml);
+        $this->assertStringContainsString(route('unit-context.switch'), $multiSidebarHtml);
 
         Auth::setUser($adminSd1);
         try {

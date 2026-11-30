@@ -26,6 +26,7 @@ class WaliKelasScopeService
     private const KELAS_SELECT_COLUMNS = [
         'id',
         'akademik_master_tahun_ajaran_id',
+        'akademik_master_sekolah_id',
         'karyawan_nipy',
         'pendamping_nipy',
         'tingkatan_kelas',

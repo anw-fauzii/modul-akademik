@@ -2,8 +2,10 @@
 
 namespace App\Http\Requests\Admin\Informasi;
 
+use App\Models\Admin\DataMaster\Sekolah;
 use App\Models\Admin\Informasi\Pengumuman;
 use App\Support\HtmlSanitizer;
+use App\Support\Sqid;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -27,7 +29,33 @@ class PengumumanRequest extends FormRequest
                 : $sanitizedIsi;
         }
 
+        $rawSekolah = trim((string) $this->input('akademik_master_sekolah_id', ''));
+        $decodedSekolahId = null;
+        if ($rawSekolah !== '') {
+            $decodedSekolahId = ctype_digit($rawSekolah) && (int) $rawSekolah > 0
+                ? (int) $rawSekolah
+                : Sqid::decodeFor(Sekolah::class, $rawSekolah);
+        }
+
+        $rawUnit = trim((string) $this->input('unit', ''));
+        $unit = $rawUnit === '' ? 'Semua Unit' : $rawUnit;
+        if (strcasecmp($unit, 'Semua Unit') === 0 && $decodedSekolahId === null) {
+            $unit = 'Semua Unit';
+        } elseif ($decodedSekolahId !== null) {
+            try {
+                $sekolah = Sekolah::query()->select(['id', 'jenjang_kelas'])->find($decodedSekolahId);
+                if ($sekolah instanceof Sekolah) {
+                    $unit = strtoupper(trim((string) $sekolah->jenjang_kelas));
+                }
+            } catch (\Throwable) {
+            }
+        } elseif ($rawUnit !== '') {
+            $unit = strtoupper($rawUnit);
+        }
+
         $this->merge([
+            'akademik_master_sekolah_id' => $decodedSekolahId,
+            'unit' => $unit,
             'judul' => is_string($rawJudul)
                 ? trim((string) preg_replace('/\s+/u', ' ', $rawJudul))
                 : $rawJudul,
@@ -47,6 +75,17 @@ class PengumumanRequest extends FormRequest
                 'required',
                 'integer',
                 Rule::exists('akademik_master_tahun_ajaran', 'id'),
+            ],
+            'akademik_master_sekolah_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('akademik_master_sekolah', 'id'),
+            ],
+            'unit' => [
+                'required',
+                'string',
+                'max:100',
+                Rule::in(Pengumuman::UNIT_OPTIONS),
             ],
             'judul' => [
                 'required',
@@ -72,6 +111,8 @@ class PengumumanRequest extends FormRequest
     {
         return [
             'akademik_master_tahun_ajaran_id' => 'Tahun Ajaran',
+            'akademik_master_sekolah_id' => 'Unit Sekolah',
+            'unit' => 'Unit',
             'judul' => 'Judul Pengumuman',
             'isi' => 'Isi Pengumuman',
             'jenis' => 'Jenis Pengumuman',

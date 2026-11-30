@@ -27,6 +27,265 @@
 
     <!-- Navigation Menu (Scrolls ONLY if items overflow screen height) -->
     <div class="flex-1 overflow-y-auto min-h-0 px-4 py-4 space-y-6 sidebar-scroll">
+        @php
+            $authUser = Auth::user();
+            $isSuperAdmin = $authUser?->hasRole('super admin') ?? false;
+            $isAdminUnit = ! $isSuperAdmin && ($authUser?->hasRole('admin unit') ?? false);
+            $isGlobalSuperAdminView = $authUser === null || $isSuperAdmin;
+            $isWaliKelas = $authUser?->hasRole('wali kelas') ?? false;
+            $isGuruMapelSd = $authUser?->hasRole('guru mapel sd') ?? false;
+            $isGuruT2q = $authUser?->hasRole('guru t2q') ?? false;
+            $showAdminMenus = $isGlobalSuperAdminView || $isAdminUnit;
+            $showWaliMenus = ! $isSuperAdmin && ! $isAdminUnit && $isWaliKelas;
+            $showGuruMapelMenus = ! $isSuperAdmin && ! $isAdminUnit && ! $isWaliKelas && $isGuruMapelSd;
+            $showGuruT2qMenus = ! $isSuperAdmin && ! $isAdminUnit && ! $isWaliKelas && ! $isGuruMapelSd && $isGuruT2q;
+
+            $unitCtx = $showAdminMenus && $authUser !== null
+                ? app(\App\Services\Admin\UnitScopeService::class)->getSidebarContext($authUser)
+                : [
+                    'isAllUnitsMode' => true,
+                    'allowedSchools' => collect(),
+                    'activeSekolah' => null,
+                    'activeSekolahId' => null,
+                    'activeJenjang' => null,
+                    'activeKodeUnit' => null,
+                    'canSwitchUnit' => false,
+                ];
+            $sidebarActiveJenjang = $unitCtx['activeJenjang'] ?? null;
+
+            $resolveUnitBadgeStyle = static function (?string $jenjang, bool $isAllUnits = false): array {
+                if ($isAllUnits) {
+                    return [
+                        'avatar' => 'background: linear-gradient(135deg, #10b981 0%, #059669 100%); box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);',
+                        'dot' => 'background: #34d399;',
+                        'pill' => 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+                    ];
+                }
+
+                return match (strtoupper(trim((string) ($jenjang ?? '')))) {
+                    'PG', 'PAUD' => [
+                        'avatar' => 'background: linear-gradient(135deg, #06b6d4 0%, #0284c7 100%); box-shadow: 0 4px 12px rgba(6, 182, 212, 0.3);',
+                        'dot' => 'background: #22d3ee;',
+                        'pill' => 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
+                    ],
+                    'TK' => [
+                        'avatar' => 'background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3);',
+                        'dot' => 'background: #fbbf24;',
+                        'pill' => 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+                    ],
+                    'SMP' => [
+                        'avatar' => 'background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%); box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);',
+                        'dot' => 'background: #60a5fa;',
+                        'pill' => 'bg-blue-500/15 text-blue-300 border-blue-500/30',
+                    ],
+                    default => [
+                        'avatar' => 'background: linear-gradient(135deg, #f97316 0%, #ea580c 100%); box-shadow: 0 4px 12px rgba(234, 88, 12, 0.35);',
+                        'dot' => 'background: #fb923c;',
+                        'pill' => 'bg-orange-500/15 text-orange-300 border-orange-500/30',
+                    ],
+                };
+            };
+        @endphp
+
+        @if ($showAdminMenus && $authUser !== null && (($unitCtx['canSwitchUnit'] ?? false) || $isAdminUnit))
+            @php
+                $allowedSchoolsList = $unitCtx['allowedSchools'] ?? collect();
+                $activeSekolahModel = $unitCtx['activeSekolah'] ?? null;
+                $isAllUnitsActive = (bool) ($unitCtx['isAllUnitsMode'] ?? false) && $activeSekolahModel === null;
+                $activeUnitCode = $isAllUnitsActive
+                    ? 'YYS'
+                    : strtoupper(trim((string) ($unitCtx['activeKodeUnit'] ?? $unitCtx['activeJenjang'] ?? 'UNIT')));
+                $activeUnitTheme = $resolveUnitBadgeStyle($unitCtx['activeJenjang'] ?? null, $isAllUnitsActive);
+                $activeUnitTitle = $isAllUnitsActive
+                    ? 'Semua Unit Yayasan'
+                    : ($activeSekolahModel?->nama_sekolah ?? $activeUnitCode);
+                $activeUnitSubtitle = $isAllUnitsActive
+                    ? $allowedSchoolsList->count() . ' Unit Sekolah'
+                    : 'Jenjang ' . strtoupper((string) ($activeSekolahModel?->jenjang_kelas ?? $unitCtx['activeJenjang'] ?? '-'));
+                $activeTooltipText = $isAllUnitsActive
+                    ? 'Semua Unit (Yayasan)'
+                    : ($activeSekolahModel?->display_label ?? $activeUnitTitle);
+            @endphp
+
+            <!-- Workspace / Unit Switcher -->
+            <div class="pb-4 border-b border-slate-800/80">
+                @if ($isAdminUnit && $allowedSchoolsList->isEmpty())
+                    <div class="group/tooltip relative">
+                        <div class="pion-unit-card border-rose-500/40 bg-rose-950/30">
+                            <span class="pion-unit-avatar bg-rose-600/90 text-white">
+                                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M12 9v2m0 4h.01M5.07 19h13.86c1.54 0 2.5-1.67 1.73-3L13.73 4c-.77-1.33-2.69-1.33-3.46 0L3.34 16c-.77 1.33.19 3 1.73 3z" />
+                                </svg>
+                            </span>
+                            <div class="menu-text min-w-0 flex-1">
+                                <div class="text-[10px] font-bold uppercase tracking-wider text-rose-300">Akses Unit Kosong</div>
+                                <div class="text-[11px] text-rose-200/80 truncate">Belum ditugaskan ke sekolah</div>
+                            </div>
+                        </div>
+                        <div class="sidebar-tooltip">Belum ditugaskan ke unit sekolah</div>
+                    </div>
+                @elseif ($isAdminUnit && $allowedSchoolsList->count() === 1)
+                    @php
+                        $onlySchool = $allowedSchoolsList->first();
+                        $onlyCode = strtoupper(trim((string) ($onlySchool?->kode_unit ?: $onlySchool?->jenjang_kelas ?? 'UNIT')));
+                        $onlyTheme = $resolveUnitBadgeStyle($onlySchool?->jenjang_kelas);
+                    @endphp
+                    <div class="group/tooltip relative">
+                        <div class="pion-unit-card" title="{{ $onlySchool?->display_label }}">
+                            <span class="pion-unit-avatar" style="{{ $onlyTheme['avatar'] }}">
+                                <span>{{ \Illuminate\Support\Str::limit($onlyCode, 4, '') }}</span>
+                                <span class="pion-unit-avatar-dot" style="{{ $onlyTheme['dot'] }}"></span>
+                            </span>
+                            <div class="menu-text min-w-0 flex-1">
+                                <div class="flex items-center justify-between gap-1.5 mb-0.5">
+                                    <span class="text-[9px] font-bold uppercase tracking-wider text-slate-400">Unit Kerja</span>
+                                    <span class="px-1.5 py-0.2 rounded border text-[9px] font-bold uppercase {{ $onlyTheme['pill'] }}">
+                                        {{ $onlyCode }}
+                                    </span>
+                                </div>
+                                <div class="text-xs font-bold text-white truncate">
+                                    {{ $onlySchool?->nama_sekolah ?? $onlySchool?->display_label }}
+                                </div>
+                                <div class="text-[10px] text-slate-400 truncate">
+                                    Jenjang {{ strtoupper((string) ($onlySchool?->jenjang_kelas ?? '-')) }}
+                                </div>
+                            </div>
+                        </div>
+                        <div class="sidebar-tooltip">{{ $onlySchool?->display_label }}</div>
+                    </div>
+                @else
+                    <div id="pionUnitSwitcher" class="pion-unit-switcher group/tooltip">
+                        <button type="button" id="pionUnitTrigger" aria-expanded="false" aria-haspopup="true"
+                            aria-label="Pilih Unit Kerja Aktif"
+                            class="pion-unit-card pion-unit-card--interactive">
+                            <span class="pion-unit-avatar" style="{{ $activeUnitTheme['avatar'] }}">
+                                <span>{{ \Illuminate\Support\Str::limit($activeUnitCode, 4, '') }}</span>
+                                <span class="pion-unit-avatar-dot" style="{{ $activeUnitTheme['dot'] }}"></span>
+                            </span>
+
+                            <div class="menu-text min-w-0 flex-1">
+                                <div class="flex items-center gap-1.5 mb-0.5">
+                                    <span class="text-[9px] font-bold uppercase tracking-wider text-slate-400">
+                                        Unit Aktif
+                                    </span>
+                                    <span class="px-1.5 rounded border text-[9px] font-bold uppercase leading-4 {{ $activeUnitTheme['pill'] }}">
+                                        {{ $isAllUnitsActive ? 'Yayasan' : $activeUnitCode }}
+                                    </span>
+                                </div>
+                                <div class="text-xs font-bold text-white truncate">
+                                    {{ $activeUnitTitle }}
+                                </div>
+                                <div class="text-[10px] text-slate-400 truncate">
+                                    {{ $activeUnitSubtitle }}
+                                </div>
+                            </div>
+
+                            <span class="menu-text pion-unit-chevron inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-800/80 text-slate-400 transition-colors">
+                                <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M8 9l4-4 4 4m0 6l-4 4-4-4" />
+                                </svg>
+                            </span>
+                        </button>
+
+                        <div class="sidebar-tooltip">{{ $activeTooltipText }}</div>
+
+                        <div id="pionUnitMenu" class="pion-unit-menu" role="menu" aria-label="Daftar Unit Sekolah">
+                            <div class="px-3 py-2.5 border-b border-slate-800 bg-slate-950/60 flex items-center justify-between gap-2">
+                                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                    Pindah Ruang Kerja
+                                </span>
+                                <span class="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] font-semibold text-slate-300">
+                                    {{ $allowedSchoolsList->count() }} Unit
+                                </span>
+                            </div>
+
+                            @if ($allowedSchoolsList->count() >= 5)
+                                <div class="p-2 border-b border-slate-800/80">
+                                    <input type="text" data-unit-filter autocomplete="off"
+                                        placeholder="Cari nama / kode unit..."
+                                        class="w-full rounded-lg bg-slate-900 border border-slate-700/80 px-2.5 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-orange-500">
+                                </div>
+                            @endif
+
+                            <form action="{{ route('unit-context.switch') }}" method="POST">
+                                @csrf
+                                <div class="pion-unit-list space-y-1">
+                                    @if ($isSuperAdmin)
+                                        @php $yayasanTheme = $resolveUnitBadgeStyle(null, true); @endphp
+                                        <button type="submit" name="sekolah_id" value="all" data-unit-option
+                                            data-unit-search="semua unit yayasan global"
+                                            class="pion-unit-option {{ $isAllUnitsActive ? 'is-active' : '' }}">
+                                            <span class="pion-unit-avatar" style="width: 1.95rem; height: 1.95rem; border-radius: 0.55rem; font-size: 0.62rem; {{ $yayasanTheme['avatar'] }}">
+                                                YYS
+                                            </span>
+                                            <span class="min-w-0 flex-1">
+                                                <span class="block text-xs font-semibold text-white truncate">
+                                                    Semua Unit (Yayasan)
+                                                </span>
+                                                <span class="block text-[10px] text-slate-400 truncate">
+                                                    Akses lintas seluruh unit
+                                                </span>
+                                            </span>
+                                            @if ($isAllUnitsActive)
+                                                <span class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-orange-500/20 text-orange-400">
+                                                    <svg class="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" />
+                                                    </svg>
+                                                </span>
+                                            @endif
+                                        </button>
+
+                                        @if ($allowedSchoolsList->isNotEmpty())
+                                            <div class="px-2 pt-1.5 pb-0.5 text-[9px] font-bold uppercase tracking-wider text-slate-500">
+                                                Unit Sekolah
+                                            </div>
+                                        @endif
+                                    @endif
+
+                                    @foreach ($allowedSchoolsList as $unitSchool)
+                                        @php
+                                            $optCode = strtoupper(trim((string) ($unitSchool->kode_unit ?: $unitSchool->jenjang_kelas)));
+                                            $optJenjang = strtoupper(trim((string) $unitSchool->jenjang_kelas));
+                                            $optTheme = $resolveUnitBadgeStyle($optJenjang);
+                                            $isOptSelected = (int) ($unitCtx['activeSekolahId'] ?? 0) === (int) $unitSchool->id;
+                                        @endphp
+                                        <button type="submit" name="sekolah_id" value="{{ $unitSchool->sqid }}"
+                                            data-unit-option
+                                            data-unit-search="{{ strtolower($unitSchool->nama_sekolah . ' ' . $optCode . ' ' . $optJenjang) }}"
+                                            class="pion-unit-option {{ $isOptSelected ? 'is-active' : '' }}">
+                                            <span class="pion-unit-avatar" style="width: 1.95rem; height: 1.95rem; border-radius: 0.55rem; font-size: 0.62rem; {{ $optTheme['avatar'] }}">
+                                                {{ \Illuminate\Support\Str::limit($optCode, 4, '') }}
+                                            </span>
+                                            <span class="min-w-0 flex-1">
+                                                <span class="block text-xs font-semibold text-white truncate">
+                                                    {{ $unitSchool->nama_sekolah }}
+                                                </span>
+                                                <span class="block text-[10px] text-slate-400 truncate">
+                                                    {{ $optCode }} &bull; Jenjang {{ $optJenjang }}
+                                                </span>
+                                            </span>
+                                            @if ($isOptSelected)
+                                                <span class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-orange-500/20 text-orange-400">
+                                                    <svg class="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" />
+                                                    </svg>
+                                                </span>
+                                            @endif
+                                        </button>
+                                    @endforeach
+
+                                    <div data-unit-empty class="hidden px-3 py-3 text-center text-[11px] text-slate-500">
+                                        Unit tidak ditemukan.
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                @endif
+            </div>
+        @endif
 
         <!-- Section 1: Menu Utama -->
         <div>
@@ -34,30 +293,6 @@
                 Menu Utama
             </p>
             @php
-                $authUser = Auth::user();
-                $isSuperAdmin = $authUser?->hasRole('super admin') ?? false;
-                $isAdminUnit = ! $isSuperAdmin && ($authUser?->hasRole('admin unit') ?? false);
-                $isGlobalSuperAdminView = $authUser === null || $isSuperAdmin;
-                $isWaliKelas = $authUser?->hasRole('wali kelas') ?? false;
-                $isGuruMapelSd = $authUser?->hasRole('guru mapel sd') ?? false;
-                $isGuruT2q = $authUser?->hasRole('guru t2q') ?? false;
-                $showAdminMenus = $isGlobalSuperAdminView || $isAdminUnit;
-                $showWaliMenus = ! $isSuperAdmin && ! $isAdminUnit && $isWaliKelas;
-                $showGuruMapelMenus = ! $isSuperAdmin && ! $isAdminUnit && ! $isWaliKelas && $isGuruMapelSd;
-                $showGuruT2qMenus = ! $isSuperAdmin && ! $isAdminUnit && ! $isWaliKelas && ! $isGuruMapelSd && $isGuruT2q;
-
-                $unitCtx = $showAdminMenus && $authUser !== null
-                    ? app(\App\Services\Admin\UnitScopeService::class)->getSidebarContext($authUser)
-                    : [
-                        'isAllUnitsMode' => true,
-                        'allowedSchools' => collect(),
-                        'activeSekolah' => null,
-                        'activeSekolahId' => null,
-                        'activeJenjang' => null,
-                        'activeKodeUnit' => null,
-                        'canSwitchUnit' => false,
-                    ];
-                $sidebarActiveJenjang = $unitCtx['activeJenjang'] ?? null;
                 $isDashboardActive = request()->routeIs('home')
                     || ($showWaliMenus && request()->routeIs('wali-kelas.dashboard'))
                     || ($showGuruMapelMenus && request()->routeIs('guru-mapel.dashboard'))
@@ -416,54 +651,6 @@
         </div>
 
         @if ($showAdminMenus)
-            @if ($authUser !== null && (($unitCtx['canSwitchUnit'] ?? false) || $isAdminUnit))
-                <div class="px-1 mb-2 menu-text">
-                    <div class="rounded-xl border border-slate-700/70 bg-slate-800/70 p-2.5">
-                        <div class="flex items-center justify-between gap-2 mb-1.5">
-                            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                                Unit Kerja Aktif
-                            </span>
-                            @if (! empty($unitCtx['activeSekolah']))
-                                <span class="px-1.5 py-0.5 rounded bg-orange-500/20 text-orange-300 text-[10px] font-bold uppercase">
-                                    {{ $unitCtx['activeKodeUnit'] ?? $unitCtx['activeJenjang'] }}
-                                </span>
-                            @elseif ($isSuperAdmin)
-                                <span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold uppercase">
-                                    Yayasan
-                                </span>
-                            @endif
-                        </div>
-                        @if ($isAdminUnit && ($unitCtx['allowedSchools']?->isEmpty() ?? true))
-                            <div class="rounded-lg bg-red-500/15 border border-red-500/30 px-2.5 py-1.5 text-[11px] font-medium text-red-300">
-                                Belum ditugaskan ke unit sekolah.
-                            </div>
-                        @elseif (($unitCtx['allowedSchools']?->count() ?? 0) === 1 && $isAdminUnit)
-                            @php $onlySchool = $unitCtx['allowedSchools']->first(); @endphp
-                            <div class="rounded-lg bg-slate-900/80 border border-slate-700 px-2.5 py-1.5 text-xs font-semibold text-white truncate" title="{{ $onlySchool?->display_label }}">
-                                {{ $onlySchool?->display_label }}
-                            </div>
-                        @else
-                            <form action="{{ route('unit-context.switch') }}" method="POST">
-                                @csrf
-                                <select name="sekolah_id" onchange="this.form.submit()" aria-label="Pilih Unit Kerja Aktif"
-                                    class="w-full rounded-lg bg-slate-900/90 border border-slate-700 text-slate-100 text-xs font-medium px-2.5 py-1.5 focus:outline-none focus:border-orange-400 cursor-pointer">
-                                    @if ($isSuperAdmin)
-                                        <option value="all" @selected($unitCtx['isAllUnitsMode'] ?? true)>
-                                            Semua Unit (Yayasan)
-                                        </option>
-                                    @endif
-                                    @foreach ($unitCtx['allowedSchools'] as $unitSchool)
-                                        <option value="{{ $unitSchool->sqid }}" @selected((int) ($unitCtx['activeSekolahId'] ?? 0) === (int) $unitSchool->id)>
-                                            {{ $unitSchool->display_label }}
-                                        </option>
-                                    @endforeach
-                                </select>
-                            </form>
-                        @endif
-                    </div>
-                </div>
-            @endif
-
             @php
                 $dataMasterGroups = [
                     [
@@ -710,12 +897,10 @@
                             class="block px-3 py-1.5 rounded-lg text-xs font-medium transition-colors {{ request()->is('informasi/agenda-sekolah*') ? 'text-orange-400 bg-orange-500/10 font-bold' : 'text-slate-400 hover:text-white hover:bg-slate-800/50' }}">
                             Agenda Sekolah
                         </a>
-                        @if ($isGlobalSuperAdminView)
                         <a href="{{ route('pengumuman.index') }}"
                             class="block px-3 py-1.5 rounded-lg text-xs font-medium transition-colors {{ request()->is('informasi/pengumuman*') ? 'text-orange-400 bg-orange-500/10 font-bold' : 'text-slate-400 hover:text-white hover:bg-slate-800/50' }}">
                             Pengumuman
                         </a>
-                        @endif
                     </div>
                 </div>
 

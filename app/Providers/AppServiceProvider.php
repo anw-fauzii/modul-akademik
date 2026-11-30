@@ -94,7 +94,7 @@ class AppServiceProvider extends ServiceProvider
         Penghasilan::class => AdminOnlyPolicy::class,
         Transportasi::class => AdminOnlyPolicy::class,
         AgendaSekolah::class => UnitScopedPolicy::class,
-        Pengumuman::class => AdminOnlyPolicy::class,
+        Pengumuman::class => UnitScopedPolicy::class,
         JadwalPelajaran::class => JadwalPelajaranPolicy::class,
         JamPelajaran::class => UnitScopedPolicy::class,
         KelompokPelajaran::class => AdminOnlyPolicy::class,

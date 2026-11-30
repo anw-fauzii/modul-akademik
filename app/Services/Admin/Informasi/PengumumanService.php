@@ -2,8 +2,10 @@
 
 namespace App\Services\Admin\Informasi;
 
+use App\Models\Admin\DataMaster\Sekolah;
 use App\Models\Admin\DataMaster\TahunAjaran;
 use App\Models\Admin\Informasi\Pengumuman;
+use App\Models\User;
 use App\Services\Admin\Informasi\Concerns\ManagesInformasiTahunAjaran;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -17,28 +19,33 @@ class PengumumanService
      *
      * @param  array{
      *     tahun_ajaran_id?: string|int|null,
+     *     unit?: string|null,
      *     search?: string|null
      * }  $filters
      * @return Builder<Pengumuman>
      */
-    public function buildIndexQuery(array $filters = []): Builder
+    public function buildIndexQuery(array $filters = [], ?User $user = null): Builder
     {
         $tahunAjaranId = $this->resolveIntegerTahunAjaranId($filters['tahun_ajaran_id'] ?? null);
+        $unit = trim((string) ($filters['unit'] ?? ''));
         $search = trim((string) ($filters['search'] ?? ''));
 
         $query = Pengumuman::query()
             ->select([
                 'id',
                 'akademik_master_tahun_ajaran_id',
+                'unit',
+                'akademik_master_sekolah_id',
                 'judul',
                 'isi',
                 'jenis',
                 'created_at',
             ])
             ->withMasterRelations()
+            ->with(['sekolah:id,kode_unit,jenjang_kelas,nama_sekolah'])
             ->orderedLatest();
 
-        return $this->applyScopeFilters($query, $tahunAjaranId, $search);
+        return $this->applyScopeFilters($query, $tahunAjaranId, $unit, $search, $user);
     }
 
     /**
@@ -46,39 +53,42 @@ class PengumumanService
      *
      * @param  array{
      *     tahun_ajaran_id?: string|int|null,
+     *     unit?: string|null,
      *     search?: string|null
      * }  $filters
      * @return Collection<int, Pengumuman>
      */
-    public function getAll(array $filters = []): Collection
+    public function getAll(array $filters = [], ?User $user = null): Collection
     {
-        return $this->buildIndexQuery($filters)->get();
+        return $this->buildIndexQuery($filters, $user)->get();
     }
 
     /**
-     * Mengambil data lengkap halaman indeks pengumuman: default tahun ajaran aktif, pencarian judul/isi, dan ringkasan total.
+     * Mengambil data lengkap halaman indeks pengumuman: default tahun ajaran aktif, filter unit, pencarian judul/isi, dan ringkasan total.
      *
      * @param  array<string, mixed>  $input
      * @return array{
      *     pengumuman: Collection<int, Pengumuman>,
      *     totalPengumuman: int,
-     *     filters: array{tahun_ajaran_id: string, search: string},
+     *     filters: array{tahun_ajaran_id: string, unit: string, search: string},
      *     tahunAjaranOptions: Collection<int, TahunAjaran>,
-     *     activeTahunAjaran: ?TahunAjaran
+     *     activeTahunAjaran: ?TahunAjaran,
+     *     unitOptions: list<string>
      * }
      */
-    public function getIndexData(array $input = []): array
+    public function getIndexData(array $input = [], ?User $user = null): array
     {
         $context = $this->resolveTahunAjaranContext($input);
         $filters = [
             'tahun_ajaran_id' => $context['tahun_ajaran_id'],
+            'unit' => trim((string) ($input['unit'] ?? '')),
             'search' => trim((string) ($input['search'] ?? '')),
         ];
 
-        $pengumuman = $this->getAll($filters);
-        $totalPengumuman = $filters['search'] === ''
+        $pengumuman = $this->getAll($filters, $user);
+        $totalPengumuman = $filters['search'] === '' && $filters['unit'] === ''
             ? $pengumuman->count()
-            : $this->countForTahunAjaran($context['tahun_ajaran_int']);
+            : $this->countForTahunAjaran($context['tahun_ajaran_int'], $user);
 
         return [
             'pengumuman' => $pengumuman,
@@ -86,6 +96,7 @@ class PengumumanService
             'filters' => $filters,
             'tahunAjaranOptions' => $context['tahunAjaranOptions'],
             'activeTahunAjaran' => $context['activeTahunAjaran'],
+            'unitOptions' => $this->resolveInformasiIndexUnitOptions($user, Pengumuman::UNIT_OPTIONS),
         ];
     }
 
@@ -93,13 +104,18 @@ class PengumumanService
      * Mengambil daftar opsi dropdown untuk form tambah dan edit pengumuman.
      *
      * @return array{
-     *     tahunAjaran: Collection<int, TahunAjaran>
+     *     tahunAjaran: Collection<int, TahunAjaran>,
+     *     unitOptions: list<string>,
+     *     sekolahOptions: Collection<int, Sekolah>,
+     *     activeSekolahId: ?int,
+     *     canCreateGlobalUnit: bool
      * }
      */
-    public function getFormOptions(): array
+    public function getFormOptions(?User $user = null): array
     {
         return [
             'tahunAjaran' => $this->getTahunAjaranOptions(),
+            ...$this->resolveInformasiFormUnitContext($user, Pengumuman::UNIT_OPTIONS),
         ];
     }
 
@@ -108,9 +124,12 @@ class PengumumanService
      *
      * @param  array<string, mixed>  $data
      */
-    public function store(array $data): Pengumuman
+    public function store(array $data, ?User $user = null): Pengumuman
     {
-        return $this->storeSiswaRecord(Pengumuman::class, $data);
+        return $this->storeSiswaRecord(
+            Pengumuman::class,
+            $this->resolveInformasiPayloadWithUnitScope($data, $user, 'Semua Unit')
+        );
     }
 
     /**
@@ -118,9 +137,12 @@ class PengumumanService
      *
      * @param  array<string, mixed>  $data
      */
-    public function update(Pengumuman $pengumuman, array $data): bool
+    public function update(Pengumuman $pengumuman, array $data, ?User $user = null): bool
     {
-        return $this->updateSiswaRecord($pengumuman, $data);
+        return $this->updateSiswaRecord(
+            $pengumuman,
+            $this->resolveInformasiPayloadWithUnitScope($data, $user, 'Semua Unit')
+        );
     }
 
     /**
@@ -132,22 +154,35 @@ class PengumumanService
     }
 
     /**
-     * Menghitung total pengumuman siswa pada cakupan tahun ajaran terpilih.
+     * Menghitung total pengumuman siswa pada cakupan tahun ajaran & unit user terpilih.
      */
-    private function countForTahunAjaran(?int $tahunAjaranId): int
+    private function countForTahunAjaran(?int $tahunAjaranId, ?User $user = null): int
     {
-        return $this->applyScopeFilters(Pengumuman::query(), $tahunAjaranId)->count();
+        return $this->applyScopeFilters(Pengumuman::query(), $tahunAjaranId, '', '', $user)->count();
     }
 
     /**
-     * Menerapkan filter tahun ajaran dan kata kunci judul/isi pada query pengumuman secara konsisten.
+     * Menerapkan filter tahun ajaran, unit, scope user, dan kata kunci judul/isi secara konsisten.
      *
      * @param  Builder<Pengumuman>  $query
      * @return Builder<Pengumuman>
      */
-    private function applyScopeFilters(Builder $query, ?int $tahunAjaranId, string $search = ''): Builder
-    {
+    private function applyScopeFilters(
+        Builder $query,
+        ?int $tahunAjaranId,
+        string $unit = '',
+        string $search = '',
+        ?User $user = null
+    ): Builder {
         return $this->applyTahunAjaranAndSiswaScope($query, $tahunAjaranId)
+            ->when(
+                $user !== null,
+                fn (Builder $scoped) => $this->applyInformasiUserUnitScope($scoped, $user)
+            )
+            ->when($unit !== '', function (Builder $scoped) use ($unit): void {
+                $variants = $this->buildInformasiUnitVariants($unit);
+                $scoped->whereIn($scoped->qualifyColumn('unit'), $variants);
+            })
             ->when($search !== '', static function (Builder $scoped) use ($search): void {
                 $escaped = addcslashes($search, '%_\\');
                 $likePattern = '%'.$escaped.'%';

@@ -7,7 +7,6 @@ use App\Models\Admin\DataMaster\TahunAjaran;
 use App\Models\Admin\Informasi\AgendaSekolah;
 use App\Models\User;
 use App\Services\Admin\Informasi\Concerns\ManagesInformasiTahunAjaran;
-use App\Services\Admin\UnitScopeService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -82,21 +81,13 @@ class AgendaSekolahService
             'unit' => trim((string) ($input['unit'] ?? '')),
         ];
 
-        $unitScope = app(UnitScopeService::class);
-        $unitContext = $unitScope->resolveContext($user);
-        $unitOptions = match (true) {
-            ($unitContext['activeSekolahId'] ?? null) === UnitScopeService::EMPTY_SCOPE_SENTINEL => [],
-            ($unitContext['activeJenjang'] ?? null) !== null => array_values(array_unique(['Semua Unit', (string) $unitContext['activeJenjang']])),
-            default => AgendaSekolah::UNIT_OPTIONS,
-        };
-
         return [
             'agendaSekolah' => $this->getAll($filters, $user),
             'unitSummary' => $this->getUnitStatistics($context['tahun_ajaran_int'], $user),
             'filters' => $filters,
             'tahunAjaranOptions' => $context['tahunAjaranOptions'],
             'activeTahunAjaran' => $context['activeTahunAjaran'],
-            'unitOptions' => $unitOptions,
+            'unitOptions' => $this->resolveInformasiIndexUnitOptions($user, AgendaSekolah::UNIT_OPTIONS),
         ];
     }
 
@@ -113,22 +104,9 @@ class AgendaSekolahService
      */
     public function getFormOptions(?User $user = null): array
     {
-        $unitScope = app(UnitScopeService::class);
-        $unitContext = $unitScope->resolveContext($user);
-        $canCreateGlobalUnit = $user === null || ($unitContext['isSuperAdmin'] && $unitContext['isAllUnitsMode']);
-        $unitOptions = match (true) {
-            ($unitContext['activeSekolahId'] ?? null) === UnitScopeService::EMPTY_SCOPE_SENTINEL => [],
-            $canCreateGlobalUnit => AgendaSekolah::UNIT_OPTIONS,
-            ($unitContext['activeJenjang'] ?? null) !== null => [(string) $unitContext['activeJenjang']],
-            default => AgendaSekolah::UNIT_OPTIONS,
-        };
-
         return [
             'tahunAjaran' => $this->getTahunAjaranOptions(),
-            'unitOptions' => $unitOptions,
-            'sekolahOptions' => $unitScope->getSelectableSchools($user),
-            'activeSekolahId' => $unitContext['activeSekolahId'] ?? null,
-            'canCreateGlobalUnit' => $canCreateGlobalUnit,
+            ...$this->resolveInformasiFormUnitContext($user, AgendaSekolah::UNIT_OPTIONS),
         ];
     }
 
@@ -139,7 +117,7 @@ class AgendaSekolahService
      */
     public function store(array $data, ?User $user = null): AgendaSekolah
     {
-        return $this->storeSiswaRecord(AgendaSekolah::class, $this->resolvePayloadWithUnitScope($data, $user));
+        return $this->storeSiswaRecord(AgendaSekolah::class, $this->resolveInformasiPayloadWithUnitScope($data, $user, 'Semua Unit'));
     }
 
     /**
@@ -149,7 +127,7 @@ class AgendaSekolahService
      */
     public function update(AgendaSekolah $agendaSekolah, array $data, ?User $user = null): bool
     {
-        return $this->updateSiswaRecord($agendaSekolah, $this->resolvePayloadWithUnitScope($data, $user));
+        return $this->updateSiswaRecord($agendaSekolah, $this->resolveInformasiPayloadWithUnitScope($data, $user, 'Semua Unit'));
     }
 
     /**
@@ -206,120 +184,11 @@ class AgendaSekolahService
         return $this->applyTahunAjaranAndSiswaScope($query, $tahunAjaranId)
             ->when(
                 $user !== null,
-                fn (Builder $scoped) => $this->applyUserUnitScope($scoped, $user)
+                fn (Builder $scoped) => $this->applyInformasiUserUnitScope($scoped, $user)
             )
             ->when($unit !== '', function (Builder $scoped) use ($unit): void {
-                $variants = $this->buildUnitVariants($unit);
+                $variants = $this->buildInformasiUnitVariants($unit);
                 $scoped->whereIn($scoped->qualifyColumn('unit'), $variants);
             });
-    }
-
-    /**
-     * Menyaring query agenda berdasarkan unit sekolah user sambil tetap menampilkan agenda Global (`Semua Unit`).
-     *
-     * @param  Builder<AgendaSekolah>  $query
-     * @return Builder<AgendaSekolah>
-     */
-    private function applyUserUnitScope(Builder $query, ?User $user): Builder
-    {
-        $context = app(UnitScopeService::class)->resolveContext($user);
-        $activeSekolahId = $context['activeSekolahId'];
-
-        if ($activeSekolahId === null) {
-            return $query;
-        }
-
-        if ($activeSekolahId === UnitScopeService::EMPTY_SCOPE_SENTINEL) {
-            return $query->whereRaw('1 = 0');
-        }
-
-        $activeJenjang = strtoupper(trim((string) ($context['activeJenjang'] ?? '')));
-
-        return $query->where(function (Builder $nested) use ($activeSekolahId, $activeJenjang): void {
-            $sekolahCol = $nested->qualifyColumn('akademik_master_sekolah_id');
-            $unitCol = $nested->qualifyColumn('unit');
-
-            $nested->where($sekolahCol, $activeSekolahId)
-                ->orWhere(function (Builder $global) use ($sekolahCol, $unitCol, $activeJenjang): void {
-                    $global->whereNull($sekolahCol)
-                        ->where(function (Builder $unitMatch) use ($unitCol, $activeJenjang): void {
-                            $unitMatch->whereIn($unitCol, ['Semua Unit', 'SEMUA UNIT', 'Umum', 'UMUM']);
-                            if ($activeJenjang !== '') {
-                                $unitMatch->orWhereIn($unitCol, $this->buildUnitVariants($activeJenjang));
-                            }
-                        });
-                });
-        });
-    }
-
-    /**
-     * Memvalidasi kepemilikan unit sekolah dan menormalkan payload `akademik_master_sekolah_id` + `unit`.
-     *
-     * @param  array<string, mixed>  $data
-     * @return array<string, mixed>
-     */
-    private function resolvePayloadWithUnitScope(array $data, ?User $user): array
-    {
-        $rawUnit = trim((string) ($data['unit'] ?? ''));
-
-        if ($user === null) {
-            if (strcasecmp($rawUnit, 'Semua Unit') === 0) {
-                $data['akademik_master_sekolah_id'] = null;
-                $data['unit'] = 'Semua Unit';
-            }
-
-            return $data;
-        }
-
-        $unitScope = app(UnitScopeService::class);
-        $context = $unitScope->resolveContext($user);
-
-        if (strcasecmp($rawUnit, 'Semua Unit') === 0) {
-            if (! ($context['isSuperAdmin'] && $context['isAllUnitsMode'])) {
-                abort(403, 'Hanya Super Admin mode Semua Unit yang dapat mengelola agenda Global (Semua Unit).');
-            }
-
-            $data['akademik_master_sekolah_id'] = null;
-            $data['unit'] = 'Semua Unit';
-
-            return $data;
-        }
-
-        $resolvedSekolahId = $unitScope->resolveWritableSekolahId(
-            $user,
-            $data['akademik_master_sekolah_id'] ?? null,
-            $rawUnit
-        );
-
-        $unitScope->authorizeSekolahId($user, $resolvedSekolahId, $rawUnit);
-
-        if ($resolvedSekolahId !== null) {
-            $sekolah = Sekolah::query()->select(['id', 'jenjang_kelas'])->find($resolvedSekolahId);
-            if ($sekolah instanceof Sekolah) {
-                $data['unit'] = strtoupper(trim((string) $sekolah->jenjang_kelas));
-            }
-        }
-
-        $data['akademik_master_sekolah_id'] = $resolvedSekolahId;
-
-        return $data;
-    }
-
-    /**
-     * Menghasilkan variasi kapitalisasi unit agar filter tetap akurat across collation.
-     *
-     * @return list<string>
-     */
-    private function buildUnitVariants(string $unit): array
-    {
-        $trimmed = trim($unit);
-        $lower = strtolower($trimmed);
-
-        return array_values(array_unique([
-            $trimmed,
-            strtoupper($trimmed),
-            $lower,
-            ucwords($lower),
-        ]));
     }
 }

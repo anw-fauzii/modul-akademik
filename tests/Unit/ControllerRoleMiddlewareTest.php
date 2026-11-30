@@ -15,7 +15,6 @@ use App\Http\Controllers\Admin\DataPelengkap\JenjangPendidikanController;
 use App\Http\Controllers\Admin\DataPelengkap\PekerjaanController;
 use App\Http\Controllers\Admin\DataPelengkap\PenghasilanController;
 use App\Http\Controllers\Admin\DataPelengkap\TransportasiController;
-use App\Http\Controllers\Admin\Informasi\PengumumanController;
 use App\Http\Controllers\Admin\Pelajaran\KelompokPelajaranController;
 use App\Http\Controllers\Admin\Penilaian\FinalisasiController;
 use App\Http\Controllers\Auth\ConfirmPasswordController;
@@ -93,7 +92,6 @@ class ControllerRoleMiddlewareTest extends TestCase
             PekerjaanController::class,
             PenghasilanController::class,
             TransportasiController::class,
-            PengumumanController::class,
             KelompokPelajaranController::class,
         ];
 

@@ -134,9 +134,17 @@ class WaliKelasDashboardService
         $raporReadiness = $this->finalisasiService->getClassReadiness($selectedKelas, $activePeriode, $user);
 
         $upcomingAgendas = $this->getRelevantAgendas($activeTahunAjaran->id, (string) $selectedKelas->jenjang_kelas, $today);
+        $selectedSekolahId = (int) ($selectedKelas->akademik_master_sekolah_id ?? 0);
+        $selectedJenjang = trim((string) ($selectedKelas->jenjang_kelas ?? ''));
         $latestPengumuman = Pengumuman::query()
+            ->select(['id', 'akademik_master_tahun_ajaran_id', 'unit', 'akademik_master_sekolah_id', 'judul', 'isi', 'jenis', 'created_at'])
+            ->with(['sekolah:id,kode_unit,jenjang_kelas,nama_sekolah'])
             ->forSiswa()
             ->where('akademik_master_tahun_ajaran_id', $activeTahunAjaran->id)
+            ->visibleForSekolahOrUnits(
+                $selectedSekolahId > 0 ? [$selectedSekolahId] : [],
+                $selectedJenjang !== '' ? [$selectedJenjang] : []
+            )
             ->orderedLatest()
             ->limit(4)
             ->get();

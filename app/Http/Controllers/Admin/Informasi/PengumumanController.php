@@ -15,27 +15,27 @@ class PengumumanController extends Controller
     public function __construct(
         protected PengumumanService $service
     ) {
-        $this->middleware('role:super admin');
+        $this->middleware('role:super admin|admin unit');
         $this->authorizeResource(Pengumuman::class, 'pengumuman');
     }
 
     /**
-     * Menampilkan daftar pengumuman siswa beserta filter tahun ajaran dan pencarian.
+     * Menampilkan daftar pengumuman siswa beserta filter tahun ajaran, unit, dan pencarian.
      */
     public function index(Request $request): View
     {
         return view(
             'admin.informasi.pengumuman.index',
-            $this->service->getIndexData($request->only(['tahun_ajaran_id', 'search']))
+            $this->service->getIndexData($request->only(['tahun_ajaran_id', 'unit', 'search']), $request->user())
         );
     }
 
     /**
      * Menampilkan form tambah pengumuman baru.
      */
-    public function create(): View
+    public function create(Request $request): View
     {
-        return view('admin.informasi.pengumuman.create', $this->service->getFormOptions());
+        return view('admin.informasi.pengumuman.create', $this->service->getFormOptions($request->user()));
     }
 
     /**
@@ -43,7 +43,7 @@ class PengumumanController extends Controller
      */
     public function store(PengumumanRequest $request): RedirectResponse
     {
-        $this->service->store($request->validated());
+        $this->service->store($request->validated(), $request->user());
 
         return redirect()->route('pengumuman.index')
             ->with('success', 'Data Pengumuman berhasil disimpan.');
@@ -52,11 +52,11 @@ class PengumumanController extends Controller
     /**
      * Menampilkan form edit pengumuman.
      */
-    public function edit(Pengumuman $pengumuman): View
+    public function edit(Request $request, Pengumuman $pengumuman): View
     {
         return view('admin.informasi.pengumuman.edit', [
             'pengumuman' => $pengumuman,
-            ...$this->service->getFormOptions(),
+            ...$this->service->getFormOptions($request->user()),
         ]);
     }
 
@@ -65,7 +65,7 @@ class PengumumanController extends Controller
      */
     public function update(PengumumanRequest $request, Pengumuman $pengumuman): RedirectResponse
     {
-        $this->service->update($pengumuman, $request->validated());
+        $this->service->update($pengumuman, $request->validated(), $request->user());
 
         return redirect()->route('pengumuman.index')
             ->with('success', 'Data Pengumuman berhasil diperbarui.');
