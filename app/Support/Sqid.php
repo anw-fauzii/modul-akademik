@@ -32,6 +32,7 @@ use App\Models\Admin\Pelajaran\KelompokPelajaran;
 use App\Models\Admin\Pelajaran\MataPelajaran;
 use App\Models\Admin\Penilaian\AspekTp;
 use App\Models\Admin\Penilaian\CatatanRaporWali;
+use App\Models\Admin\Penilaian\KeputusanKenaikanKelas;
 use App\Models\Admin\Penilaian\Kkm;
 use App\Models\Admin\Penilaian\PenilaianFinalisasi;
 use App\Models\Admin\Penilaian\RekapMapel;
@@ -99,6 +100,7 @@ final class Sqid
         38 => KomentarT2q::class,
         39 => UserUnitScope::class,
         40 => User::class,
+        41 => KeputusanKenaikanKelas::class,
     ];
 
     /**

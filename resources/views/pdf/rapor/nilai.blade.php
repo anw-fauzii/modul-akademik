@@ -311,17 +311,38 @@
                 <div class="section-keep-together" style="margin-top: 6px;">
                     <div class="section-heading uppercase" style="margin-top: 4px;">
                         {{ $nextSectionLetter($sectionIdx++) }}. CATATAN GURU T2Q
-                        @if ($guruT2qNama !== '')
-                            <span class="muted" style="font-weight: normal; text-transform: none; font-size: 7.6pt;">
-                                ({{ $guruT2qNama }})
-                            </span>
-                        @endif
                     </div>
                     <div class="notes-box">
                         @if ($catatanT2qText !== '')
                             {!! nl2br(e($catatanT2qText)) !!}
                         @else
                             &nbsp;
+                        @endif
+                    </div>
+                </div>
+            @endif
+
+            @php
+                $keputusanItem = $entry['keputusan'] ?? null;
+                $showKeputusanSection = ($periode ?? \App\Models\Admin\Penilaian\PeriodeTp::PERIODE_MID) === \App\Models\Admin\Penilaian\PeriodeTp::PERIODE_SEMESTER
+                    && ($isSemesterDua ?? \App\Models\Admin\Penilaian\KeputusanKenaikanKelas::isSemesterDuaTahunAjaran($tahunAjaran ?? null))
+                    && $keputusanItem instanceof \App\Models\Admin\Penilaian\KeputusanKenaikanKelas;
+            @endphp
+            @if ($showKeputusanSection)
+                <!-- KEPUTUSAN KENAIKAN KELAS / KELULUSAN (KHUSUS SEMESTER 2) -->
+                <div class="section-keep-together" style="margin-top: 6px;">
+                    <div class="section-heading uppercase" style="margin-top: 4px;">
+                        {{ $nextSectionLetter($sectionIdx++) }}. KEPUTUSAN
+                    </div>
+                    <div class="notes-box" style="min-height: 36px;">
+                        <div>
+                            Berdasarkan hasil pencapaian kompetensi pembelajaran pada Semester 1 dan Semester 2, peserta didik ditetapkan:
+                            <strong>{{ $keputusanItem->formatDecisionStatement() }}</strong>.
+                        </div>
+                        @if (trim((string) ($keputusanItem->catatan_keputusan ?? '')) !== '')
+                            <div class="small muted" style="margin-top: 3px;">
+                                Keterangan: {{ $keputusanItem->catatan_keputusan }}
+                            </div>
                         @endif
                     </div>
                 </div>

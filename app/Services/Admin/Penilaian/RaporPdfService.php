@@ -11,6 +11,7 @@ use App\Models\Admin\DataMaster\Siswa;
 use App\Models\Admin\DataMaster\TahunAjaran;
 use App\Models\Admin\Pelajaran\KelompokPelajaran;
 use App\Models\Admin\Pelajaran\MataPelajaran;
+use App\Models\Admin\Penilaian\KeputusanKenaikanKelas;
 use App\Models\Admin\Penilaian\Kkm;
 use App\Models\Admin\Penilaian\PeriodeTp;
 use App\Models\Admin\Penilaian\RekapMapel;
@@ -74,7 +75,8 @@ class RaporPdfService
         protected ?PenilaianFinalisasiService $finalisasiService = null,
         protected ?T2qRaporResolverService $t2qRaporResolver = null,
         protected ?RaporCatatanWaliService $catatanWaliService = null,
-        protected ?UnitScopeService $unitScopeService = null
+        protected ?UnitScopeService $unitScopeService = null,
+        protected ?KenaikanKelasService $kenaikanKelasService = null
     ) {
         $this->sekolahService ??= new SekolahService;
         $this->titimangsaService ??= new TitimangsaService;
@@ -84,6 +86,7 @@ class RaporPdfService
         $this->t2qRaporResolver ??= new T2qRaporResolverService;
         $this->catatanWaliService ??= new RaporCatatanWaliService;
         $this->unitScopeService ??= app(UnitScopeService::class);
+        $this->kenaikanKelasService ??= new KenaikanKelasService($this->unitScopeService, $this->scopeService, $this->anggotaKelasService, $this->catatanWaliService);
     }
 
     /**
@@ -407,8 +410,12 @@ class RaporPdfService
             )
             : [];
 
+        $isSemesterDua = KeputusanKenaikanKelas::isSemesterDuaTahunAjaran($kelas->tahunAjaran);
         $presensiByAnggota = $this->buildPresensiSummaryByAnggota($anggotaIds);
         $catatanByAnggota = $this->catatanWaliService->loadCatatanMapForAnggotaIds($anggotaIds, $periode);
+        $keputusanByAnggota = ($periode === PeriodeTp::PERIODE_SEMESTER && $isSemesterDua)
+            ? $this->kenaikanKelasService->loadDecisionsMapForAnggotaIds($anggotaIds)
+            : [];
         $sekolah = $this->sekolahService->resolveByIdOrJenjang($kelas->akademik_master_sekolah_id, (string) $kelas->jenjang_kelas);
         $titimangsa = $this->titimangsaService->resolveForKelas($kelas, $periode);
         $fase = $this->resolveFase((string) $kelas->tingkatan_kelas);
@@ -427,7 +434,8 @@ class RaporPdfService
             $t2qByAnggota,
             $t2qRaporByT2qId,
             $presensiByAnggota,
-            $catatanByAnggota
+            $catatanByAnggota,
+            $keputusanByAnggota
         ): array {
             $rawGroups = array_map(static function (array $group) use ($anggota, $rekapLookup): array {
                 $rows = array_map(static function (array $row) use ($anggota, $rekapLookup): array {
@@ -465,6 +473,7 @@ class RaporPdfService
                 't2qRapor' => $t2qItem instanceof AnggotaT2q ? ($t2qRaporByT2qId[(int) $t2qItem->id] ?? null) : null,
                 'presensi' => $presensiByAnggota[$anggota->id] ?? ['sakit' => 0, 'izin' => 0, 'alpa' => 0],
                 'catatanWali' => $catatanByAnggota[$anggota->id] ?? null,
+                'keputusan' => $keputusanByAnggota[$anggota->id] ?? null,
             ];
         })->values()->all();
 
@@ -472,6 +481,7 @@ class RaporPdfService
             'kelas' => $kelas,
             'tahunAjaran' => $kelas->tahunAjaran,
             'periode' => $periode,
+            'isSemesterDua' => $isSemesterDua,
             'periodeLabel' => PeriodeTp::PERIODE_OPTIONS[$periode] ?? strtoupper($periode),
             'fase' => $fase,
             'sekolah' => $sekolah,

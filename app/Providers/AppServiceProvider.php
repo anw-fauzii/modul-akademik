@@ -33,6 +33,7 @@ use App\Models\Admin\Pelajaran\KelompokPelajaran;
 use App\Models\Admin\Pelajaran\MataPelajaran;
 use App\Models\Admin\Penilaian\AspekTp;
 use App\Models\Admin\Penilaian\CatatanRaporWali;
+use App\Models\Admin\Penilaian\KeputusanKenaikanKelas;
 use App\Models\Admin\Penilaian\Kkm;
 use App\Models\Admin\Penilaian\PenilaianFinalisasi;
 use App\Models\Admin\Penilaian\RekapMapel;
@@ -51,6 +52,7 @@ use App\Policies\CatatanRaporWaliPolicy;
 use App\Policies\EkstrakurikulerPolicy;
 use App\Policies\JadwalPelajaranPolicy;
 use App\Policies\KelasPolicy;
+use App\Policies\KeputusanKenaikanKelasPolicy;
 use App\Policies\PenilaianFinalisasiPolicy;
 use App\Policies\PresensiSiswaPolicy;
 use App\Policies\RaporT2qPolicy;
@@ -105,6 +107,7 @@ class AppServiceProvider extends ServiceProvider
         TujuanPembelajaran::class => TujuanPembelajaranPolicy::class,
         PenilaianFinalisasi::class => PenilaianFinalisasiPolicy::class,
         CatatanRaporWali::class => CatatanRaporWaliPolicy::class,
+        KeputusanKenaikanKelas::class => KeputusanKenaikanKelasPolicy::class,
         RekapMapel::class => RekapMapelPolicy::class,
         PresensiSiswa::class => PresensiSiswaPolicy::class,
         PrestasiSiswa::class => UnitScopedPolicy::class,

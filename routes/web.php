@@ -30,6 +30,7 @@ use App\Http\Controllers\Admin\Pelajaran\JamPelajaranController;
 use App\Http\Controllers\Admin\Pelajaran\KelompokPelajaranController;
 use App\Http\Controllers\Admin\Pelajaran\MataPelajaranController;
 use App\Http\Controllers\Admin\Penilaian\FinalisasiController;
+use App\Http\Controllers\Admin\Penilaian\KenaikanKelasController;
 use App\Http\Controllers\Admin\Penilaian\KkmController;
 use App\Http\Controllers\Admin\Penilaian\PenilaianTpController;
 use App\Http\Controllers\Admin\Penilaian\RaporController;
@@ -96,6 +97,10 @@ Route::middleware(['auth', 'sso.check', 'nocache', 'sqid.decode'])->group(functi
         ->name('wali-kelas.catatan-rapor.store');
     Route::put('/wali-kelas/catatan-rapor/{anggota_kelas}', [WaliKelasCatatanRaporController::class, 'updateSingle'])
         ->name('wali-kelas.catatan-rapor.update-single');
+    Route::get('/wali-kelas/kenaikan-kelas', [KenaikanKelasController::class, 'index'])
+        ->name('wali-kelas.kenaikan-kelas.index');
+    Route::post('/wali-kelas/kenaikan-kelas', [KenaikanKelasController::class, 'store'])
+        ->name('wali-kelas.kenaikan-kelas.store');
     Route::get('/wali-kelas/presensi-siswa/tahunan', [WaliKelasPresensiSiswaController::class, 'tahunan'])
         ->name('wali-kelas.presensi-siswa.tahunan');
     Route::get('/wali-kelas/presensi-siswa/rekap', [WaliKelasPresensiSiswaController::class, 'rekap'])
@@ -411,6 +416,10 @@ Route::middleware(['auth', 'sso.check', 'nocache', 'sqid.decode'])->group(functi
         ->name('penilaian-finalisasi.unlock');
     Route::get('/penilaian/rapor', [RaporController::class, 'index'])
         ->name('penilaian-rapor.index');
+    Route::get('/penilaian/kenaikan-kelas', [KenaikanKelasController::class, 'index'])
+        ->name('penilaian-kenaikan-kelas.index');
+    Route::post('/penilaian/kenaikan-kelas', [KenaikanKelasController::class, 'store'])
+        ->name('penilaian-kenaikan-kelas.store');
     Route::get('/penilaian/rapor/identitas/kelas/{kelas}', [RaporController::class, 'identitasKelas'])
         ->name('penilaian-rapor.identitas.kelas');
     Route::get('/penilaian/rapor/identitas/siswa/{anggota_kelas}', [RaporController::class, 'identitasSiswa'])

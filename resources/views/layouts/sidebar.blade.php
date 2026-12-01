@@ -312,6 +312,7 @@
                 $isWaliJadwalActive = request()->routeIs('wali-kelas.jadwal-pelajaran.*');
                 $isWaliPerkembanganActive = request()->routeIs('wali-kelas.perkembangan-siswa.*');
                 $isWaliCatatanActive = request()->routeIs('wali-kelas.catatan-rapor.*');
+                $isWaliKenaikanActive = request()->routeIs('wali-kelas.kenaikan-kelas.*');
                 $isWaliPresensiActive = request()->routeIs('wali-kelas.presensi-siswa.*');
                 $isWaliPenilaianActive = request()->routeIs('wali-kelas.penilaian-tp.*', 'wali-kelas.penilaian-rekap.*');
                 $isWaliEkskulActive = request()->routeIs('wali-kelas.ekstrakurikuler.*');
@@ -332,7 +333,8 @@
                 $isPengumumanActive = request()->is('informasi/pengumuman*');
                 $isPelajaranActive = request()->is('pelajaran*');
                 $isTujuanPembelajaranActive = request()->is('tujuan-pembelajaran*');
-                $isPenilaianActive = request()->is('penilaian*');
+                $isPenilaianActive = request()->is('penilaian*') && ! request()->routeIs('penilaian-kenaikan-kelas.*');
+                $isKenaikanKelasActive = request()->routeIs('penilaian-kenaikan-kelas.*');
                 $isPresensiActive = request()->is('presensi*');
                 $isT2qActive = request()->is('t2q*');
                 $isPrestasiActive = request()->is('prestasi*');
@@ -440,7 +442,7 @@
                                 <svg class="h-4 w-4 shrink-0 {{ $isGuruMapelPenilaianActive ? $menuIconActiveClass : $menuIconInactiveClass }}"
                                     fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                        d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
+                                        d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                                 </svg>
                                 <span class="menu-text">Penilaian (SD)</span>
                             </div>
@@ -541,7 +543,7 @@
                                 'id' => 'submenu-wali-penilaian',
                                 'label' => 'Penilaian (SD)',
                                 'active' => $isWaliPenilaianActive,
-                                'icon' => 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01',
+                                'icon' => 'M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z',
                                 'children' => [
                                     [
                                         'label' => 'Input Nilai TP',
@@ -572,6 +574,12 @@
                                 'route' => 'wali-kelas.catatan-rapor.index',
                                 'active' => $isWaliCatatanActive,
                                 'icon' => 'M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z',
+                            ],
+                            [
+                                'label' => 'Kenaikan Kelas',
+                                'route' => 'wali-kelas.kenaikan-kelas.index',
+                                'active' => $isWaliKenaikanActive,
+                                'icon' => 'M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z',
                             ],
                         ],
                     ],
@@ -1027,7 +1035,7 @@
                             <svg class="h-4 w-4 shrink-0 {{ $isPenilaianActive ? $menuIconActiveClass : $menuIconInactiveClass }}"
                                 fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+                                    d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                             </svg>
                             <span class="menu-text">Penilaian (SD)</span>
                         </div>
@@ -1159,6 +1167,22 @@
                         </div>
                     </a>
                     <div class="sidebar-tooltip">Prestasi Siswa</div>
+                </div>
+
+                <!-- Kenaikan Kelas -->
+                <div class="relative group/tooltip">
+                    <a href="{{ route('penilaian-kenaikan-kelas.index') }}"
+                        class="group flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all {{ $isKenaikanKelasActive ? $menuActiveClass : $menuInactiveClass }}">
+                        <div class="flex items-center gap-3">
+                            <svg class="h-4 w-4 shrink-0 {{ $isKenaikanKelasActive ? $menuIconActiveClass : $menuIconInactiveClass }}"
+                                fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z" />
+                            </svg>
+                            <span class="menu-text">Kenaikan Kelas</span>
+                        </div>
+                    </a>
+                    <div class="sidebar-tooltip">Kenaikan Kelas</div>
                 </div>
                 </nav>
             </div>
