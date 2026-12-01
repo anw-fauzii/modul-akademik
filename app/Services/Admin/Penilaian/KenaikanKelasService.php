@@ -423,28 +423,7 @@ class KenaikanKelasService
      */
     protected function loadPresensiSummary(array $anggotaIds): array
     {
-        if ($anggotaIds === []) {
-            return [];
-        }
-
-        return PresensiSiswa::query()
-            ->selectRaw(
-                'anggota_kelas_id, '
-                ."SUM(CASE WHEN LOWER(TRIM(status)) IN ('sakit', 's') THEN 1 ELSE 0 END) as sakit_count, "
-                ."SUM(CASE WHEN LOWER(TRIM(status)) IN ('izin', 'i') THEN 1 ELSE 0 END) as izin_count, "
-                ."SUM(CASE WHEN LOWER(TRIM(status)) IN ('alpa', 'alpha', 'a', 'tanpa keterangan') THEN 1 ELSE 0 END) as alpa_count"
-            )
-            ->whereIn('anggota_kelas_id', $anggotaIds)
-            ->groupBy('anggota_kelas_id')
-            ->get()
-            ->mapWithKeys(static fn ($row): array => [
-                (int) $row->anggota_kelas_id => [
-                    'sakit' => (int) $row->sakit_count,
-                    'izin' => (int) $row->izin_count,
-                    'alpa' => (int) $row->alpa_count,
-                ],
-            ])
-            ->all();
+        return PresensiSiswa::summarizeAbsenceByAnggotaIds($anggotaIds);
     }
 
     private function resolveAnggotaIdKey(int|string $key): ?int
@@ -460,4 +439,3 @@ class KenaikanKelasService
         return $decoded !== null ? (int) $decoded : null;
     }
 }
-

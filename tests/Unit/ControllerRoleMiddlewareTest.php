@@ -18,6 +18,7 @@ use App\Http\Controllers\Admin\DataPelengkap\TransportasiController;
 use App\Http\Controllers\Admin\Pelajaran\KelompokPelajaranController;
 use App\Http\Controllers\Admin\Penilaian\FinalisasiController;
 use App\Http\Controllers\Admin\Penilaian\KenaikanKelasController;
+use App\Http\Controllers\Admin\Penilaian\LegerController;
 use App\Http\Controllers\Auth\ConfirmPasswordController;
 use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\Auth\LoginController;
@@ -77,7 +78,7 @@ class ControllerRoleMiddlewareTest extends TestCase
         }
 
         sort($adminControllers);
-        $this->assertCount(38, $adminControllers);
+        $this->assertCount(39, $adminControllers);
 
         $yayasanOnlyControllers = [
             AnggotaJemputanController::class,
@@ -99,6 +100,7 @@ class ControllerRoleMiddlewareTest extends TestCase
         $multiRoleAdminControllers = [
             FinalisasiController::class => 'role:super admin|admin unit|wali kelas|guru mapel sd|guru t2q',
             KenaikanKelasController::class => 'role:super admin|admin unit|wali kelas',
+            LegerController::class => 'role:super admin|admin unit|wali kelas',
         ];
 
         foreach ($adminControllers as $controllerClass) {

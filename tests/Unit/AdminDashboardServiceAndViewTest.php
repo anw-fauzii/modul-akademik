@@ -5,6 +5,7 @@ namespace Tests\Unit;
 use App\Http\Controllers\HomeController;
 use App\Models\Admin\DataMaster\Karyawan;
 use App\Models\Admin\DataMaster\Kelas;
+use App\Models\Admin\DataMaster\Sekolah;
 use App\Models\Admin\DataMaster\Siswa;
 use App\Models\Admin\DataMaster\TahunAjaran;
 use App\Models\Admin\Informasi\AgendaSekolah;
@@ -12,6 +13,7 @@ use App\Models\Admin\Informasi\Pengumuman;
 use App\Models\Admin\Prestasi\PrestasiSiswa;
 use App\Models\User;
 use App\Services\Admin\Dashboard\AdminDashboardService;
+use App\Services\Admin\UnitScopeService;
 use App\Services\GuruMapel\GuruMapelDashboardService;
 use App\Services\GuruT2q\GuruT2qDashboardService;
 use App\Services\WaliKelas\WaliKelasDashboardService;
@@ -20,6 +22,7 @@ use DOMDocument;
 use DOMXPath;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Http\Request;
 use ReflectionMethod;
 use Spatie\Permission\Models\Role;
@@ -68,6 +71,32 @@ class AdminDashboardServiceAndViewTest extends TestCase
 
         $this->assertStringNotContainsString('DataPelengkap', $serviceSource);
         $this->assertStringNotContainsString('DataPelengkap', $controllerSource);
+        $this->assertStringContainsString('->scopeBySekolah(Karyawan::query(), $user)', $serviceSource);
+        $this->assertStringNotContainsString('->scopeByJenjang(Karyawan::query()', $serviceSource);
+
+        $sdSchool = Sekolah::make([
+            'kode_unit' => 'SD-1',
+            'jenjang_kelas' => 'SD',
+            'nama_sekolah' => 'SD Prima Insani 1',
+            'status' => true,
+        ]);
+        $sdSchool->id = 10;
+        $pivot = new Pivot;
+        $pivot->setRawAttributes(['user_id' => 2, 'akademik_master_sekolah_id' => 10, 'is_default' => 1]);
+        $sdSchool->setRelation('pivot', $pivot);
+
+        $adminUnitRole = new Role;
+        $adminUnitRole->setRawAttributes(['name' => UnitScopeService::ROLE_ADMIN_UNIT, 'guard_name' => 'web']);
+        $adminUnitUser = new User;
+        $adminUnitUser->setRawAttributes(['id' => 2, 'name' => 'Admin SD', 'email' => 'admin.sd@example.test']);
+        $adminUnitUser->setRelation('roles', new Collection([$adminUnitRole]));
+        $adminUnitUser->setRelation('permissions', new Collection);
+        $adminUnitUser->setRelation('scopedSekolahs', new Collection([$sdSchool]));
+
+        $scopedQuery = app(UnitScopeService::class)->scopeBySekolah(Karyawan::query(), $adminUnitUser);
+        $this->assertStringContainsString('akademik_master_sekolah_id', $scopedQuery->toSql());
+        $this->assertStringNotContainsString('.unit', $scopedQuery->toSql());
+        $this->assertSame([10], $scopedQuery->getBindings());
     }
 
     public function test_home_controller_delegates_admin_dashboard_to_admin_dashboard_service(): void

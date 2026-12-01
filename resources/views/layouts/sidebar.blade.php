@@ -313,6 +313,7 @@
                 $isWaliPerkembanganActive = request()->routeIs('wali-kelas.perkembangan-siswa.*');
                 $isWaliCatatanActive = request()->routeIs('wali-kelas.catatan-rapor.*');
                 $isWaliKenaikanActive = request()->routeIs('wali-kelas.kenaikan-kelas.*');
+                $isWaliLegerActive = request()->routeIs('wali-kelas.leger.*');
                 $isWaliPresensiActive = request()->routeIs('wali-kelas.presensi-siswa.*');
                 $isWaliPenilaianActive = request()->routeIs('wali-kelas.penilaian-tp.*', 'wali-kelas.penilaian-rekap.*');
                 $isWaliEkskulActive = request()->routeIs('wali-kelas.ekstrakurikuler.*');
@@ -333,8 +334,9 @@
                 $isPengumumanActive = request()->is('informasi/pengumuman*');
                 $isPelajaranActive = request()->is('pelajaran*');
                 $isTujuanPembelajaranActive = request()->is('tujuan-pembelajaran*');
-                $isPenilaianActive = request()->is('penilaian*') && ! request()->routeIs('penilaian-kenaikan-kelas.*');
+                $isPenilaianActive = request()->is('penilaian*') && ! request()->routeIs('penilaian-kenaikan-kelas.*', 'penilaian-leger.*');
                 $isKenaikanKelasActive = request()->routeIs('penilaian-kenaikan-kelas.*');
+                $isLegerActive = request()->routeIs('penilaian-leger.*');
                 $isPresensiActive = request()->is('presensi*');
                 $isT2qActive = request()->is('t2q*');
                 $isPrestasiActive = request()->is('prestasi*');
@@ -580,6 +582,12 @@
                                 'route' => 'wali-kelas.kenaikan-kelas.index',
                                 'active' => $isWaliKenaikanActive,
                                 'icon' => 'M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z',
+                            ],
+                            [
+                                'label' => 'Leger & Rekap Rapor',
+                                'route' => 'wali-kelas.leger.index',
+                                'active' => $isWaliLegerActive,
+                                'icon' => 'M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z',
                             ],
                         ],
                     ],
@@ -1183,6 +1191,22 @@
                         </div>
                     </a>
                     <div class="sidebar-tooltip">Kenaikan Kelas</div>
+                </div>
+
+                <!-- Leger & Rekap Rapor -->
+                <div class="relative group/tooltip">
+                    <a href="{{ route('penilaian-leger.index') }}"
+                        class="group flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all {{ $isLegerActive ? $menuActiveClass : $menuInactiveClass }}">
+                        <div class="flex items-center gap-3">
+                            <svg class="h-4 w-4 shrink-0 {{ $isLegerActive ? $menuIconActiveClass : $menuIconInactiveClass }}"
+                                fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                            </svg>
+                            <span class="menu-text">Leger &amp; Rekap Rapor</span>
+                        </div>
+                    </a>
+                    <div class="sidebar-tooltip">Leger &amp; Rekap Rapor</div>
                 </div>
                 </nav>
             </div>

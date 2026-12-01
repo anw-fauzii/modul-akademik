@@ -32,6 +32,7 @@ use App\Http\Controllers\Admin\Pelajaran\MataPelajaranController;
 use App\Http\Controllers\Admin\Penilaian\FinalisasiController;
 use App\Http\Controllers\Admin\Penilaian\KenaikanKelasController;
 use App\Http\Controllers\Admin\Penilaian\KkmController;
+use App\Http\Controllers\Admin\Penilaian\LegerController;
 use App\Http\Controllers\Admin\Penilaian\PenilaianTpController;
 use App\Http\Controllers\Admin\Penilaian\RaporController;
 use App\Http\Controllers\Admin\Presensi\PresensiSiswaController;
@@ -101,6 +102,12 @@ Route::middleware(['auth', 'sso.check', 'nocache', 'sqid.decode'])->group(functi
         ->name('wali-kelas.kenaikan-kelas.index');
     Route::post('/wali-kelas/kenaikan-kelas', [KenaikanKelasController::class, 'store'])
         ->name('wali-kelas.kenaikan-kelas.store');
+    Route::get('/wali-kelas/leger', [LegerController::class, 'index'])
+        ->name('wali-kelas.leger.index');
+    Route::get('/wali-kelas/leger/export-excel/{kelas}', [LegerController::class, 'exportExcel'])
+        ->name('wali-kelas.leger.export-excel');
+    Route::get('/wali-kelas/leger/export-pdf/{kelas}', [LegerController::class, 'exportPdf'])
+        ->name('wali-kelas.leger.export-pdf');
     Route::get('/wali-kelas/presensi-siswa/tahunan', [WaliKelasPresensiSiswaController::class, 'tahunan'])
         ->name('wali-kelas.presensi-siswa.tahunan');
     Route::get('/wali-kelas/presensi-siswa/rekap', [WaliKelasPresensiSiswaController::class, 'rekap'])
@@ -420,6 +427,12 @@ Route::middleware(['auth', 'sso.check', 'nocache', 'sqid.decode'])->group(functi
         ->name('penilaian-kenaikan-kelas.index');
     Route::post('/penilaian/kenaikan-kelas', [KenaikanKelasController::class, 'store'])
         ->name('penilaian-kenaikan-kelas.store');
+    Route::get('/penilaian/leger', [LegerController::class, 'index'])
+        ->name('penilaian-leger.index');
+    Route::get('/penilaian/leger/export-excel/{kelas}', [LegerController::class, 'exportExcel'])
+        ->name('penilaian-leger.export-excel');
+    Route::get('/penilaian/leger/export-pdf/{kelas}', [LegerController::class, 'exportPdf'])
+        ->name('penilaian-leger.export-pdf');
     Route::get('/penilaian/rapor/identitas/kelas/{kelas}', [RaporController::class, 'identitasKelas'])
         ->name('penilaian-rapor.identitas.kelas');
     Route::get('/penilaian/rapor/identitas/siswa/{anggota_kelas}', [RaporController::class, 'identitasSiswa'])

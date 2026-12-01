@@ -78,6 +78,40 @@ class PresensiSiswa extends Model
     }
 
     /**
+     * Merangkum jumlah sakit, izin, dan alpa per anggota kelas dalam 1 query aggregate (DRY & anti-N+1).
+     *
+     * @param  list<int>  $anggotaIds
+     * @return array<int, array{sakit: int, izin: int, alpa: int}>
+     */
+    public static function summarizeAbsenceByAnggotaIds(array $anggotaIds): array
+    {
+        if ($anggotaIds === []) {
+            return [];
+        }
+
+        $rows = self::query()
+            ->selectRaw('anggota_kelas_id, status, COUNT(*) as total')
+            ->whereIn('anggota_kelas_id', $anggotaIds)
+            ->whereIn('status', ['sakit', 'izin', 'alpa'])
+            ->groupBy('anggota_kelas_id', 'status')
+            ->get();
+
+        $summary = [];
+        foreach ($rows as $row) {
+            $anggotaId = (int) $row->anggota_kelas_id;
+            $status = strtolower(trim((string) $row->status));
+            if (! isset($summary[$anggotaId])) {
+                $summary[$anggotaId] = ['sakit' => 0, 'izin' => 0, 'alpa' => 0];
+            }
+            if (array_key_exists($status, $summary[$anggotaId])) {
+                $summary[$anggotaId][$status] = (int) $row->total;
+            }
+        }
+
+        return $summary;
+    }
+
+    /**
      * Menghitung selisih keterlambatan (menit) terhadap batas maksimal jam masuk.
      */
     public static function calculateKeterlambatanMenit(?string $jamMasuk): int

@@ -717,30 +717,7 @@ class RaporPdfService
      */
     private function buildPresensiSummaryByAnggota(array $anggotaIds): array
     {
-        if ($anggotaIds === []) {
-            return [];
-        }
-
-        $rows = PresensiSiswa::query()
-            ->selectRaw('anggota_kelas_id, status, COUNT(*) as total')
-            ->whereIn('anggota_kelas_id', $anggotaIds)
-            ->whereIn('status', ['sakit', 'izin', 'alpa'])
-            ->groupBy('anggota_kelas_id', 'status')
-            ->get();
-
-        $summary = [];
-        foreach ($rows as $row) {
-            $anggotaId = (int) $row->anggota_kelas_id;
-            $status = strtolower(trim((string) $row->status));
-            if (! isset($summary[$anggotaId])) {
-                $summary[$anggotaId] = ['sakit' => 0, 'izin' => 0, 'alpa' => 0];
-            }
-            if (array_key_exists($status, $summary[$anggotaId])) {
-                $summary[$anggotaId][$status] = (int) $row->total;
-            }
-        }
-
-        return $summary;
+        return PresensiSiswa::summarizeAbsenceByAnggotaIds($anggotaIds);
     }
 
     private function buildFilename(

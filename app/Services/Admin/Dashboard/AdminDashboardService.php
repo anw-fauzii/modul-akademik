@@ -118,7 +118,7 @@ class AdminDashboardService
         $studentStats = $this->siswaService->getStatistics($user);
 
         $totalKaryawan = $this->unitScopeService
-            ->scopeByJenjang(Karyawan::query(), $user, 'unit')
+            ->scopeBySekolah(Karyawan::query(), $user)
             ->count();
 
         if ($activeSekolahId === UnitScopeService::EMPTY_SCOPE_SENTINEL) {
