@@ -330,7 +330,7 @@
                 );
                 $isMasterT2qActive = request()->is('data-master/anggota-t2q*', 'data-master/daftar-jilid*', 'data-master/target-capaian*', 'data-master/bank-komentar*');
                 $isDataPelengkapActive = request()->is('data-pelengkap*');
-                $isAgendaSekolahActive = request()->is('informasi/agenda-sekolah*');
+                $isKalenderAkademikActive = request()->is('informasi/kalender-akademik*');
                 $isPengumumanActive = request()->is('informasi/pengumuman*');
                 $isPelajaranActive = request()->is('pelajaran*');
                 $isTujuanPembelajaranActive = request()->is('tujuan-pembelajaran*');
@@ -362,23 +362,25 @@
                     <div class="sidebar-tooltip">Dashboard</div>
                 </div>
 
-                @if ($showAdminMenus)
-                    <!-- Agenda Sekolah -->
+                @if ($showAdminMenus || $showWaliMenus || $showGuruMapelMenus || $showGuruT2qMenus)
+                    <!-- Kalender Akademik -->
                     <div class="relative group/tooltip">
-                        <a href="{{ route('agenda-sekolah.index') }}"
-                            class="group flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all {{ $isAgendaSekolahActive ? $menuActiveClass : $menuInactiveClass }}">
+                        <a href="{{ route('kalender-akademik.index') }}"
+                            class="group flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all {{ $isKalenderAkademikActive ? $menuActiveClass : $menuInactiveClass }}">
                             <div class="flex items-center gap-3">
-                                <svg class="h-4 w-4 shrink-0 {{ $isAgendaSekolahActive ? $menuIconActiveClass : $menuIconInactiveClass }}"
+                                <svg class="h-4 w-4 shrink-0 {{ $isKalenderAkademikActive ? $menuIconActiveClass : $menuIconInactiveClass }}"
                                     fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                        d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                                        d="M19 4H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2V6a2 2 0 00-2-2zM16 2v4M8 2v4M3 10h18M9 14h.01M12 14h.01M15 14h.01M9 17h.01M12 17h.01" />
                                 </svg>
-                                <span class="menu-text">Agenda Sekolah</span>
+                                <span class="menu-text">Kalender Akademik</span>
                             </div>
                         </a>
-                        <div class="sidebar-tooltip">Agenda Sekolah</div>
+                        <div class="sidebar-tooltip">Kalender Akademik</div>
                     </div>
+                @endif
 
+                @if ($showAdminMenus)
                     <!-- Pengumuman -->
                     <div class="relative group/tooltip">
                         <a href="{{ route('pengumuman.index') }}"

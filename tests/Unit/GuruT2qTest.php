@@ -21,7 +21,7 @@ use App\Models\Admin\DataMaster\Siswa;
 use App\Models\Admin\DataMaster\Surah;
 use App\Models\Admin\DataMaster\TahunAjaran;
 use App\Models\Admin\DataMaster\TargetCapaian;
-use App\Models\Admin\Informasi\AgendaSekolah;
+use App\Models\Admin\Informasi\KalenderAkademik;
 use App\Models\Admin\Informasi\Pengumuman;
 use App\Models\Admin\Pelajaran\JadwalPelajaran;
 use App\Models\Admin\Penilaian\AspekTp;
@@ -465,7 +465,15 @@ class GuruT2qTest extends TestCase
             ],
         ];
 
-        $agenda = AgendaSekolah::make(['akademik_master_tahun_ajaran_id' => 1, 'nama_agenda' => 'Munaqasyah T2Q', 'tanggal' => '2026-12-01', 'jam' => '08:00:00', 'unit' => 'Semua Unit']);
+        $agenda = KalenderAkademik::make([
+            'akademik_master_tahun_ajaran_id' => 1,
+            'judul' => 'Munaqasyah T2Q',
+            'kategori' => KalenderAkademik::KATEGORI_KEGIATAN,
+            'tanggal_mulai' => '2026-12-01',
+            'tanggal_selesai' => '2026-12-01',
+            'jam' => '08:00:00',
+            'unit' => 'Semua Unit',
+        ]);
         $pengumuman = Pengumuman::make(['akademik_master_tahun_ajaran_id' => 1, 'judul' => 'Target Munaqasyah', 'isi' => 'Harap input setoran tepat waktu.']);
         $ekskulPilihan = Ekstrakurikuler::make([
             'akademik_master_tahun_ajaran_id' => 1,

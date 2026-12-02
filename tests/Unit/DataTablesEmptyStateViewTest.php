@@ -16,7 +16,6 @@ class DataTablesEmptyStateViewTest extends TestCase
     #[TestWith(['admin.dataMaster.kelas.index', 'kelas', 7])]
     #[TestWith(['admin.dataMaster.tahunAjaran.index', 'tahunAjaran', 5])]
     #[TestWith(['admin.dataMaster.karyawan.index', 'karyawan', 6])]
-    #[TestWith(['admin.informasi.agendaSekolah.index', 'agendaSekolah', 7])]
     #[TestWith(['admin.informasi.pengumuman.index', 'pengumuman', 6])]
     #[TestWith(['admin.pelajaran.kelompokPelajaran.index', 'kelompokPelajaran', 5])]
     #[TestWith(['admin.pelajaran.mataPelajaran.index', 'mataPelajaran', 9])]

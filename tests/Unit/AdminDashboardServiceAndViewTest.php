@@ -8,7 +8,7 @@ use App\Models\Admin\DataMaster\Kelas;
 use App\Models\Admin\DataMaster\Sekolah;
 use App\Models\Admin\DataMaster\Siswa;
 use App\Models\Admin\DataMaster\TahunAjaran;
-use App\Models\Admin\Informasi\AgendaSekolah;
+use App\Models\Admin\Informasi\KalenderAkademik;
 use App\Models\Admin\Informasi\Pengumuman;
 use App\Models\Admin\Prestasi\PrestasiSiswa;
 use App\Models\User;
@@ -193,12 +193,14 @@ class AdminDashboardServiceAndViewTest extends TestCase
         $prestasi->setRelation('siswa', new Collection([$siswa1, $siswa2]));
         $prestasi->setRelation('tahunAjaran', $tahunAjaran);
 
-        $agenda = AgendaSekolah::make([
-            'nama_agenda' => 'Penilaian Tengah Semester',
-            'tanggal' => '2026-11-30',
+        $agenda = KalenderAkademik::make([
+            'judul' => 'Penilaian Tengah Semester',
+            'kategori' => KalenderAkademik::KATEGORI_UJIAN,
+            'tanggal_mulai' => '2026-11-30',
+            'tanggal_selesai' => '2026-11-30',
             'jam' => '08:00',
             'unit' => 'SD',
-            'jenis' => 'siswa',
+            'is_hari_libur' => false,
         ]);
 
         $pengumuman = Pengumuman::make([

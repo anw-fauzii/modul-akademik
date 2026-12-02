@@ -8,7 +8,7 @@ use App\Models\Admin\DataMaster\Karyawan;
 use App\Models\Admin\DataMaster\Kelas;
 use App\Models\Admin\DataMaster\Sekolah;
 use App\Models\Admin\DataMaster\TahunAjaran;
-use App\Models\Admin\Informasi\AgendaSekolah;
+use App\Models\Admin\Informasi\KalenderAkademik;
 use App\Models\Admin\Informasi\Pengumuman;
 use App\Models\Admin\Pelajaran\JadwalPelajaran;
 use App\Models\Admin\Pelajaran\MataPelajaran;
@@ -20,6 +20,7 @@ use App\Models\Admin\T2q\YaumiyahTahsin;
 use App\Models\Admin\TujuanPembelajaran\TujuanPembelajaran;
 use App\Models\User;
 use App\Services\Admin\DataMaster\SiswaService;
+use App\Services\Admin\Informasi\KalenderAkademikService;
 use App\Services\Admin\Prestasi\PrestasiSiswaService;
 use App\Services\Admin\UnitScopeService;
 use Carbon\Carbon;
@@ -32,11 +33,13 @@ class AdminDashboardService
     public function __construct(
         protected ?SiswaService $siswaService = null,
         protected ?PrestasiSiswaService $prestasiSiswaService = null,
-        protected ?UnitScopeService $unitScopeService = null
+        protected ?UnitScopeService $unitScopeService = null,
+        protected ?KalenderAkademikService $kalenderService = null
     ) {
         $this->siswaService ??= app(SiswaService::class);
         $this->prestasiSiswaService ??= app(PrestasiSiswaService::class);
         $this->unitScopeService ??= app(UnitScopeService::class);
+        $this->kalenderService ??= new KalenderAkademikService;
     }
 
     /**
@@ -86,7 +89,7 @@ class AdminDashboardService
      *         per_unit: array<string, int>
      *     },
      *     recentPrestasi: EloquentCollection<int, PrestasiSiswa>,
-     *     upcomingAgendas: EloquentCollection<int, AgendaSekolah>,
+     *     upcomingAgendas: EloquentCollection<int, KalenderAkademik>,
      *     latestPengumuman: EloquentCollection<int, Pengumuman>,
      *     unitContext: array<string, mixed>
      * }
@@ -144,20 +147,15 @@ class AdminDashboardService
         $operationalSummary = $this->buildOperationalSummary($activeTaId, $todayStr, $user);
         [$prestasiSummary, $recentPrestasi] = $this->buildPrestasiSection($user);
 
-        $upcomingAgendas = $this->unitScopeService
-            ->scopeBySekolah(
-                AgendaSekolah::query()
-                    ->select(['id', 'akademik_master_tahun_ajaran_id', 'akademik_master_sekolah_id', 'nama_agenda', 'tanggal', 'jam', 'unit', 'jenis'])
-                    ->with(['sekolah:id,kode_unit,jenjang_kelas,nama_sekolah'])
-                    ->when($activeTaId !== null, static fn (Builder $query) => $query->where('akademik_master_tahun_ajaran_id', $activeTaId))
-                    ->whereDate('tanggal', '>=', $todayStr)
-                    ->orderedChronologically()
-                    ->limit(5),
-                $user,
-                'akademik_master_sekolah_id',
-                true
-            )
-            ->get();
+        $upcomingAgendas = $this->kalenderService->getUpcomingForDashboard(
+            $activeTaId,
+            $today,
+            $user,
+            null,
+            null,
+            5,
+            false
+        );
 
         $latestPengumuman = Pengumuman::query()
             ->select(['id', 'akademik_master_tahun_ajaran_id', 'unit', 'akademik_master_sekolah_id', 'judul', 'isi', 'jenis', 'created_at'])

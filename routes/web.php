@@ -23,7 +23,7 @@ use App\Http\Controllers\Admin\DataPelengkap\JenjangPendidikanController;
 use App\Http\Controllers\Admin\DataPelengkap\PekerjaanController;
 use App\Http\Controllers\Admin\DataPelengkap\PenghasilanController;
 use App\Http\Controllers\Admin\DataPelengkap\TransportasiController;
-use App\Http\Controllers\Admin\Informasi\AgendaSekolahController;
+use App\Http\Controllers\Admin\Informasi\KalenderAkademikController;
 use App\Http\Controllers\Admin\Informasi\PengumumanController;
 use App\Http\Controllers\Admin\Pelajaran\JadwalPelajaranController;
 use App\Http\Controllers\Admin\Pelajaran\JamPelajaranController;
@@ -345,12 +345,14 @@ Route::middleware(['auth', 'sso.check', 'nocache', 'sqid.decode'])->group(functi
     Route::resource('/data-pelengkap/transportasi', TransportasiController::class);
 
     // Informasi
-    Route::resource('/informasi/agenda-sekolah', AgendaSekolahController::class)
-        ->except(['show'])
-        ->parameters(['agenda-sekolah' => 'agenda_sekolah']);
     Route::resource('/informasi/pengumuman', PengumumanController::class)
         ->except(['show'])
         ->parameters(['pengumuman' => 'pengumuman']);
+    Route::post('/informasi/kalender-akademik/preset-libur', [KalenderAkademikController::class, 'presetLiburNasional'])
+        ->name('kalender-akademik.preset-libur');
+    Route::resource('/informasi/kalender-akademik', KalenderAkademikController::class)
+        ->except(['show'])
+        ->parameters(['kalender-akademik' => 'kalender_akademik']);
 
     // Pelajaran
     Route::resource('/pelajaran/kelompok-pelajaran', KelompokPelajaranController::class)

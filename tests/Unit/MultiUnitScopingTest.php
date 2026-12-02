@@ -21,7 +21,7 @@ use App\Models\Admin\DataMaster\TahunAjaran;
 use App\Models\Admin\DataMaster\TargetCapaian;
 use App\Models\Admin\DataMaster\Titimangsa;
 use App\Models\Admin\DataMaster\UserUnitScope;
-use App\Models\Admin\Informasi\AgendaSekolah;
+use App\Models\Admin\Informasi\KalenderAkademik;
 use App\Models\Admin\Informasi\Pengumuman;
 use App\Models\Admin\Pelajaran\JadwalPelajaran;
 use App\Models\Admin\Pelajaran\JamPelajaran;
@@ -47,7 +47,7 @@ use App\Services\Admin\DataMaster\KelasService;
 use App\Services\Admin\DataMaster\SiswaMutasiService;
 use App\Services\Admin\DataMaster\SiswaService;
 use App\Services\Admin\DataMaster\TitimangsaService;
-use App\Services\Admin\Informasi\AgendaSekolahService;
+use App\Services\Admin\Informasi\KalenderAkademikService;
 use App\Services\Admin\Informasi\PengumumanService;
 use App\Services\Admin\Pelajaran\JamPelajaranService;
 use App\Services\Admin\Pelajaran\MataPelajaranService;
@@ -291,9 +291,9 @@ class MultiUnitScopingTest extends TestCase
         $prestasiSd2 = PrestasiSiswa::make(['nama_prestasi' => 'Lomba SD2']);
         $prestasiSd2->setRelation('siswa', new Collection([$siswaSd2]));
 
-        $agendaSd1 = AgendaSekolah::make(['akademik_master_sekolah_id' => 10, 'unit' => 'SD']);
-        $agendaSd2 = AgendaSekolah::make(['akademik_master_sekolah_id' => 11, 'unit' => 'SD']);
-        $agendaGlobal = AgendaSekolah::make(['akademik_master_sekolah_id' => null, 'unit' => 'Semua Unit']);
+        $agendaSd1 = KalenderAkademik::make(['akademik_master_sekolah_id' => 10, 'unit' => 'SD', 'judul' => 'Event SD1']);
+        $agendaSd2 = KalenderAkademik::make(['akademik_master_sekolah_id' => 11, 'unit' => 'SD', 'judul' => 'Event SD2']);
+        $agendaGlobal = KalenderAkademik::make(['akademik_master_sekolah_id' => null, 'unit' => 'Semua Unit', 'judul' => 'Event Global']);
 
         $pengumumanSd1 = Pengumuman::make(['akademik_master_sekolah_id' => 10, 'unit' => 'SD', 'judul' => 'Info SD1']);
         $pengumumanSd2 = Pengumuman::make(['akademik_master_sekolah_id' => 11, 'unit' => 'SD', 'judul' => 'Info SD2']);
@@ -485,7 +485,7 @@ class MultiUnitScopingTest extends TestCase
         $tpQuery = app(TujuanPembelajaranService::class)->buildIndexQuery([], $adminSd1);
         $this->assertContains('SD', $tpQuery->getBindings());
 
-        $agendaQuery = app(AgendaSekolahService::class)->buildIndexQuery([], $adminSd1);
+        $agendaQuery = app(KalenderAkademikService::class)->buildIndexQuery([], $adminSd1);
         $this->assertContains(10, $agendaQuery->getBindings());
         $this->assertContains('Semua Unit', $agendaQuery->getBindings());
 

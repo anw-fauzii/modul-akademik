@@ -523,6 +523,23 @@
                 </div>
             </div>
 
+            @if (! empty($holidayEvents))
+                <div class="alert alert-danger d-flex flex-wrap align-items-center justify-content-between gap-2 shadow-sm mb-4"
+                    style="border-radius: 14px; border: 1px solid #fecaca; background: #fef2f2; color: #991b1b;">
+                    <div class="d-flex align-items-center gap-2">
+                        <i class="fa fa-umbrella-beach fa-lg text-danger mr-2"></i>
+                        <div>
+                            <strong>Tanggal ini tercatat sebagai Hari Libur pada Kalender Akademik:</strong>
+                            {{ collect($holidayEvents)->pluck('judul')->unique()->implode(', ') }}.
+                        </div>
+                    </div>
+                    <a href="{{ route('kalender-akademik.index', ['bulan' => substr((string) $tanggal, 0, 7)]) }}"
+                        class="btn btn-sm btn-outline-danger font-weight-semibold" style="border-radius: 8px;">
+                        <i class="fa fa-calendar mr-1"></i> Lihat Kalender
+                    </a>
+                </div>
+            @endif
+
             <form method="POST" action="{{ route($presensiRoutePrefix.'.bulk.store') }}" id="bulkAttendanceForm">
                 @csrf
                 <input type="hidden" name="kelas_id" value="{{ $selectedKelas->sqid }}">

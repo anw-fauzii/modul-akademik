@@ -9,6 +9,7 @@ use App\Models\Admin\Penilaian\PenilaianFinalisasi;
 use App\Models\Admin\Penilaian\PeriodeTp;
 use App\Models\Admin\Presensi\PresensiSiswa;
 use App\Models\User;
+use App\Services\Admin\Informasi\KalenderAkademikService;
 use App\Services\Admin\Penilaian\PenilaianFinalisasiService;
 use App\Services\Admin\UnitScopeService;
 use Carbon\Carbon;
@@ -20,9 +21,11 @@ use Illuminate\Support\Facades\DB;
 class PresensiSiswaService
 {
     public function __construct(
-        protected ?PenilaianFinalisasiService $finalisasiService = null
+        protected ?PenilaianFinalisasiService $finalisasiService = null,
+        protected ?KalenderAkademikService $kalenderService = null
     ) {
         $this->finalisasiService ??= new PenilaianFinalisasiService;
+        $this->kalenderService ??= new KalenderAkademikService;
     }
 
     /**
@@ -234,12 +237,22 @@ class PresensiSiswaService
             }
         }
 
+        $dateCarbon = Carbon::createFromFormat('Y-m-d', $normalizedDate);
+        $holidayMap = $this->kalenderService->loadHolidayDatesMapForRange(
+            $dateCarbon,
+            $dateCarbon,
+            null,
+            $selectedKelas?->akademik_master_sekolah_id,
+            $selectedKelas?->jenjang_kelas
+        );
+
         return [
             'kelasOptions' => $kelasOptions,
             'selectedKelas' => $selectedKelas,
             'selectedKelasId' => $selectedKelas?->id ?? ($kelasId ?? 0),
             'tanggal' => $normalizedDate,
-            'tanggalLabel' => Carbon::createFromFormat('Y-m-d', $normalizedDate)->translatedFormat('l, d F Y'),
+            'tanggalLabel' => $dateCarbon->translatedFormat('l, d F Y'),
+            'holidayEvents' => $holidayMap[$normalizedDate] ?? [],
             'rows' => $rows,
             'existingCount' => $existingCount,
             'statusOptions' => PresensiSiswa::STATUS_OPTIONS,
@@ -372,10 +385,17 @@ class PresensiSiswaService
                 || $rawBulan !== ''
                 || $includeWeekend);
 
-        $period = $this->resolveRekapPeriod($rawBulan);
         $scoped = $this->resolveScopedOptions($scopedKelasOptions);
         $tahunAjaranOptions = $scoped['tahunAjaranOptions'];
         $allKelasOptions = $scoped['allKelasOptions'];
+        $targetKelasForHoliday = $kelasId > 0
+            ? $this->resolveSelectedKelas($kelasId, $allKelasOptions, ! $scoped['isScoped'])
+            : null;
+        $period = $this->resolveRekapPeriod(
+            $rawBulan,
+            $targetKelasForHoliday?->akademik_master_sekolah_id,
+            $targetKelasForHoliday?->jenjang_kelas
+        );
         $tahunAjaranId = $this->resolveDefaultTahunAjaranId(
             $filters,
             $kelasId,
@@ -606,6 +626,13 @@ class PresensiSiswaService
         $monthDate = Carbon::createFromFormat('Y-m', $bulan)->startOfMonth();
         $monthEnd = (clone $monthDate)->endOfMonth();
         $todayString = now()->format('Y-m-d');
+        $holidayMap = $this->kalenderService->loadHolidayDatesMapForRange(
+            $monthDate,
+            $monthEnd,
+            null,
+            $kelas?->akademik_master_sekolah_id,
+            $kelas?->jenjang_kelas
+        );
 
         $days = [];
         foreach (CarbonPeriod::create($monthDate, $monthEnd) as $date) {
@@ -613,13 +640,22 @@ class PresensiSiswaService
                 continue;
             }
 
+            $dateStr = $date->format('Y-m-d');
+            $dayHolidays = $holidayMap[$dateStr] ?? [];
+            $isHoliday = $dayHolidays !== [];
+            $holidayTitle = $isHoliday
+                ? implode(', ', array_values(array_unique(array_column($dayHolidays, 'judul'))))
+                : null;
+
             $days[] = [
                 'day' => (int) $date->format('j'),
                 'label' => $date->format('d'),
                 'day_name' => $date->translatedFormat('D'),
-                'date' => $date->format('Y-m-d'),
+                'date' => $dateStr,
                 'is_weekend' => false,
-                'is_today' => $date->format('Y-m-d') === $todayString,
+                'is_today' => $dateStr === $todayString,
+                'is_holiday' => $isHoliday,
+                'holiday_title' => $holidayTitle,
             ];
         }
 
@@ -925,18 +961,26 @@ class PresensiSiswaService
      *
      * @return array<string, mixed>
      */
-    private function resolveRekapPeriod(string $rawBulan): array
+    private function resolveRekapPeriod(string $rawBulan, ?int $sekolahId = null, ?string $jenjang = null): array
     {
         $bulan = $this->resolveMonth($rawBulan);
         $start = Carbon::createFromFormat('Y-m', $bulan)->startOfMonth();
         $end = (clone $start)->endOfMonth();
+        $holidayMap = $this->kalenderService->loadHolidayDatesMapForRange($start, $end, null, $sekolahId, $jenjang);
+        $holidayWeekdaysCount = 0;
+        foreach (array_keys($holidayMap) as $ymd) {
+            if (Carbon::createFromFormat('Y-m-d', $ymd)->isWeekday()) {
+                $holidayWeekdaysCount++;
+            }
+        }
 
         return [
             'start_date' => $start->format('Y-m-d'),
             'end_date' => $end->format('Y-m-d'),
             'bulan' => $bulan,
             'label' => $start->translatedFormat('F Y'),
-            'weekdays_count' => $this->countWeekdaysBetween($start, $end),
+            'weekdays_count' => $this->countWeekdaysBetween($start, $end, $holidayMap),
+            'holiday_days_count' => $holidayWeekdaysCount,
         ];
     }
 
@@ -954,16 +998,12 @@ class PresensiSiswaService
         }
     }
 
-    private function countWeekdaysBetween(Carbon $start, Carbon $end): int
+    /**
+     * @param  array<string, mixed>  $holidayMap
+     */
+    private function countWeekdaysBetween(Carbon $start, Carbon $end, array $holidayMap = []): int
     {
-        $count = 0;
-        foreach (CarbonPeriod::create($start, $end) as $date) {
-            if ($date->isWeekday()) {
-                $count++;
-            }
-        }
-
-        return $count;
+        return $this->kalenderService->countEffectiveWeekdaysBetween($start, $end, $holidayMap);
     }
 
     private function resolveSelectedKelas(
@@ -1248,9 +1288,26 @@ class PresensiSiswaService
             'jumlah_kelas' => $selectedKelas ? 1 : $targetKelasOptions->count(),
         ], $this->emptyAttendanceCounts());
 
+        $monthKeys = $this->resolveAcademicMonthKeys($selectedNamaTahunAjaran, $selectedSemester);
+        $annualHolidayMap = [];
+        if ($monthKeys !== []) {
+            $sortedMonthKeys = $monthKeys;
+            sort($sortedMonthKeys);
+            $rangeStart = Carbon::createFromFormat('Y-m', $sortedMonthKeys[0])->startOfMonth();
+            $rangeEnd = Carbon::createFromFormat('Y-m', $sortedMonthKeys[count($sortedMonthKeys) - 1])->endOfMonth();
+            $scopeKelas = $selectedKelas ?? ($targetKelasOptions->count() === 1 ? $targetKelasOptions->first() : null);
+            $annualHolidayMap = $this->kalenderService->loadHolidayDatesMapForRange(
+                $rangeStart,
+                $rangeEnd,
+                null,
+                $scopeKelas?->akademik_master_sekolah_id,
+                $scopeKelas?->jenjang_kelas
+            );
+        }
+
         $monthBuckets = [];
-        foreach ($this->resolveAcademicMonthKeys($selectedNamaTahunAjaran, $selectedSemester) as $ym) {
-            $monthBuckets[$ym] = $this->buildEmptyAnnualMonthBucket($ym, $includeWeekend);
+        foreach ($monthKeys as $ym) {
+            $monthBuckets[$ym] = $this->buildEmptyAnnualMonthBucket($ym, $includeWeekend, $annualHolidayMap);
         }
 
         $classBuckets = [];
@@ -1312,7 +1369,7 @@ class PresensiSiswaService
 
             $ym = $tanggal->format('Y-m');
             if (! isset($monthBuckets[$ym])) {
-                $monthBuckets[$ym] = $this->buildEmptyAnnualMonthBucket($ym, $includeWeekend);
+                $monthBuckets[$ym] = $this->buildEmptyAnnualMonthBucket($ym, $includeWeekend, $annualHolidayMap);
             }
             $this->accumulateRecordIntoCounts($monthBuckets[$ym]['counts'], $record);
 
@@ -1430,7 +1487,11 @@ class PresensiSiswaService
      *
      * @return array<string, mixed>
      */
-    private function buildEmptyAnnualMonthBucket(string $ym, bool $includeWeekend): array
+    /**
+     * @param  array<string, mixed>  $holidayMap
+     * @return array<string, mixed>
+     */
+    private function buildEmptyAnnualMonthBucket(string $ym, bool $includeWeekend, array $holidayMap = []): array
     {
         $start = Carbon::createFromFormat('Y-m', $ym)->startOfMonth();
         $end = (clone $start)->endOfMonth();
@@ -1439,7 +1500,7 @@ class PresensiSiswaService
             'bulan' => $ym,
             'label' => $start->translatedFormat('F Y'),
             'short_label' => $start->translatedFormat('M'),
-            'weekdays_count' => $includeWeekend ? $start->daysInMonth : $this->countWeekdaysBetween($start, $end),
+            'weekdays_count' => $this->kalenderService->countEffectiveWeekdaysBetween($start, $end, $holidayMap, $includeWeekend),
             'counts' => $this->emptyAttendanceCounts(),
         ];
     }

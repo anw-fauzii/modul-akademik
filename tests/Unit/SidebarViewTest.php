@@ -55,7 +55,7 @@ class SidebarViewTest extends TestCase
     #[TestWith(['/data-master/target-capaian', 'master-t2q'])]
     #[TestWith(['/data-master/bank-komentar', 'master-t2q'])]
     #[TestWith(['/data-pelengkap/pekerjaan', 'data-pelengkap'])]
-    #[TestWith(['/informasi/agenda-sekolah', 'agenda-sekolah'])]
+    #[TestWith(['/informasi/kalender-akademik', 'kalender-akademik'])]
     #[TestWith(['/informasi/pengumuman', 'pengumuman'])]
     #[TestWith(['/pelajaran/kelompok-pelajaran', 'pelajaran'])]
     #[TestWith(['/pelajaran/mata-pelajaran', 'pelajaran'])]
@@ -100,9 +100,9 @@ class SidebarViewTest extends TestCase
             $xpath,
             '//nav//button[@data-sidebar-toggle="submenu-data-pelengkap"]'
         );
-        $agendaLink = $this->querySingleElement(
+        $kalenderLink = $this->querySingleElement(
             $xpath,
-            sprintf('//nav//a[@href="%s"]', route('agenda-sekolah.index'))
+            sprintf('//nav//a[@href="%s"]', route('kalender-akademik.index'))
         );
         $pengumumanLink = $this->querySingleElement(
             $xpath,
@@ -138,7 +138,7 @@ class SidebarViewTest extends TestCase
         $this->assertMenuState($xpath, $masterProgramButton, $expectedActiveMenu === 'master-program', true);
         $this->assertMenuState($xpath, $masterT2qButton, $expectedActiveMenu === 'master-t2q', true);
         $this->assertMenuState($xpath, $dataPelengkapButton, $expectedActiveMenu === 'data-pelengkap', true);
-        $this->assertMenuState($xpath, $agendaLink, $expectedActiveMenu === 'agenda-sekolah', false);
+        $this->assertMenuState($xpath, $kalenderLink, $expectedActiveMenu === 'kalender-akademik', false);
         $this->assertMenuState($xpath, $pengumumanLink, $expectedActiveMenu === 'pengumuman', false);
         $this->assertMenuState($xpath, $pelajaranButton, $expectedActiveMenu === 'pelajaran', true);
         $this->assertMenuState($xpath, $tujuanPembelajaranButton, $expectedActiveMenu === 'tujuan-pembelajaran', true);

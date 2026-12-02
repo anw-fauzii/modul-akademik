@@ -13,7 +13,7 @@ use App\Models\Admin\DataMaster\Sekolah;
 use App\Models\Admin\DataMaster\Siswa;
 use App\Models\Admin\DataMaster\SiswaMutasi;
 use App\Models\Admin\DataMaster\Titimangsa;
-use App\Models\Admin\Informasi\AgendaSekolah;
+use App\Models\Admin\Informasi\KalenderAkademik;
 use App\Models\Admin\Informasi\Pengumuman;
 use App\Models\Admin\Pelajaran\JadwalPelajaran;
 use App\Models\Admin\Pelajaran\JamPelajaran;
@@ -632,7 +632,7 @@ class UnitScopeService
             return $this->matchesSekolahOrJenjang($model->akademik_master_sekolah_id, $jenjang, $allowedSekolahIds, $allowedJenjangs);
         }
 
-        if ($model instanceof AgendaSekolah) {
+        if ($model instanceof KalenderAkademik) {
             if ($model->akademik_master_sekolah_id === null && strtoupper(trim((string) $model->unit)) === 'SEMUA UNIT') {
                 return false;
             }

@@ -9,7 +9,7 @@ use App\Models\Admin\DataMaster\Karyawan;
 use App\Models\Admin\DataMaster\Kelas;
 use App\Models\Admin\DataMaster\Siswa;
 use App\Models\Admin\DataMaster\TahunAjaran;
-use App\Models\Admin\Informasi\AgendaSekolah;
+use App\Models\Admin\Informasi\KalenderAkademik;
 use App\Models\Admin\Informasi\Pengumuman;
 use App\Models\Admin\Pelajaran\JadwalPelajaran;
 use App\Models\Admin\Pelajaran\JamPelajaran;
@@ -141,7 +141,15 @@ class WaliKelasDashboardTest extends TestCase
         $jadwal->setRelation('mataPelajaran', $mapel);
         $jadwal->setRelation('guru', $wali);
 
-        $agenda = AgendaSekolah::make(['akademik_master_tahun_ajaran_id' => 1, 'nama_agenda' => 'Pekan P5 Kelas 5', 'tanggal' => '2026-11-20', 'jam' => '08:00:00', 'unit' => 'SD']);
+        $agenda = KalenderAkademik::make([
+            'akademik_master_tahun_ajaran_id' => 1,
+            'judul' => 'Pekan P5 Kelas 5',
+            'kategori' => KalenderAkademik::KATEGORI_KEGIATAN,
+            'tanggal_mulai' => '2026-11-20',
+            'tanggal_selesai' => '2026-11-20',
+            'jam' => '08:00:00',
+            'unit' => 'SD',
+        ]);
         $pengumuman = Pengumuman::make(['akademik_master_tahun_ajaran_id' => 1, 'judul' => 'Jadwal PSTS Semester 1', 'isi' => 'Pelaksanaan PSTS dimulai Senin depan.']);
 
         $userWali = $this->makeUserWithRole('Ahmad Fauzi', 'ahmad@primainsani.sch.id', 'NIPY-101', 'wali kelas');

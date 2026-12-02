@@ -18,7 +18,7 @@ use App\Models\Admin\DataPelengkap\JenjangPendidikan;
 use App\Models\Admin\DataPelengkap\Pekerjaan;
 use App\Models\Admin\DataPelengkap\Penghasilan;
 use App\Models\Admin\DataPelengkap\Transportasi;
-use App\Models\Admin\Informasi\AgendaSekolah;
+use App\Models\Admin\Informasi\KalenderAkademik;
 use App\Models\Admin\Informasi\Pengumuman;
 use App\Models\Admin\Pelajaran\JadwalPelajaran;
 use App\Models\Admin\Pelajaran\JamPelajaran;
@@ -45,7 +45,7 @@ if (! function_exists('sqidFor')) {
             'anggota-jemputan' => AnggotaJemputan::class,
             'anggota-kelas' => AnggotaKelas::class,
             'anggota-t2q' => AnggotaT2q::class,
-            'agenda-sekolah' => AgendaSekolah::class,
+            'kalender-akademik' => KalenderAkademik::class,
             'rapor.identitas.kelas' => Kelas::class,
             'rapor.nilai.kelas' => Kelas::class,
             'rapor.identitas.siswa' => AnggotaKelas::class,

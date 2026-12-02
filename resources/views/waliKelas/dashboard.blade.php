@@ -885,23 +885,27 @@
                         <div class="wk-surface-head">
                             <div>
                                 <h6 class="wk-surface-title">
-                                    <i class="fa fa-bullhorn text-danger mr-1"></i> Agenda &amp; Pengumuman
+                                    <i class="fa fa-bullhorn text-danger mr-1"></i> Kalender &amp; Pengumuman
                                 </h6>
                                 <div class="small text-muted">Tahun Ajaran {{ $activeTahunAjaran->full_label }}</div>
                             </div>
+                            <a href="{{ route('kalender-akademik.index') }}" class="btn btn-xs btn-light border font-weight-semibold"
+                                style="border-radius: 7px; font-size: 0.7rem;">
+                                Lihat Kalender
+                            </a>
                         </div>
                         <div class="p-3">
                             <div class="wk-info-subhead">
-                                <i class="fa fa-calendar-check text-success"></i> Agenda Sekolah
+                                <i class="fa fa-calendar-check text-success"></i> Kalender Akademik
                             </div>
                             @forelse ($upcomingAgendas->take(3) as $agenda)
                                 <div class="wk-list-item d-flex align-items-start justify-content-between gap-2">
                                     <div style="min-width: 0;">
                                         <div class="font-weight-semibold text-dark text-truncate" style="font-size: 0.78rem;">
-                                            {{ $agenda->nama_agenda }}
+                                            {{ $agenda->judul }}
                                         </div>
                                         <div class="small text-muted" style="font-size: 0.68rem;">
-                                            {{ $agenda->tanggal_formatted }} &bull; {{ $agenda->jam_formatted }}
+                                            {{ $agenda->tanggal_formatted }}@if ($agenda->jam_formatted !== '-') &bull; {{ $agenda->jam_formatted }} WIB @endif
                                         </div>
                                     </div>
                                     <span class="wk-pill-chip flex-shrink-0" style="background: #f1f5f9; color: #475569; font-size: 0.64rem;">
@@ -909,7 +913,7 @@
                                     </span>
                                 </div>
                             @empty
-                                <div class="text-muted small mb-2">Belum ada agenda sekolah terdekat.</div>
+                                <div class="text-muted small mb-2">Belum ada agenda kalender terdekat.</div>
                             @endforelse
 
                             <div class="wk-info-subhead mt-3 pt-2" style="border-top: 1px dashed #e2e8f0;">

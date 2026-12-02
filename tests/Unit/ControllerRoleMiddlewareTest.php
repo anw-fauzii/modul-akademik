@@ -15,6 +15,7 @@ use App\Http\Controllers\Admin\DataPelengkap\JenjangPendidikanController;
 use App\Http\Controllers\Admin\DataPelengkap\PekerjaanController;
 use App\Http\Controllers\Admin\DataPelengkap\PenghasilanController;
 use App\Http\Controllers\Admin\DataPelengkap\TransportasiController;
+use App\Http\Controllers\Admin\Informasi\KalenderAkademikController;
 use App\Http\Controllers\Admin\Pelajaran\KelompokPelajaranController;
 use App\Http\Controllers\Admin\Penilaian\FinalisasiController;
 use App\Http\Controllers\Admin\Penilaian\KenaikanKelasController;
@@ -99,6 +100,7 @@ class ControllerRoleMiddlewareTest extends TestCase
 
         $multiRoleAdminControllers = [
             FinalisasiController::class => 'role:super admin|admin unit|wali kelas|guru mapel sd|guru t2q',
+            KalenderAkademikController::class => 'role:super admin|admin unit|wali kelas|guru mapel sd|guru t2q',
             KenaikanKelasController::class => 'role:super admin|admin unit|wali kelas',
             LegerController::class => 'role:super admin|admin unit|wali kelas',
         ];

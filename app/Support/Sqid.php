@@ -24,7 +24,7 @@ use App\Models\Admin\DataPelengkap\JenjangPendidikan;
 use App\Models\Admin\DataPelengkap\Pekerjaan;
 use App\Models\Admin\DataPelengkap\Penghasilan;
 use App\Models\Admin\DataPelengkap\Transportasi;
-use App\Models\Admin\Informasi\AgendaSekolah;
+use App\Models\Admin\Informasi\KalenderAkademik;
 use App\Models\Admin\Informasi\Pengumuman;
 use App\Models\Admin\Pelajaran\JadwalPelajaran;
 use App\Models\Admin\Pelajaran\JamPelajaran;
@@ -78,7 +78,6 @@ final class Sqid
         16 => Pekerjaan::class,
         17 => Penghasilan::class,
         18 => Transportasi::class,
-        19 => AgendaSekolah::class,
         20 => Pengumuman::class,
         21 => JadwalPelajaran::class,
         22 => JamPelajaran::class,
@@ -101,6 +100,7 @@ final class Sqid
         39 => UserUnitScope::class,
         40 => User::class,
         41 => KeputusanKenaikanKelas::class,
+        42 => KalenderAkademik::class,
     ];
 
     /**

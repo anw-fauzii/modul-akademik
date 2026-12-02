@@ -836,16 +836,16 @@
                 <!-- AGENDA & PENGUMUMAN TERBARU -->
                 <div class="wk-surface mb-0">
                     <div class="wk-surface-head">
-                        <h6 class="wk-surface-title">Agenda &amp; Pengumuman</h6>
+                        <h6 class="wk-surface-title">Kalender &amp; Pengumuman</h6>
                         <div class="d-flex align-items-center" style="gap: 0.35rem;">
-                            <a href="{{ route('agenda-sekolah.index') }}" class="adm-ghost-btn">Agenda</a>
+                            <a href="{{ route('kalender-akademik.index') }}" class="adm-ghost-btn">Kalender</a>
                             <a href="{{ route('pengumuman.index') }}" class="adm-ghost-btn">Pengumuman</a>
                         </div>
                     </div>
 
                     <div class="p-3">
                         <div class="adm-info-subhead">
-                            <span><i class="fa fa-calendar-day text-primary mr-1"></i> Agenda Mendatang</span>
+                            <span><i class="fa fa-calendar-day text-primary mr-1"></i> Agenda Kalender Mendatang</span>
                             <span>{{ $upcomingAgendas->count() }} terdekat</span>
                         </div>
                         @forelse ($upcomingAgendas as $agendaItem)
@@ -853,12 +853,12 @@
                                 <div class="d-flex align-items-start justify-content-between" style="gap: 0.5rem;">
                                     <div style="min-width: 0;">
                                         <div class="font-weight-bold text-slate-800 text-truncate" style="font-size: 0.78rem;">
-                                            {{ $agendaItem->nama_agenda }}
+                                            {{ $agendaItem->judul }}
                                         </div>
                                         <div class="small text-muted" style="font-size: 0.69rem;">
                                             {{ $agendaItem->tanggal_formatted }}
                                             @if ($agendaItem->jam_formatted !== '-')
-                                                &bull; {{ $agendaItem->jam_formatted }}
+                                                &bull; {{ $agendaItem->jam_formatted }} WIB
                                             @endif
                                         </div>
                                     </div>
@@ -868,7 +868,7 @@
                                 </div>
                             </div>
                         @empty
-                            <div class="text-muted small mb-3">Belum ada agenda mendatang.</div>
+                            <div class="text-muted small mb-3">Belum ada agenda kalender mendatang.</div>
                         @endforelse
 
                         <div class="adm-info-subhead mt-3 pt-2 border-top" style="border-color: #f1f5f9 !important;">

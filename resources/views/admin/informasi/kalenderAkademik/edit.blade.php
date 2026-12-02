@@ -1,7 +1,7 @@
 @extends('layouts.appui')
 
 @section('title')
-    <title>Tambah Agenda Sekolah</title>
+    <title>Ubah Agenda Kalender Akademik - PION Yayasan Prima Insani</title>
 @endsection
 
 @section('content')
@@ -14,15 +14,15 @@
                         <i class="pe-7s-date" style="color: white;"></i>
                     </div>
                     <div>
-                        Tambah Agenda Sekolah
+                        Ubah Agenda Kalender Akademik
                         <div class="page-title-subheading">
-                            Tambahkan jadwal kegiatan atau agenda sekolah berdasarkan tahun ajaran dan unit.
+                            Perbarui jadwal kegiatan, waktu pelaksanaan, atau status hari libur sekolah.
                         </div>
                     </div>
                 </div>
 
                 <div class="page-title-actions">
-                    <a href="{{ route('agenda-sekolah.index') }}" class="btn text-white shadow-sm"
+                    <a href="{{ route('kalender-akademik.index') }}" class="btn text-white shadow-sm"
                         style="background: linear-gradient(135deg, #ea580c 0%, #d97706 100%) !important; border-radius: 8px;">
                         <i class="fa fa-reply mr-1"></i> Kembali
                     </a>
@@ -30,11 +30,12 @@
             </div>
         </div>
 
-        <div class="main-card card">
+        <div class="main-card card shadow-sm border-0" style="border-radius: 14px;">
             <div class="card-body">
-                <form method="post" action="{{ route('agenda-sekolah.store') }}" id="createForm">
+                <form method="POST" action="{{ route('kalender-akademik.update', $kalenderAkademik) }}">
                     @csrf
-                    @include('admin.informasi.agendaSekolah._form')
+                    @method('PUT')
+                    @include('admin.informasi.kalenderAkademik._form')
                 </form>
             </div>
         </div>

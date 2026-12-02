@@ -5,7 +5,6 @@ namespace App\Services\WaliKelas;
 use App\Models\Admin\DataMaster\AnggotaKelas;
 use App\Models\Admin\DataMaster\Kelas;
 use App\Models\Admin\DataMaster\TahunAjaran;
-use App\Models\Admin\Informasi\AgendaSekolah;
 use App\Models\Admin\Informasi\Pengumuman;
 use App\Models\Admin\Pelajaran\JadwalPelajaran;
 use App\Models\Admin\Pelajaran\MataPelajaran;
@@ -15,6 +14,7 @@ use App\Models\Admin\Penilaian\RekapMapel;
 use App\Models\Admin\Presensi\PresensiSiswa;
 use App\Models\Admin\TujuanPembelajaran\TujuanPembelajaran;
 use App\Models\User;
+use App\Services\Admin\Informasi\KalenderAkademikService;
 use App\Services\Admin\Penilaian\PenilaianFinalisasiService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -24,10 +24,12 @@ class WaliKelasDashboardService
 {
     public function __construct(
         protected ?WaliKelasScopeService $scopeService = null,
-        protected ?PenilaianFinalisasiService $finalisasiService = null
+        protected ?PenilaianFinalisasiService $finalisasiService = null,
+        protected ?KalenderAkademikService $kalenderService = null
     ) {
         $this->scopeService ??= new WaliKelasScopeService;
         $this->finalisasiService ??= new PenilaianFinalisasiService($this->scopeService);
+        $this->kalenderService ??= new KalenderAkademikService;
     }
 
     /**
@@ -133,9 +135,17 @@ class WaliKelasDashboardService
             : PeriodeTp::PERIODE_SEMESTER);
         $raporReadiness = $this->finalisasiService->getClassReadiness($selectedKelas, $activePeriode, $user);
 
-        $upcomingAgendas = $this->getRelevantAgendas($activeTahunAjaran->id, (string) $selectedKelas->jenjang_kelas, $today);
         $selectedSekolahId = (int) ($selectedKelas->akademik_master_sekolah_id ?? 0);
         $selectedJenjang = trim((string) ($selectedKelas->jenjang_kelas ?? ''));
+        $upcomingAgendas = $this->kalenderService->getUpcomingForDashboard(
+            $activeTahunAjaran->id,
+            $today,
+            null,
+            $selectedSekolahId > 0 ? $selectedSekolahId : null,
+            $selectedJenjang !== '' ? $selectedJenjang : null,
+            5,
+            true
+        );
         $latestPengumuman = Pengumuman::query()
             ->select(['id', 'akademik_master_tahun_ajaran_id', 'unit', 'akademik_master_sekolah_id', 'judul', 'isi', 'jenis', 'created_at'])
             ->with(['sekolah:id,kode_unit,jenjang_kelas,nama_sekolah'])
@@ -381,36 +391,6 @@ class WaliKelasDashboardService
             'total_mapel' => $mapels->count(),
             'assessed_mapel' => $assessedMapels,
         ];
-    }
-
-    private function getRelevantAgendas(int $tahunAjaranId, string $jenjangKelas, Carbon $today): EloquentCollection
-    {
-        $normalizedUnit = strtoupper(trim($jenjangKelas));
-        $allowedUnits = ['Semua Unit'];
-        if ($normalizedUnit !== '') {
-            $allowedUnits[] = $normalizedUnit;
-        }
-
-        $upcoming = AgendaSekolah::query()
-            ->forSiswa()
-            ->where('akademik_master_tahun_ajaran_id', $tahunAjaranId)
-            ->whereIn('unit', $allowedUnits)
-            ->whereDate('tanggal', '>=', $today->toDateString())
-            ->orderedChronologically()
-            ->limit(5)
-            ->get();
-
-        if ($upcoming->isNotEmpty()) {
-            return $upcoming;
-        }
-
-        return AgendaSekolah::query()
-            ->forSiswa()
-            ->where('akademik_master_tahun_ajaran_id', $tahunAjaranId)
-            ->whereIn('unit', $allowedUnits)
-            ->orderByDesc('tanggal')
-            ->limit(5)
-            ->get();
     }
 
     private function resolveDayLabel(int $dayOfWeekIso): string

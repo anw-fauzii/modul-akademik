@@ -14,7 +14,7 @@ use App\Models\Admin\DataMaster\Karyawan;
 use App\Models\Admin\DataMaster\Kelas;
 use App\Models\Admin\DataMaster\Siswa;
 use App\Models\Admin\DataMaster\TahunAjaran;
-use App\Models\Admin\Informasi\AgendaSekolah;
+use App\Models\Admin\Informasi\KalenderAkademik;
 use App\Models\Admin\Informasi\Pengumuman;
 use App\Models\Admin\Pelajaran\JadwalPelajaran;
 use App\Models\Admin\Pelajaran\JamPelajaran;
@@ -307,7 +307,15 @@ class GuruMapelSdTest extends TestCase
         $ekskul->id = 50;
         $ekskul->anggota_ekstrakurikuler_count = 14;
 
-        $agenda = AgendaSekolah::make(['akademik_master_tahun_ajaran_id' => 1, 'nama_agenda' => 'Classmeeting SD', 'tanggal' => '2026-11-25', 'jam' => '08:00:00', 'unit' => 'SD']);
+        $agenda = KalenderAkademik::make([
+            'akademik_master_tahun_ajaran_id' => 1,
+            'judul' => 'Classmeeting SD',
+            'kategori' => KalenderAkademik::KATEGORI_KEGIATAN,
+            'tanggal_mulai' => '2026-11-25',
+            'tanggal_selesai' => '2026-11-25',
+            'jam' => '08:00:00',
+            'unit' => 'SD',
+        ]);
         $pengumuman = Pengumuman::make(['akademik_master_tahun_ajaran_id' => 1, 'judul' => 'Jadwal Input Nilai TP', 'isi' => 'Input nilai paling lambat hari Jumat.']);
 
         $siswa = Siswa::make(['nis' => '20260001', 'nama_lengkap' => 'Nayla Putri', 'jenis_kelamin' => 'P']);

@@ -5,7 +5,6 @@ namespace App\Services\GuruMapel;
 use App\Models\Admin\DataMaster\AnggotaKelas;
 use App\Models\Admin\DataMaster\Ekstrakurikuler;
 use App\Models\Admin\DataMaster\Kelas;
-use App\Models\Admin\Informasi\AgendaSekolah;
 use App\Models\Admin\Informasi\Pengumuman;
 use App\Models\Admin\Pelajaran\JadwalPelajaran;
 use App\Models\Admin\Penilaian\Kkm;
@@ -14,6 +13,7 @@ use App\Models\Admin\Penilaian\PeriodeTp;
 use App\Models\Admin\Penilaian\RekapMapel;
 use App\Models\Admin\TujuanPembelajaran\TujuanPembelajaran;
 use App\Models\User;
+use App\Services\Admin\Informasi\KalenderAkademikService;
 use App\Services\WaliKelas\WaliKelasEkstrakurikulerService;
 use App\Services\WaliKelas\WaliKelasScopeService;
 use Carbon\Carbon;
@@ -23,10 +23,12 @@ class GuruMapelDashboardService
 {
     public function __construct(
         protected ?WaliKelasScopeService $scopeService = null,
-        protected ?WaliKelasEkstrakurikulerService $ekskulService = null
+        protected ?WaliKelasEkstrakurikulerService $ekskulService = null,
+        protected ?KalenderAkademikService $kalenderService = null
     ) {
         $this->scopeService ??= new WaliKelasScopeService;
         $this->ekskulService ??= new WaliKelasEkstrakurikulerService($this->scopeService);
+        $this->kalenderService ??= new KalenderAkademikService;
     }
 
     /**
@@ -259,24 +261,15 @@ class GuruMapelDashboardService
             }
         }
 
-        $upcomingAgendas = AgendaSekolah::query()
-            ->forSiswa()
-            ->where('akademik_master_tahun_ajaran_id', $activeTahunAjaran->id)
-            ->whereIn('unit', ['Semua Unit', Kkm::TARGET_UNIT])
-            ->whereDate('tanggal', '>=', $today->toDateString())
-            ->orderedChronologically()
-            ->limit(4)
-            ->get();
-
-        if ($upcomingAgendas->isEmpty()) {
-            $upcomingAgendas = AgendaSekolah::query()
-                ->forSiswa()
-                ->where('akademik_master_tahun_ajaran_id', $activeTahunAjaran->id)
-                ->whereIn('unit', ['Semua Unit', Kkm::TARGET_UNIT])
-                ->orderByDesc('tanggal')
-                ->limit(4)
-                ->get();
-        }
+        $upcomingAgendas = $this->kalenderService->getUpcomingForDashboard(
+            $activeTahunAjaran->id,
+            $today,
+            null,
+            null,
+            Kkm::TARGET_UNIT,
+            4,
+            true
+        );
 
         $taughtSekolahIds = $taughtClasses
             ->pluck('akademik_master_sekolah_id')

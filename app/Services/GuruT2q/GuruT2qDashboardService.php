@@ -5,12 +5,12 @@ namespace App\Services\GuruT2q;
 use App\Models\Admin\DataMaster\AnggotaT2q;
 use App\Models\Admin\DataMaster\Ekstrakurikuler;
 use App\Models\Admin\DataMaster\TargetCapaian;
-use App\Models\Admin\Informasi\AgendaSekolah;
 use App\Models\Admin\Informasi\Pengumuman;
 use App\Models\Admin\Penilaian\PeriodeTp;
 use App\Models\Admin\T2q\YaumiyahTahfizh;
 use App\Models\Admin\T2q\YaumiyahTahsin;
 use App\Models\User;
+use App\Services\Admin\Informasi\KalenderAkademikService;
 use App\Services\WaliKelas\WaliKelasEkstrakurikulerService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -19,10 +19,12 @@ class GuruT2qDashboardService
 {
     public function __construct(
         protected ?GuruT2qScopeService $scopeService = null,
-        protected ?WaliKelasEkstrakurikulerService $ekskulService = null
+        protected ?WaliKelasEkstrakurikulerService $ekskulService = null,
+        protected ?KalenderAkademikService $kalenderService = null
     ) {
         $this->scopeService ??= new GuruT2qScopeService;
         $this->ekskulService ??= new WaliKelasEkstrakurikulerService;
+        $this->kalenderService ??= new KalenderAkademikService;
     }
 
     /**
@@ -220,22 +222,15 @@ class GuruT2qDashboardService
             )
             : [];
 
-        $upcomingAgendas = AgendaSekolah::query()
-            ->forSiswa()
-            ->where('akademik_master_tahun_ajaran_id', $activeTahunAjaran->id)
-            ->whereDate('tanggal', '>=', $todayStr)
-            ->orderedChronologically()
-            ->limit(4)
-            ->get();
-
-        if ($upcomingAgendas->isEmpty()) {
-            $upcomingAgendas = AgendaSekolah::query()
-                ->forSiswa()
-                ->where('akademik_master_tahun_ajaran_id', $activeTahunAjaran->id)
-                ->orderByDesc('tanggal')
-                ->limit(4)
-                ->get();
-        }
+        $upcomingAgendas = $this->kalenderService->getUpcomingForDashboard(
+            $activeTahunAjaran->id,
+            $today,
+            null,
+            null,
+            null,
+            4,
+            true
+        );
 
         $t2qSekolahIds = $members
             ->map(static fn (AnggotaT2q $m): int => (int) ($m->anggotaKelas?->kelas?->akademik_master_sekolah_id ?? 0))

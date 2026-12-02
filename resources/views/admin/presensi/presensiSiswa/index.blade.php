@@ -537,13 +537,19 @@
                                             Siswa ({{ count($matrixRows) }})
                                         </th>
                                         @foreach ($matrixDays as $dayInfo)
-                                            <th class="{{ $dayInfo['is_today'] ? 'bg-orange-50 text-orange-700' : '' }}">
+                                            @php
+                                                $isDayHoliday = (bool) ($dayInfo['is_holiday'] ?? false);
+                                                $holidayTitle = $dayInfo['holiday_title'] ?? null;
+                                            @endphp
+                                            <th class="{{ $isDayHoliday ? 'bg-rose-50 text-rose-700' : ($dayInfo['is_today'] ? 'bg-orange-50 text-orange-700' : '') }}">
                                                 <a href="{{ route($presensiRoutePrefix.'.bulk', ['kelas_id' => $matrixKelas->sqid, 'tanggal' => $dayInfo['date']]) }}"
                                                     class="block rounded px-1 py-0.5 text-inherit hover:bg-orange-50 hover:text-orange-700 transition-colors"
                                                     style="text-decoration: none;"
-                                                    title="Input massal tanggal {{ $dayInfo['date'] }}">
+                                                    title="{{ $isDayHoliday ? 'Libur: '.$holidayTitle.' ('.$dayInfo['date'].')' : 'Input massal tanggal '.$dayInfo['date'] }}">
                                                     <div class="text-[11px] leading-tight">{{ $dayInfo['label'] }}</div>
-                                                    <div class="text-[9px] font-semibold opacity-75">{{ $dayInfo['day_name'] }}</div>
+                                                    <div class="text-[9px] font-semibold opacity-75">
+                                                        {{ $isDayHoliday ? 'LBR' : $dayInfo['day_name'] }}
+                                                    </div>
                                                 </a>
                                             </th>
                                         @endforeach
@@ -574,7 +580,9 @@
                                             @foreach ($matrixDays as $dayInfo)
                                                 @php
                                                     $record = $cells[$dayInfo['day']] ?? null;
-                                                    $colBg = $dayInfo['is_today'] ? 'bg-orange-50/50' : '';
+                                                    $colBg = ! empty($dayInfo['is_holiday'])
+                                                        ? 'bg-rose-50/60'
+                                                        : ($dayInfo['is_today'] ? 'bg-orange-50/50' : '');
                                                 @endphp
                                                 <td class="text-center {{ $colBg }}">
                                                     @if ($record)
