@@ -16,6 +16,7 @@ use App\Models\Admin\TujuanPembelajaran\TujuanPembelajaran;
 use App\Models\User;
 use App\Services\Admin\DataMaster\AnggotaKelasService;
 use App\Services\Admin\Penilaian\PenilaianFinalisasiService;
+use App\Services\Admin\Penilaian\RekapNilaiMatrixService;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 
@@ -25,12 +26,14 @@ class WaliKelasPerkembanganService
         protected ?WaliKelasScopeService $scopeService = null,
         protected ?AnggotaKelasService $anggotaKelasService = null,
         protected ?PenilaianFinalisasiService $finalisasiService = null,
-        protected ?RaporCatatanWaliService $catatanWaliService = null
+        protected ?RaporCatatanWaliService $catatanWaliService = null,
+        protected ?RekapNilaiMatrixService $matrixService = null
     ) {
         $this->scopeService ??= new WaliKelasScopeService;
         $this->anggotaKelasService ??= new AnggotaKelasService;
         $this->finalisasiService ??= new PenilaianFinalisasiService($this->scopeService);
         $this->catatanWaliService ??= new RaporCatatanWaliService($this->scopeService, $this->anggotaKelasService);
+        $this->matrixService ??= new RekapNilaiMatrixService;
     }
 
     /**
@@ -126,7 +129,9 @@ class WaliKelasPerkembanganService
                     'dinilai_count' => 0,
                     'tuntas_count' => 0,
                     'belum_tuntas_count' => 0,
+                    'jumlah_nilai' => null,
                     'rata_rapor' => null,
+                    'rank' => null,
                 ];
             });
 
@@ -150,7 +155,7 @@ class WaliKelasPerkembanganService
 
         $mapels = $onlyTaughtMapels
             ? $taughtMapelsByClass->get((int) $selectedKelas->id, new EloquentCollection)
-            : $this->getActiveSdMapels();
+            : $this->matrixService->getActiveSdMapels();
         $mapelIds = $mapels->pluck('id')->map(static fn ($id): int => (int) $id)->all();
         $kkmByMapel = $this->getKkmByMapel($activeTahunAjaran->id, (string) $selectedKelas->tingkatan_kelas);
         [$teachersByMapel, $userTaughtMapelIds] = $this->getTeachersByMapel(
@@ -159,32 +164,12 @@ class WaliKelasPerkembanganService
             $scope['nipy']
         );
 
-        $rekapLookup = [];
-        if ($anggotaIds !== [] && $mapelIds !== []) {
-            $rekapRows = RekapMapel::query()
-                ->select([
-                    'id',
-                    'akademik_pelajaran_mata_pelajaran_id',
-                    'anggota_kelas_id',
-                    'periode',
-                    'rata_rata_tp',
-                    'rata_rata_sumatif',
-                    'nilai_ujian',
-                    'nilai_akhir_rapor',
-                    'nilai_kkm_snapshot',
-                    'predikat_rapor',
-                    'tuntas_kkm',
-                ])
-                ->where('akademik_master_tahun_ajaran_id', $activeTahunAjaran->id)
-                ->whereIn('anggota_kelas_id', $anggotaIds)
-                ->when($onlyTaughtMapels, static fn ($q) => $q->whereIn('akademik_pelajaran_mata_pelajaran_id', $mapelIds))
-                ->where('periode', $periode)
-                ->get();
-
-            foreach ($rekapRows as $rekap) {
-                $rekapLookup["{$rekap->anggota_kelas_id}:{$rekap->akademik_pelajaran_mata_pelajaran_id}"] = $rekap;
-            }
-        }
+        $rekapLookup = $this->matrixService->loadRekapLookup(
+            (int) $activeTahunAjaran->id,
+            $anggotaIds,
+            $periode,
+            $onlyTaughtMapels ? $mapelIds : null
+        );
 
         $mapelScoreSums = [];
         $mapelScoredCounts = [];
@@ -206,55 +191,42 @@ class WaliKelasPerkembanganService
             &$totalScoredEntries,
             &$studentsWithAnyLowKkm
         ): array {
-            $cells = [];
-            $studentScores = [];
-            $tuntasCount = 0;
-            $belumTuntasCount = 0;
+            $scoreSummary = $this->matrixService->buildStudentScoreSummary($mapels, $rekapLookup, (int) $anggota->id, 2);
 
-            foreach ($mapels as $mapel) {
-                $rekap = $rekapLookup["{$anggota->id}:{$mapel->id}"] ?? null;
-                $nilaiRapor = $rekap?->nilai_akhir_rapor;
-                $tuntas = $rekap?->tuntas_kkm;
-
-                if ($nilaiRapor !== null) {
-                    $floatVal = (float) $nilaiRapor;
-                    $studentScores[] = $floatVal;
-                    $allScores[] = $floatVal;
+            foreach ($scoreSummary['cells'] as $mapelId => $cell) {
+                if ($cell['nilai'] !== null) {
+                    $allScores[] = $cell['nilai'];
                     $totalScoredEntries++;
+                    $mapelScoreSums[$mapelId] = ($mapelScoreSums[$mapelId] ?? 0.0) + $cell['nilai'];
+                    $mapelScoredCounts[$mapelId] = ($mapelScoredCounts[$mapelId] ?? 0) + 1;
 
-                    $mapelScoreSums[$mapel->id] = ($mapelScoreSums[$mapel->id] ?? 0.0) + $floatVal;
-                    $mapelScoredCounts[$mapel->id] = ($mapelScoredCounts[$mapel->id] ?? 0) + 1;
-
-                    if ($tuntas === true) {
-                        $tuntasCount++;
+                    if ($cell['tuntas'] === true) {
                         $totalTuntasEntries++;
-                        $mapelTuntasCounts[$mapel->id] = ($mapelTuntasCounts[$mapel->id] ?? 0) + 1;
-                    } elseif ($tuntas === false) {
-                        $belumTuntasCount++;
+                        $mapelTuntasCounts[$mapelId] = ($mapelTuntasCounts[$mapelId] ?? 0) + 1;
                     }
                 }
-
-                $cells[$mapel->id] = [
-                    'nilai' => $nilaiRapor,
-                    'predikat' => $rekap?->predikat_rapor,
-                    'tuntas' => $tuntas,
-                ];
             }
 
-            if ($belumTuntasCount > 0) {
+            if ($scoreSummary['belum_tuntas_count'] > 0) {
                 $studentsWithAnyLowKkm++;
             }
 
             return [
                 'anggota' => $anggota,
                 'presensi' => $presensiByAnggota[$anggota->id] ?? $this->emptyPresensiCounts(),
-                'mapel_cells' => $cells,
-                'dinilai_count' => count($studentScores),
-                'tuntas_count' => $tuntasCount,
-                'belum_tuntas_count' => $belumTuntasCount,
-                'rata_rapor' => $studentScores !== [] ? round(array_sum($studentScores) / count($studentScores), 1) : null,
+                'mapel_cells' => $scoreSummary['cells'],
+                'dinilai_count' => $scoreSummary['scored_count'],
+                'tuntas_count' => $scoreSummary['tuntas_count'],
+                'belum_tuntas_count' => $scoreSummary['belum_tuntas_count'],
+                'jumlah_nilai' => $scoreSummary['jumlah_nilai'],
+                'rata_rapor' => $scoreSummary['rata_rapor'],
+                'rank' => null,
             ];
         });
+
+        if (! $onlyTaughtMapels) {
+            $studentRows = collect($this->matrixService->assignClassRanks($studentRows->all()));
+        }
 
         $readiness = $onlyTaughtMapels
             ? null
@@ -320,7 +292,7 @@ class WaliKelasPerkembanganService
             'studentRows' => $studentRows,
             'readiness' => $readiness,
             'overviewStats' => [
-                'avg_rapor' => $allScores !== [] ? round(array_sum($allScores) / count($allScores), 1) : null,
+                'avg_rapor' => $allScores !== [] ? round(array_sum($allScores) / count($allScores), 2) : null,
                 'tuntas_rate' => $totalScoredEntries > 0 ? round(($totalTuntasEntries / $totalScoredEntries) * 100, 1) : null,
                 'scored_entries' => $totalScoredEntries,
                 'tuntas_entries' => $totalTuntasEntries,
@@ -426,7 +398,7 @@ class WaliKelasPerkembanganService
             ];
         }
 
-        $mapels = $onlyTaughtMapels ? $taughtMapels : $this->getActiveSdMapels();
+        $mapels = $onlyTaughtMapels ? $taughtMapels : $this->matrixService->getActiveSdMapels();
         $mapelIds = $mapels->pluck('id')->map(static fn ($id): int => (int) $id)->all();
         $kkmByMapel = $this->getKkmByMapel($activeTahunAjaran->id, (string) $selectedKelas->tingkatan_kelas);
         [$teachersByMapel, $userTaughtMapelIds] = $this->getTeachersByMapel(
@@ -559,29 +531,14 @@ class WaliKelasPerkembanganService
                 'dinilai_count' => count($scores),
                 'tuntas_count' => $tuntasCount,
                 'belum_tuntas_count' => $belumTuntasCount,
-                'rata_rapor' => $scores !== [] ? round(array_sum($scores) / count($scores), 1) : null,
+                'rata_rapor' => $scores !== [] ? round(array_sum($scores) / count($scores), 2) : null,
             ],
         ];
     }
 
     private function normalizePeriode(string $periodeInput): string
     {
-        return strtolower(trim($periodeInput)) === PeriodeTp::PERIODE_SEMESTER
-            ? PeriodeTp::PERIODE_SEMESTER
-            : PeriodeTp::PERIODE_MID;
-    }
-
-    /**
-     * @return EloquentCollection<int, MataPelajaran>
-     */
-    private function getActiveSdMapels(): EloquentCollection
-    {
-        return MataPelajaran::query()
-            ->select(['id', 'singkatan', 'nama_mata_pelajaran', 'sifat', 'urutan'])
-            ->where('unit', Kkm::TARGET_UNIT)
-            ->where('status', true)
-            ->ordered()
-            ->get();
+        return $this->matrixService->normalizePeriode($periodeInput);
     }
 
     /**

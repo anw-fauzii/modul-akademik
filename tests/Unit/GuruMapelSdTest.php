@@ -465,12 +465,16 @@ class GuruMapelSdTest extends TestCase
         $this->assertStringContainsString('5 Al-Fatih', $jadwalHtml);
         $this->assertStringContainsString('Lapangan', $jadwalHtml);
 
-        // Perkembangan Siswa (fokus mapel sendiri, tanpa Kesiapan Rapor / Cetak PDF Rapor)
+        // Perkembangan Siswa (fokus mapel sendiri, tanpa Kesiapan Rapor / Cetak PDF Rapor / Export Leger / Rank kelas)
         $this->assertStringContainsString('Pendidikan Jasmani', $perkembanganHtml);
         $this->assertStringContainsString('Nayla Putri', $perkembanganHtml);
         $this->assertStringNotContainsString('id="wkTabPanelKesiapan"', $perkembanganHtml);
         $this->assertStringNotContainsString('Nilai Rapor (1 Kelas)', $perkembanganHtml);
         $this->assertStringNotContainsString('Identitas (1 Kelas)', $perkembanganHtml);
+        $this->assertStringNotContainsString('Leger Excel (.xlsx)', $perkembanganHtml);
+        $this->assertStringNotContainsString('Leger PDF', $perkembanganHtml);
+        $this->assertStringNotContainsString('<span class="wk-rank-pill', $perkembanganHtml);
+        $this->assertStringNotContainsString('Peringkat kelas berdasarkan Rata-Rata NA', $perkembanganHtml);
 
         // Ekstrakurikuler Pilihan (tanpa Pramuka Wajib)
         $this->assertStringContainsString('Futsal SD', $ekskulHtml);

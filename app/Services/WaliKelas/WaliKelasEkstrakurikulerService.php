@@ -159,7 +159,7 @@ class WaliKelasEkstrakurikulerService
         $nipy = trim((string) ($user->no_induk ?? ''));
         $karyawanProfile = $nipy !== ''
             ? Karyawan::query()
-                ->select(['nipy', 'nama_lengkap', 'gelar', 'jabatan', 'unit'])
+                ->select(['nipy', 'nama_lengkap', 'gelar', 'jabatan', 'akademik_master_sekolah_id'])
                 ->where('nipy', $nipy)
                 ->first()
             : null;

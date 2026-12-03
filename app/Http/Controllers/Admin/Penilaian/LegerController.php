@@ -7,7 +7,9 @@ use App\Http\Controllers\Controller;
 use App\Models\Admin\DataMaster\Kelas;
 use App\Models\Admin\Penilaian\PeriodeTp;
 use App\Services\Admin\Penilaian\LegerNilaiService;
+use App\Support\Sqid;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
@@ -24,9 +26,9 @@ class LegerController extends Controller
     }
 
     /**
-     * Menampilkan halaman preview Leger Nilai & Rekap Rapor untuk Admin maupun Wali Kelas.
+     * Menampilkan halaman preview Leger Nilai & Rekap Rapor untuk Admin (dan mengarahkan Wali Kelas ke Perkembangan Siswa).
      */
-    public function index(Request $request): View
+    public function index(Request $request): View|RedirectResponse
     {
         Gate::forUser($request->user())->authorize('viewAny', Kelas::class);
 
@@ -35,27 +37,26 @@ class LegerController extends Controller
         $requestedKelasId = $request->integer('kelas_id') ?: null;
         $periode = $request->string('periode', PeriodeTp::PERIODE_MID)->toString();
 
+        if ($isWaliRoute) {
+            $redirectParams = Sqid::encodeQueryParams(array_filter([
+                'kelas_id' => $requestedKelasId,
+                'periode' => $request->filled('periode') ? $this->service->normalizePeriode($periode) : null,
+            ], static fn (mixed $value): bool => $value !== null && $value !== ''));
+
+            return redirect()->route('wali-kelas.perkembangan-siswa.index', $redirectParams);
+        }
+
         $payload = $this->service->getWorkspaceData(
             $request->user(),
             $requestedTaId,
             $requestedKelasId,
             $periode,
-            $isWaliRoute
+            false
         );
-
-        if (! ($payload['isEligible'] ?? true) && $isWaliRoute) {
-            return view('waliKelas.penilaian.ineligible', [
-                'ineligibleReason' => $payload['ineligibleReason'] ?? null,
-                'nipy' => $request->user()?->no_induk,
-                'activeTahunAjaran' => $payload['selectedTahunAjaran'] ?? null,
-                'pageTitle' => 'Leger Nilai & Rekap Rapor',
-                'heroTitle' => 'Leger Nilai & Rekap Rapor',
-            ]);
-        }
 
         return view('admin.penilaian.leger.index', [
             ...$payload,
-            'routePrefix' => $isWaliRoute ? 'wali-kelas.leger' : 'penilaian-leger',
+            'routePrefix' => 'penilaian-leger',
         ]);
     }
 

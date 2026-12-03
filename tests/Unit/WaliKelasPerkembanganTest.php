@@ -161,7 +161,9 @@ class WaliKelasPerkembanganTest extends TestCase
                         'dinilai_count' => 2,
                         'tuntas_count' => 1,
                         'belum_tuntas_count' => 1,
+                        'jumlah_nilai' => 156.0,
                         'rata_rapor' => 78.0,
+                        'rank' => 1,
                     ],
                 ]),
                 'overviewStats' => [
@@ -269,6 +271,12 @@ class WaliKelasPerkembanganTest extends TestCase
         $this->assertStringContainsString('Cetak Nilai Rapor (PDF)', $indexHtml);
         $this->assertStringContainsString(route('wali-kelas.rapor.identitas.siswa', sqidFor('wali-kelas.rapor.identitas.siswa', 301)), $indexHtml);
         $this->assertStringContainsString(route('wali-kelas.rapor.nilai.siswa', ['anggota_kelas' => sqidFor('wali-kelas.rapor.nilai.siswa', 301), 'periode' => 'mid']), $indexHtml);
+        $this->assertStringContainsString('Leger Excel (.xlsx)', $indexHtml);
+        $this->assertStringContainsString('Leger PDF', $indexHtml);
+        $this->assertStringContainsString(route('wali-kelas.leger.export-excel', ['kelas' => sqidFor('wali-kelas.leger.export-excel', 11), 'periode' => 'mid']), $indexHtml);
+        $this->assertStringContainsString(route('wali-kelas.leger.export-pdf', ['kelas' => sqidFor('wali-kelas.leger.export-pdf', 11), 'periode' => 'mid']), $indexHtml);
+        $this->assertStringContainsString('#1', $indexHtml);
+        $this->assertStringContainsString('78.00', $indexHtml);
 
         // Detail menampilkan progres seluruh mapel + deskripsi + TP
         $this->assertStringContainsString('Ahmad Fauzi', $showHtml);

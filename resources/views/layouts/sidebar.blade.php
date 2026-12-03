@@ -313,7 +313,6 @@
                 $isWaliPerkembanganActive = request()->routeIs('wali-kelas.perkembangan-siswa.*');
                 $isWaliCatatanActive = request()->routeIs('wali-kelas.catatan-rapor.*');
                 $isWaliKenaikanActive = request()->routeIs('wali-kelas.kenaikan-kelas.*');
-                $isWaliLegerActive = request()->routeIs('wali-kelas.leger.*');
                 $isWaliPresensiActive = request()->routeIs('wali-kelas.presensi-siswa.*');
                 $isWaliPenilaianActive = request()->routeIs('wali-kelas.penilaian-tp.*', 'wali-kelas.penilaian-rekap.*');
                 $isWaliEkskulActive = request()->routeIs('wali-kelas.ekstrakurikuler.*');
@@ -585,12 +584,6 @@
                                 'route' => 'wali-kelas.kenaikan-kelas.index',
                                 'active' => $isWaliKenaikanActive,
                                 'icon' => 'M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z',
-                            ],
-                            [
-                                'label' => 'Leger & Rekap Rapor',
-                                'route' => 'wali-kelas.leger.index',
-                                'active' => $isWaliLegerActive,
-                                'icon' => 'M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z',
                             ],
                         ],
                     ],

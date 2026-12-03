@@ -131,7 +131,7 @@
                         <span class="wk-kpi-dot" style="background: #ea580c;"></span> Rata-Rata NA Rapor
                     </div>
                     <div class="wk-kpi-value" style="color: #c2410c;">
-                        {{ $summary['rata_rapor'] !== null ? number_format((float) $summary['rata_rapor'], 1) : '-' }}
+                        {{ $summary['rata_rapor'] !== null ? number_format((float) $summary['rata_rapor'], 2) : '-' }}
                     </div>
                     <div class="wk-kpi-sub">
                         {{ $summary['dinilai_count'] }} dari {{ $summary['total_mapel'] }} mapel dinilai

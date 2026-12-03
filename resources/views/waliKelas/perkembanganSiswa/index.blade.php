@@ -562,13 +562,65 @@
 
             .wk-rata-pill {
                 display: inline-block;
-                min-width: 44px;
+                min-width: 48px;
                 padding: 0.22rem 0.48rem;
                 border-radius: 8px;
                 background: #f1f5f9;
                 color: #0f172a;
-                font-size: 0.8rem;
+                font-size: 0.79rem;
                 font-weight: 800;
+            }
+
+            .wk-rank-pill {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                min-width: 30px;
+                padding: 0.18rem 0.48rem;
+                border-radius: 999px;
+                font-size: 0.72rem;
+                font-weight: 800;
+                white-space: nowrap;
+            }
+
+            .wk-rank-pill.is-top {
+                background: #fef3c7;
+                color: #b45309;
+                border: 1px solid #fde68a;
+            }
+
+            .wk-rank-pill.is-default {
+                background: #f1f5f9;
+                color: #475569;
+                border: 1px solid #e2e8f0;
+            }
+
+            .wk-btn-leger-excel {
+                background: #ecfdf5 !important;
+                color: #047857 !important;
+                border: 1px solid #a7f3d0 !important;
+                border-radius: 8px;
+                font-size: 0.74rem;
+                transition: all 0.15s ease;
+            }
+
+            .wk-btn-leger-excel:hover {
+                background: #d1fae5 !important;
+                border-color: #6ee7b7 !important;
+            }
+
+            .wk-btn-leger-pdf {
+                background: #fff7ed !important;
+                color: #c2410c !important;
+                border: 1px solid #fed7aa !important;
+                border-radius: 8px;
+                font-size: 0.74rem;
+                transition: all 0.15s ease;
+            }
+
+            .wk-btn-leger-pdf:hover {
+                background: #ffedd5 !important;
+                border-color: #fdba74 !important;
             }
 
             /* Sticky Kolom Kiri (No & Siswa) + Kolom Kanan (Aksi) */
@@ -768,7 +820,7 @@
                             <span class="wk-kpi-dot" style="background: #ea580c;"></span> {{ $isGuruMapelScope ? 'Rata-Rata Nilai Mapel' : 'Rata-Rata Nilai Kelas' }}
                         </div>
                         <div class="wk-kpi-value" style="color: #c2410c;">
-                            {{ $overviewStats['avg_rapor'] !== null ? number_format((float) $overviewStats['avg_rapor'], 1) : '-' }}
+                            {{ $overviewStats['avg_rapor'] !== null ? number_format((float) $overviewStats['avg_rapor'], 2) : '-' }}
                         </div>
                         <div class="wk-kpi-sub">
                             {{ $isSd ? ($isMid ? 'Periode Mid Semester' : 'Periode Semester') : 'Khusus presensi & biodata' }}
@@ -914,7 +966,7 @@
                             </h6>
                             <div class="small text-muted">
                                 @if ($canPrintRapor)
-                                    Klik nama siswa atau tombol <strong>Detail</strong> untuk melihat perkembangan lengkap, atau cetak PDF Identitas &amp; Nilai Rapor terpisah.
+                                    Klik nama siswa atau tombol <strong>Detail</strong> untuk melihat perkembangan lengkap, unduh Leger Excel/PDF, atau cetak Identitas &amp; Nilai Rapor.
                                 @else
                                     Klik nama siswa atau tombol <strong>Detail</strong> untuk melihat capaian mapel yang Anda ampu serta ringkasan kehadirannya.
                                 @endif
@@ -922,6 +974,14 @@
                         </div>
                         @if ($canPrintRapor && $students->isNotEmpty())
                             <div class="d-flex flex-wrap align-items-center" style="gap: 0.45rem;">
+                                <a href="{{ route('wali-kelas.leger.export-excel', ['kelas' => $selectedKelas, 'periode' => $periode]) }}"
+                                    class="btn btn-sm font-weight-semibold wk-btn-leger-excel">
+                                    <i class="fa fa-file-excel mr-1"></i> Leger Excel (.xlsx)
+                                </a>
+                                <a href="{{ route('wali-kelas.leger.export-pdf', ['kelas' => $selectedKelas, 'periode' => $periode]) }}" target="_blank" rel="noopener"
+                                    class="btn btn-sm font-weight-semibold wk-btn-leger-pdf">
+                                    <i class="fa fa-table mr-1"></i> Leger PDF
+                                </a>
                                 <a href="{{ route('wali-kelas.rapor.identitas.kelas', $selectedKelas) }}" target="_blank"
                                     class="btn btn-sm btn-outline-primary font-weight-semibold"
                                     style="border-radius: 8px; font-size: 0.74rem;">
@@ -1028,6 +1088,9 @@
                                             @endforeach
                                             <th class="text-center" data-searchable="false">Ketuntasan</th>
                                             <th class="text-center" data-searchable="false">Rata NA</th>
+                                            @if (! $isGuruMapelScope)
+                                                <th class="text-center" data-searchable="false" title="Peringkat kelas berdasarkan Rata-Rata NA &amp; Jumlah Nilai">Rank</th>
+                                            @endif
                                         @endif
                                         <th class="text-center" style="text-align: center;" data-orderable="false" data-searchable="false">Aksi</th>
                                     </tr>
@@ -1047,6 +1110,7 @@
                                             $tuntasCnt = (int) ($row['tuntas_count'] ?? 0);
                                             $belumTuntasCnt = (int) ($row['belum_tuntas_count'] ?? 0);
                                             $tuntasOrder = $dinilaiCnt > 0 ? round(($tuntasCnt / $dinilaiCnt) * 100, 2) : -1;
+                                            $rankVal = $row['rank'] ?? null;
                                         @endphp
                                         <tr data-needs-attention="{{ $needsAttention ? '1' : '0' }}"
                                             data-low-attendance="{{ $lowAttendance ? '1' : '0' }}">
@@ -1115,11 +1179,22 @@
                                                 </td>
                                                 <td class="text-center" data-order="{{ $row['rata_rapor'] !== null ? $row['rata_rapor'] : -1 }}">
                                                     @if ($row['rata_rapor'] !== null)
-                                                        <span class="wk-rata-pill">{{ number_format((float) $row['rata_rapor'], 1) }}</span>
+                                                        <span class="wk-rata-pill">{{ number_format((float) $row['rata_rapor'], 2) }}</span>
                                                     @else
                                                         <span class="wk-score-empty">&mdash;</span>
                                                     @endif
                                                 </td>
+                                                @if (! $isGuruMapelScope)
+                                                    <td class="text-center" data-order="{{ $rankVal !== null ? $rankVal : 999999 }}">
+                                                        @if ($rankVal !== null)
+                                                            <span class="wk-rank-pill {{ (int) $rankVal <= 3 ? 'is-top' : 'is-default' }}">
+                                                                #{{ $rankVal }}
+                                                            </span>
+                                                        @else
+                                                            <span class="wk-score-empty">&mdash;</span>
+                                                        @endif
+                                                    </td>
+                                                @endif
                                             @endif
                                             <td class="text-center">
                                                 @if ($canPrintRapor)

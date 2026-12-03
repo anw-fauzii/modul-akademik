@@ -15,14 +15,17 @@ use App\Models\Admin\DataMaster\UserUnitScope;
 use App\Models\Admin\Pelajaran\MataPelajaran;
 use App\Models\Admin\Penilaian\KeputusanKenaikanKelas;
 use App\Models\Admin\Penilaian\PeriodeTp;
+use App\Models\Admin\Penilaian\RekapMapel;
 use App\Models\User;
 use App\Services\Admin\Penilaian\LegerNilaiService;
+use App\Services\Admin\Penilaian\RekapNilaiMatrixService;
 use App\Services\WaliKelas\WaliKelasScopeService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Pivot;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Facade;
@@ -411,11 +414,81 @@ class LegerNilaiTest extends TestCase
 
         $this->assertStringContainsString(route('penilaian-leger.index'), $superSidebarHtml);
         $this->assertStringContainsString(route('penilaian-leger.index'), $adminUnitSidebarHtml);
-        $this->assertStringContainsString(route('wali-kelas.leger.index'), $waliSidebarHtml);
+        $this->assertStringNotContainsString('/wali-kelas/leger', $waliSidebarHtml);
+        $this->assertStringContainsString(route('wali-kelas.perkembangan-siswa.index'), $waliSidebarHtml);
         $this->assertStringNotContainsString('/penilaian/leger', $mapelSidebarHtml);
         $this->assertStringNotContainsString('/wali-kelas/leger', $mapelSidebarHtml);
         $this->assertStringNotContainsString('/penilaian/leger', $t2qSidebarHtml);
         $this->assertStringNotContainsString('/wali-kelas/leger', $t2qSidebarHtml);
+    }
+
+    public function test_wali_kelas_leger_route_redirects_to_perkembangan_siswa_and_shared_matrix_ranks_correctly(): void
+    {
+        $this->seedEmptyPermissionsCache();
+        $wali = $this->makeUserWithRole(31, 'Sari Wali', 'wali kelas', 'NIPY-001');
+
+        $mockService = $this->createMock(LegerNilaiService::class);
+        $mockService->expects($this->never())->method('getWorkspaceData');
+        $mockService->expects($this->once())
+            ->method('normalizePeriode')
+            ->with('semester')
+            ->willReturn(PeriodeTp::PERIODE_SEMESTER);
+
+        Auth::shouldUse('web');
+        Auth::setUser($wali);
+        $req = Request::create('/wali-kelas/leger?kelas_id=101&periode=semester', 'GET');
+        $req->setUserResolver(static fn (): User => $wali);
+        $req->setRouteResolver(fn () => app('router')->getRoutes()->match($req));
+
+        $controller = new LegerController($mockService);
+        $response = $controller->index($req);
+        Auth::logout();
+
+        $this->assertInstanceOf(RedirectResponse::class, $response);
+        $expectedTarget = route('wali-kelas.perkembangan-siswa.index', [
+            'kelas_id' => sqidParam('kelas_id', 101),
+            'periode' => PeriodeTp::PERIODE_SEMESTER,
+        ]);
+        $this->assertSame($expectedTarget, $response->getTargetUrl());
+
+        // Verifikasi RekapNilaiMatrixService menghitung rata_rapor 2 desimal & ranking tie-safe bersama
+        $matrixService = new RekapNilaiMatrixService;
+        $mp1 = MataPelajaran::make(['singkatan' => 'MTK']);
+        $mp1->id = 1;
+        $mp2 = MataPelajaran::make(['singkatan' => 'BIN']);
+        $mp2->id = 2;
+        $mp3 = MataPelajaran::make(['singkatan' => 'IPA']);
+        $mp3->id = 3;
+
+        $rekapLookup = [
+            '501:1' => RekapMapel::make(['nilai_akhir_rapor' => 90, 'predikat_rapor' => 'A', 'tuntas_kkm' => true]),
+            '501:2' => RekapMapel::make(['nilai_akhir_rapor' => 89, 'predikat_rapor' => 'B', 'tuntas_kkm' => true]),
+            '501:3' => RekapMapel::make(['nilai_akhir_rapor' => 87, 'predikat_rapor' => 'B', 'tuntas_kkm' => true]),
+            '502:1' => RekapMapel::make(['nilai_akhir_rapor' => 90, 'predikat_rapor' => 'A', 'tuntas_kkm' => true]),
+            '502:2' => RekapMapel::make(['nilai_akhir_rapor' => 87.33, 'predikat_rapor' => 'B', 'tuntas_kkm' => true]),
+        ];
+
+        $sum1 = $matrixService->buildStudentScoreSummary([$mp1, $mp2, $mp3], $rekapLookup, 501, 2);
+        $sum2 = $matrixService->buildStudentScoreSummary([$mp1, $mp2, $mp3], $rekapLookup, 502, 2);
+        $sum3 = $matrixService->buildStudentScoreSummary([$mp1, $mp2, $mp3], $rekapLookup, 503, 2);
+
+        $this->assertSame(88.67, $sum1['rata_rapor']);
+        $this->assertSame(266.0, $sum1['jumlah_nilai']);
+        $this->assertSame(88.67, $sum2['rata_rapor']);
+        $this->assertNull($sum3['rata_rapor']);
+
+        $ranked = $matrixService->assignClassRanks([
+            ['rata_rapor' => $sum2['rata_rapor'], 'jumlah_nilai' => $sum2['jumlah_nilai']],
+            ['rata_rapor' => $sum1['rata_rapor'], 'jumlah_nilai' => $sum1['jumlah_nilai']],
+            ['rata_rapor' => $sum1['rata_rapor'], 'jumlah_nilai' => $sum1['jumlah_nilai']],
+            ['rata_rapor' => $sum3['rata_rapor'], 'jumlah_nilai' => $sum3['jumlah_nilai']],
+        ]);
+
+        // Siswa dengan rata sama (88.67) tetapi jumlah lebih tinggi (266 > 177.3) unggul Rank #1 tie, urutan berikutnya Rank #3
+        $this->assertSame(3, $ranked[0]['rank']);
+        $this->assertSame(1, $ranked[1]['rank']);
+        $this->assertSame(1, $ranked[2]['rank']);
+        $this->assertNull($ranked[3]['rank']);
     }
 
     public function test_wali_kelas_workspace_invokes_real_resolve_scope_context_signature_without_type_error(): void

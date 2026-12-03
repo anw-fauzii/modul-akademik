@@ -6,11 +6,9 @@ use App\Models\Admin\DataMaster\AnggotaEkstrakurikuler;
 use App\Models\Admin\DataMaster\AnggotaT2q;
 use App\Models\Admin\DataMaster\Kelas;
 use App\Models\Admin\DataMaster\TahunAjaran;
-use App\Models\Admin\Pelajaran\MataPelajaran;
 use App\Models\Admin\Penilaian\KeputusanKenaikanKelas;
 use App\Models\Admin\Penilaian\Kkm;
 use App\Models\Admin\Penilaian\PeriodeTp;
-use App\Models\Admin\Penilaian\RekapMapel;
 use App\Models\Admin\Presensi\PresensiSiswa;
 use App\Models\User;
 use App\Services\Admin\DataMaster\AnggotaKelasService;
@@ -33,7 +31,8 @@ class LegerNilaiService
         protected ?SekolahService $sekolahService = null,
         protected ?TitimangsaService $titimangsaService = null,
         protected ?T2qRaporResolverService $t2qRaporResolver = null,
-        protected ?KenaikanKelasService $kenaikanKelasService = null
+        protected ?KenaikanKelasService $kenaikanKelasService = null,
+        protected ?RekapNilaiMatrixService $matrixService = null
     ) {
         $this->unitScopeService ??= app(UnitScopeService::class);
         $this->waliScopeService ??= new WaliKelasScopeService;
@@ -46,13 +45,12 @@ class LegerNilaiService
             $this->waliScopeService,
             $this->anggotaKelasService
         );
+        $this->matrixService ??= new RekapNilaiMatrixService;
     }
 
     public function normalizePeriode(mixed $value): string
     {
-        return strtolower(trim((string) $value)) === PeriodeTp::PERIODE_SEMESTER
-            ? PeriodeTp::PERIODE_SEMESTER
-            : PeriodeTp::PERIODE_MID;
+        return $this->matrixService->normalizePeriode($value);
     }
 
     /**
@@ -198,13 +196,7 @@ class LegerNilaiService
         $anggotaIds = $students->pluck('id')->map(static fn ($id): int => (int) $id)->values()->all();
 
         $mapels = $isSd
-            ? MataPelajaran::query()
-                ->select(['id', 'akademik_pelajaran_kelompok_pelajaran_id', 'singkatan', 'nama_mata_pelajaran', 'sifat', 'urutan'])
-                ->with(['kelompokPelajaran:id,kode,kelompok,urutan'])
-                ->where('unit', Kkm::TARGET_UNIT)
-                ->where('status', true)
-                ->ordered()
-                ->get()
+            ? $this->matrixService->getActiveSdMapels(true)
             : new EloquentCollection;
 
         $rekapLookup = [];
@@ -213,24 +205,11 @@ class LegerNilaiService
 
         if ($anggotaIds !== []) {
             if ($isSd && $mapels->isNotEmpty()) {
-                $rekapRows = RekapMapel::query()
-                    ->select([
-                        'id',
-                        'akademik_pelajaran_mata_pelajaran_id',
-                        'anggota_kelas_id',
-                        'nilai_akhir_rapor',
-                        'predikat_rapor',
-                        'tuntas_kkm',
-                    ])
-                    ->where('akademik_master_tahun_ajaran_id', $kelas->akademik_master_tahun_ajaran_id)
-                    ->whereIn('anggota_kelas_id', $anggotaIds)
-                    ->where('periode', $periode)
-                    ->whereNotNull('nilai_akhir_rapor')
-                    ->get();
-
-                foreach ($rekapRows as $rekap) {
-                    $rekapLookup["{$rekap->anggota_kelas_id}:{$rekap->akademik_pelajaran_mata_pelajaran_id}"] = $rekap;
-                }
+                $rekapLookup = $this->matrixService->loadRekapLookup(
+                    (int) $kelas->akademik_master_tahun_ajaran_id,
+                    $anggotaIds,
+                    $periode
+                );
             }
 
             $ekskulByAnggota = AnggotaEkstrakurikuler::query()
@@ -269,37 +248,14 @@ class LegerNilaiService
 
         $rows = [];
         foreach ($students as $anggota) {
-            $scoresByMapel = [];
-            $jumlahNilai = 0.0;
-            $scoredCount = 0;
-            $tuntasCount = 0;
-            $belumTuntasCount = 0;
+            $scoreSummary = $this->matrixService->buildStudentScoreSummary($mapels, $rekapLookup, (int) $anggota->id, 2);
 
-            foreach ($mapels as $mp) {
-                $rekap = $rekapLookup["{$anggota->id}:{$mp->id}"] ?? null;
-                $nilai = $rekap?->nilai_akhir_rapor !== null ? (float) $rekap->nilai_akhir_rapor : null;
-
-                $scoresByMapel[$mp->id] = [
-                    'nilai' => $nilai,
-                    'predikat' => $rekap?->predikat_rapor,
-                    'tuntas' => $rekap?->tuntas_kkm,
-                ];
-
-                if ($nilai !== null) {
-                    $jumlahNilai += $nilai;
-                    $scoredCount++;
-                    $mapelSums[$mp->id] += $nilai;
-                    $mapelCounts[$mp->id]++;
-
-                    if ($rekap?->tuntas_kkm === true) {
-                        $tuntasCount++;
-                    } elseif ($rekap?->tuntas_kkm === false) {
-                        $belumTuntasCount++;
-                    }
+            foreach ($scoreSummary['cells'] as $mapelId => $cell) {
+                if ($cell['nilai'] !== null) {
+                    $mapelSums[$mapelId] += $cell['nilai'];
+                    $mapelCounts[$mapelId]++;
                 }
             }
-
-            $rataRapor = $scoredCount > 0 ? round($jumlahNilai / $scoredCount, 2) : null;
 
             $t2qItem = $t2qByAnggota->get($anggota->id);
             $t2qRapor = $t2qItem instanceof AnggotaT2q ? ($t2qRaporByT2qId[(int) $t2qItem->id] ?? null) : null;
@@ -314,12 +270,12 @@ class LegerNilaiService
             $rows[] = [
                 'anggota' => $anggota,
                 'siswa' => $anggota->siswa,
-                'scores_by_mapel' => $scoresByMapel,
-                'jumlah_nilai' => $scoredCount > 0 ? round($jumlahNilai, 1) : null,
-                'rata_rapor' => $rataRapor,
-                'scored_count' => $scoredCount,
-                'tuntas_count' => $tuntasCount,
-                'belum_tuntas_count' => $belumTuntasCount,
+                'scores_by_mapel' => $scoreSummary['cells'],
+                'jumlah_nilai' => $scoreSummary['jumlah_nilai'],
+                'rata_rapor' => $scoreSummary['rata_rapor'],
+                'scored_count' => $scoreSummary['scored_count'],
+                'tuntas_count' => $scoreSummary['tuntas_count'],
+                'belum_tuntas_count' => $scoreSummary['belum_tuntas_count'],
                 'rank' => null,
                 't2q_summary' => $t2qSummary,
                 'ekskul_summary' => $ekskulSummary,
@@ -329,28 +285,7 @@ class LegerNilaiService
         }
 
         // Hitung peringkat kelas berdasarkan rata_rapor lalu jumlah_nilai tertinggi (tie-safe)
-        $rankedIndices = [];
-        foreach ($rows as $idx => $r) {
-            if ($r['rata_rapor'] !== null) {
-                $rankedIndices[$idx] = [$r['rata_rapor'], $r['jumlah_nilai'] ?? 0.0];
-            }
-        }
-        uasort($rankedIndices, static function (array $a, array $b): int {
-            $cmp = $b[0] <=> $a[0];
-
-            return $cmp !== 0 ? $cmp : ($b[1] <=> $a[1]);
-        });
-        $rankNum = 0;
-        $prevPair = null;
-        $position = 0;
-        foreach ($rankedIndices as $idx => $pair) {
-            $position++;
-            if ($prevPair === null || $prevPair[0] !== $pair[0] || $prevPair[1] !== $pair[1]) {
-                $rankNum = $position;
-                $prevPair = $pair;
-            }
-            $rows[$idx]['rank'] = $rankNum;
-        }
+        $rows = $this->matrixService->assignClassRanks($rows);
 
         $mapelAverages = [];
         foreach ($mapels as $mp) {
