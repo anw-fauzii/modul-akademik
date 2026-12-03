@@ -16,8 +16,10 @@ use App\Support\Sqid;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class PresensiSiswaController extends Controller
 {
@@ -28,7 +30,15 @@ class PresensiSiswaController extends Controller
         private readonly ?FingerspotSyncService $fingerspotSyncService = null,
     ) {
         $this->middleware('role:super admin|admin unit');
-        $this->middleware('can:viewAny,'.PresensiSiswa::class)->only(['index', 'rekap', 'tahunan']);
+        $this->middleware('can:viewAny,'.PresensiSiswa::class)->only([
+            'index',
+            'rekap',
+            'tahunan',
+            'rekapExportExcel',
+            'rekapExportPdf',
+            'tahunanExportExcel',
+            'tahunanExportPdf',
+        ]);
         $this->middleware('can:create,'.PresensiSiswa::class)->only(['bulk', 'bulkStore']);
         $this->middleware('can:bulkDestroy,'.PresensiSiswa::class)->only(['bulkDestroy']);
         $this->middleware('can:syncFingerspot,'.PresensiSiswa::class)->only(['syncFingerspot']);
@@ -156,6 +166,58 @@ class PresensiSiswaController extends Controller
             'admin.presensi.presensiSiswa.tahunan',
             $this->presensiSiswaService->getTahunanData($this->extractTahunanFilters($request), $scopedKelas)
         );
+    }
+
+    /**
+     * Mengekspor rekap presensi bulanan sesuai filter aktif ke format Excel (.xlsx).
+     */
+    public function rekapExportExcel(Request $request): BinaryFileResponse
+    {
+        return $this->exportRekap($request, 'xlsx');
+    }
+
+    /**
+     * Mengekspor rekap presensi bulanan sesuai filter aktif ke format PDF Landscape.
+     */
+    public function rekapExportPdf(Request $request): Response
+    {
+        return $this->exportRekap($request, 'pdf');
+    }
+
+    /**
+     * Mengekspor statistik presensi tahunan sesuai filter aktif ke format Excel (.xlsx).
+     */
+    public function tahunanExportExcel(Request $request): BinaryFileResponse
+    {
+        return $this->exportTahunan($request, 'xlsx');
+    }
+
+    /**
+     * Mengekspor statistik presensi tahunan sesuai filter aktif ke format PDF Landscape.
+     */
+    public function tahunanExportPdf(Request $request): Response
+    {
+        return $this->exportTahunan($request, 'pdf');
+    }
+
+    private function exportRekap(Request $request, string $format): BinaryFileResponse|Response
+    {
+        $scopedKelas = app(UnitScopeService::class)->getScopedKelasOptionsForUser($request->user());
+        $payload = $this->presensiSiswaService->getRekapData($this->extractRekapFilters($request), $scopedKelas);
+        $enriched = $this->presensiSiswaService->enrichExportPayload($payload, $request->user());
+        $filename = $this->presensiSiswaService->buildExportFilename('rekap', $enriched, $format);
+
+        return $this->respondPresensiExport('rekap', $format, $enriched, $filename);
+    }
+
+    private function exportTahunan(Request $request, string $format): BinaryFileResponse|Response
+    {
+        $scopedKelas = app(UnitScopeService::class)->getScopedKelasOptionsForUser($request->user());
+        $payload = $this->presensiSiswaService->getTahunanData($this->extractTahunanFilters($request), $scopedKelas);
+        $enriched = $this->presensiSiswaService->enrichExportPayload($payload, $request->user());
+        $filename = $this->presensiSiswaService->buildExportFilename('tahunan', $enriched, $format);
+
+        return $this->respondPresensiExport('tahunan', $format, $enriched, $filename);
     }
 
     /**

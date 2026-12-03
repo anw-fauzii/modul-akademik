@@ -13,7 +13,9 @@ use App\Support\Sqid;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class PresensiSiswaController extends Controller
 {
@@ -23,7 +25,15 @@ class PresensiSiswaController extends Controller
         private readonly WaliKelasPresensiService $service,
     ) {
         $this->middleware('role:super admin|wali kelas');
-        $this->middleware('can:viewAny,'.PresensiSiswa::class)->only(['index', 'rekap', 'tahunan']);
+        $this->middleware('can:viewAny,'.PresensiSiswa::class)->only([
+            'index',
+            'rekap',
+            'tahunan',
+            'rekapExportExcel',
+            'rekapExportPdf',
+            'tahunanExportExcel',
+            'tahunanExportPdf',
+        ]);
         $this->middleware('can:create,'.PresensiSiswa::class)->only(['bulk', 'bulkStore']);
         $this->middleware('can:bulkDestroy,'.PresensiSiswa::class)->only(['bulkDestroy']);
         $this->middleware('can:update,presensi_siswa')->only(['edit', 'update']);
@@ -162,6 +172,72 @@ class PresensiSiswaController extends Controller
             'Statistik Presensi Tahunan Wali Kelas',
             'Statistik Presensi Tahunan Kelas Binaan'
         );
+    }
+
+    /**
+     * Mengekspor rekap presensi bulanan kelas binaan Wali Kelas ke format Excel (.xlsx).
+     */
+    public function rekapExportExcel(Request $request): BinaryFileResponse
+    {
+        return $this->exportRekap($request, 'xlsx');
+    }
+
+    /**
+     * Mengekspor rekap presensi bulanan kelas binaan Wali Kelas ke format PDF Landscape.
+     */
+    public function rekapExportPdf(Request $request): Response
+    {
+        return $this->exportRekap($request, 'pdf');
+    }
+
+    /**
+     * Mengekspor statistik presensi tahunan kelas binaan Wali Kelas ke format Excel (.xlsx).
+     */
+    public function tahunanExportExcel(Request $request): BinaryFileResponse
+    {
+        return $this->exportTahunan($request, 'xlsx');
+    }
+
+    /**
+     * Mengekspor statistik presensi tahunan kelas binaan Wali Kelas ke format PDF Landscape.
+     */
+    public function tahunanExportPdf(Request $request): Response
+    {
+        return $this->exportTahunan($request, 'pdf');
+    }
+
+    private function exportRekap(Request $request, string $format): BinaryFileResponse|Response
+    {
+        $payload = $this->service->getRekapPageData(
+            $request->user(),
+            $this->extractRekapFilters($request),
+            $request->exists('kelas_id')
+        );
+        if (! ($payload['isEligible'] ?? false)) {
+            abort(403, $payload['ineligibleReason'] ?? 'Anda belum terdaftar sebagai wali kelas aktif pada tahun ajaran berjalan.');
+        }
+
+        $enriched = $this->service->enrichExportPayload($payload, $request->user());
+        $filename = $this->service->buildExportFilename('rekap', $enriched, $format);
+
+        return $this->respondPresensiExport('rekap', $format, $enriched, $filename);
+    }
+
+    private function exportTahunan(Request $request, string $format): BinaryFileResponse|Response
+    {
+        $payload = $this->service->getTahunanPageData(
+            $request->user(),
+            $this->extractTahunanFilters($request),
+            $request->exists('kelas_id')
+        );
+        if (! ($payload['isEligible'] ?? false)) {
+            abort(403, $payload['ineligibleReason'] ?? 'Anda belum terdaftar sebagai wali kelas aktif pada tahun ajaran berjalan.');
+        }
+
+        $enriched = $this->service->enrichExportPayload($payload, $request->user());
+        $filename = $this->service->buildExportFilename('tahunan', $enriched, $format);
+
+        return $this->respondPresensiExport('tahunan', $format, $enriched, $filename);
     }
 
     /**

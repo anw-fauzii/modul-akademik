@@ -227,4 +227,25 @@ class WaliKelasPresensiService
             'peranDiKelas' => $scope['peranDiKelas'],
         ];
     }
+
+    /**
+     * Melengkapi payload export presensi Wali Kelas dengan metadata sekolah, titimangsa, dan logo.
+     *
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
+     */
+    public function enrichExportPayload(array $payload, ?User $user = null): array
+    {
+        return $this->presensiSiswaService->enrichExportPayload($payload, $user);
+    }
+
+    /**
+     * Menghasilkan nama file export standar untuk Wali Kelas.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    public function buildExportFilename(string $reportType, array $payload, string $extension): string
+    {
+        return $this->presensiSiswaService->buildExportFilename($reportType, $payload, $extension);
+    }
 }

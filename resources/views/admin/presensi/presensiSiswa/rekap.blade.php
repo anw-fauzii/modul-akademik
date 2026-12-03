@@ -81,6 +81,25 @@
                     </div>
                 </div>
                 <div class="page-title-actions d-flex flex-wrap align-items-center" style="gap: 0.5rem;">
+                    @php
+                        $rekapExportParams = \App\Support\Sqid::encodeQueryParams([
+                            'tahun_ajaran_id' => $filters['tahun_ajaran_id'] ?? '',
+                            'kelas_id' => $filters['kelas_id'] ?? '',
+                            'bulan' => $filters['bulan'] ?? '',
+                            ...(! empty($filters['include_weekend']) ? ['include_weekend' => '1'] : []),
+                        ]);
+                    @endphp
+                    <a href="{{ route($presensiRoutePrefix.'.rekap.export-excel', $rekapExportParams) }}"
+                        class="btn shadow-sm font-weight-semibold"
+                        style="background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; border-radius: 8px;">
+                        <i class="fa fa-file-excel mr-1"></i> Export Excel (.xlsx)
+                    </a>
+                    <a href="{{ route($presensiRoutePrefix.'.rekap.export-pdf', $rekapExportParams) }}"
+                        target="_blank" rel="noopener"
+                        class="btn shadow-sm font-weight-semibold"
+                        style="background: #fff7ed; color: #c2410c; border: 1px solid #fed7aa; border-radius: 8px;">
+                        <i class="fa fa-file-pdf mr-1"></i> Export PDF
+                    </a>
                     <a href="{{ route($presensiRoutePrefix.'.bulk', \App\Support\Sqid::encodeQueryParams(array_filter([
                         'kelas_id' => $filters['kelas_id'],
                     ]))) }}"

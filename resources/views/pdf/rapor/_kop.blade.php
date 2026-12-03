@@ -1,6 +1,6 @@
 @php
     $kopYayasan = $sekolah?->nama_yayasan ?: 'Yayasan Prima Insani';
-    $kopSekolah = $sekolah?->nama_sekolah ?: (strtoupper((string) $kelas->jenjang_kelas).' Prima Insani');
+    $kopSekolah = $sekolah?->nama_sekolah ?: ($kelas?->jenjang_kelas ? strtoupper((string) $kelas->jenjang_kelas).' Prima Insani' : 'Yayasan Prima Insani');
     $kopAlamat = $sekolah?->alamat_lengkap ?: '-';
     $kopKontak = collect([
         $sekolah?->telepon ? 'Telp. '.$sekolah->telepon : null,

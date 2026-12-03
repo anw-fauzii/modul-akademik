@@ -109,8 +109,16 @@ Route::middleware(['auth', 'sso.check', 'nocache', 'sqid.decode'])->group(functi
         ->name('wali-kelas.leger.export-excel');
     Route::get('/wali-kelas/leger/export-pdf/{kelas}', [LegerController::class, 'exportPdf'])
         ->name('wali-kelas.leger.export-pdf');
+    Route::get('/wali-kelas/presensi-siswa/tahunan/export-excel', [WaliKelasPresensiSiswaController::class, 'tahunanExportExcel'])
+        ->name('wali-kelas.presensi-siswa.tahunan.export-excel');
+    Route::get('/wali-kelas/presensi-siswa/tahunan/export-pdf', [WaliKelasPresensiSiswaController::class, 'tahunanExportPdf'])
+        ->name('wali-kelas.presensi-siswa.tahunan.export-pdf');
     Route::get('/wali-kelas/presensi-siswa/tahunan', [WaliKelasPresensiSiswaController::class, 'tahunan'])
         ->name('wali-kelas.presensi-siswa.tahunan');
+    Route::get('/wali-kelas/presensi-siswa/rekap/export-excel', [WaliKelasPresensiSiswaController::class, 'rekapExportExcel'])
+        ->name('wali-kelas.presensi-siswa.rekap.export-excel');
+    Route::get('/wali-kelas/presensi-siswa/rekap/export-pdf', [WaliKelasPresensiSiswaController::class, 'rekapExportPdf'])
+        ->name('wali-kelas.presensi-siswa.rekap.export-pdf');
     Route::get('/wali-kelas/presensi-siswa/rekap', [WaliKelasPresensiSiswaController::class, 'rekap'])
         ->name('wali-kelas.presensi-siswa.rekap');
     Route::get('/wali-kelas/presensi-siswa/bulk', [WaliKelasPresensiSiswaController::class, 'bulk'])
@@ -452,8 +460,16 @@ Route::middleware(['auth', 'sso.check', 'nocache', 'sqid.decode'])->group(functi
         ->name('penilaian-rapor.nilai.siswa');
 
     // Presensi
+    Route::get('/presensi/presensi-siswa/tahunan/export-excel', [PresensiSiswaController::class, 'tahunanExportExcel'])
+        ->name('presensi-siswa.tahunan.export-excel');
+    Route::get('/presensi/presensi-siswa/tahunan/export-pdf', [PresensiSiswaController::class, 'tahunanExportPdf'])
+        ->name('presensi-siswa.tahunan.export-pdf');
     Route::get('/presensi/presensi-siswa/tahunan', [PresensiSiswaController::class, 'tahunan'])
         ->name('presensi-siswa.tahunan');
+    Route::get('/presensi/presensi-siswa/rekap/export-excel', [PresensiSiswaController::class, 'rekapExportExcel'])
+        ->name('presensi-siswa.rekap.export-excel');
+    Route::get('/presensi/presensi-siswa/rekap/export-pdf', [PresensiSiswaController::class, 'rekapExportPdf'])
+        ->name('presensi-siswa.rekap.export-pdf');
     Route::get('/presensi/presensi-siswa/rekap', [PresensiSiswaController::class, 'rekap'])
         ->name('presensi-siswa.rekap');
     Route::get('/presensi/presensi-siswa/bulk', [PresensiSiswaController::class, 'bulk'])

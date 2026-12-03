@@ -9,6 +9,8 @@ use App\Models\Admin\Penilaian\PenilaianFinalisasi;
 use App\Models\Admin\Penilaian\PeriodeTp;
 use App\Models\Admin\Presensi\PresensiSiswa;
 use App\Models\User;
+use App\Services\Admin\DataMaster\SekolahService;
+use App\Services\Admin\DataMaster\TitimangsaService;
 use App\Services\Admin\Informasi\KalenderAkademikService;
 use App\Services\Admin\Penilaian\PenilaianFinalisasiService;
 use App\Services\Admin\UnitScopeService;
@@ -17,6 +19,7 @@ use Carbon\CarbonPeriod;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class PresensiSiswaService
 {
@@ -1017,7 +1020,7 @@ class PresensiSiswaService
         }
 
         return Kelas::query()
-            ->select(['id', 'akademik_master_tahun_ajaran_id', 'karyawan_nipy', 'nama_kelas', 'jenjang_kelas', 'tingkatan_kelas'])
+            ->select(['id', 'akademik_master_tahun_ajaran_id', 'akademik_master_sekolah_id', 'karyawan_nipy', 'nama_kelas', 'jenjang_kelas', 'tingkatan_kelas'])
             ->with(['tahunAjaran:id,nama_tahun_ajaran,semester,is_active', 'waliKelas:nipy,nama_lengkap,gelar'])
             ->find($kelasId);
     }
@@ -1157,7 +1160,7 @@ class PresensiSiswaService
             : ($tahunAjaranIds > 0 ? [$tahunAjaranIds] : []);
 
         return Kelas::query()
-            ->select(['id', 'akademik_master_tahun_ajaran_id', 'karyawan_nipy', 'nama_kelas', 'jenjang_kelas', 'tingkatan_kelas'])
+            ->select(['id', 'akademik_master_tahun_ajaran_id', 'akademik_master_sekolah_id', 'karyawan_nipy', 'nama_kelas', 'jenjang_kelas', 'tingkatan_kelas'])
             ->with([
                 'tahunAjaran:id,nama_tahun_ajaran,semester,is_active',
                 'waliKelas:nipy,nama_lengkap,gelar',
@@ -1619,5 +1622,95 @@ class PresensiSiswaService
                 'persentase_terlambat' => $bulanTelatTertinggi['counts']['persentase_terlambat'],
             ] : null,
         ];
+    }
+
+    /**
+     * Melengkapi payload Rekap / Tahunan dengan metadata sekolah, titimangsa, dan logo untuk Export Excel & PDF.
+     *
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
+     */
+    public function enrichExportPayload(array $payload, ?User $user = null): array
+    {
+        $selectedKelas = $payload['selectedKelas'] ?? null;
+        $sekolahService = new SekolahService;
+        $titimangsaService = new TitimangsaService;
+
+        $sekolah = null;
+        $titimangsa = null;
+
+        if ($selectedKelas instanceof Kelas) {
+            $sekolah = $selectedKelas->relationLoaded('sekolah') && $selectedKelas->sekolah
+                ? $selectedKelas->sekolah
+                : $sekolahService->resolveByIdOrJenjang($selectedKelas->akademik_master_sekolah_id, (string) $selectedKelas->jenjang_kelas);
+
+            $titimangsa = $titimangsaService->resolveForKelas($selectedKelas, 'semester');
+        } else {
+            $jenjangFilter = strtoupper(trim((string) ($payload['filters']['jenjang'] ?? '')));
+            if ($user !== null) {
+                $unitCtx = app(UnitScopeService::class)->resolveContext($user);
+                $activeSekolah = $unitCtx['activeSekolah'] ?? null;
+                if ($activeSekolah !== null) {
+                    $sekolah = $sekolahService->resolveByIdOrJenjang((int) $activeSekolah->id, (string) $activeSekolah->jenjang_kelas);
+                } elseif (! empty($unitCtx['isAdminUnit']) && count($unitCtx['allowedSekolahIds'] ?? []) === 1) {
+                    $onlySchool = $unitCtx['allowedSchools']->first();
+                    if ($onlySchool !== null) {
+                        $sekolah = $sekolahService->resolveByIdOrJenjang((int) $onlySchool->id, (string) $onlySchool->jenjang_kelas);
+                    }
+                }
+            }
+
+            if ($sekolah === null && $jenjangFilter !== '') {
+                $sekolah = $sekolahService->resolveByIdOrJenjang(null, $jenjangFilter);
+            }
+        }
+
+        return [
+            ...$payload,
+            'kelas' => $selectedKelas,
+            'sekolah' => $sekolah,
+            'titimangsa' => $titimangsa,
+            'logoDataUri' => $this->resolveExportLogoDataUri(),
+            'printedAt' => now()->translatedFormat('d F Y H:i'),
+        ];
+    }
+
+    /**
+     * Menghasilkan nama file standar yang aman untuk unduhan Excel / PDF presensi.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    public function buildExportFilename(string $reportType, array $payload, string $extension): string
+    {
+        $selectedKelas = $payload['selectedKelas'] ?? null;
+        $scopeSlug = $selectedKelas instanceof Kelas
+            ? Str::slug(str_replace('/', '-', trim((string) $selectedKelas->nama_kelas)))
+            : 'semua-kelas';
+        $scopeSlug = $scopeSlug !== '' ? $scopeSlug : 'kelas';
+
+        if ($reportType === 'tahunan') {
+            $taSlug = Str::slug(str_replace('/', '-', (string) ($payload['period']['nama_tahun_ajaran'] ?? 'tahun-ajaran'))) ?: 'tahun-ajaran';
+
+            return "rekap-presensi-tahunan-{$scopeSlug}-{$taSlug}.{$extension}";
+        }
+
+        $bulanSlug = Str::slug((string) ($payload['filters']['bulan'] ?? ($payload['period']['bulan'] ?? now()->format('Y-m')))) ?: now()->format('Y-m');
+
+        return "rekap-presensi-{$scopeSlug}-{$bulanSlug}.{$extension}";
+    }
+
+    private function resolveExportLogoDataUri(): ?string
+    {
+        $path = public_path('storage/logo/samping.png');
+        if (! is_file($path) || ! is_readable($path)) {
+            return null;
+        }
+
+        $binary = @file_get_contents($path);
+        if ($binary === false || $binary === '') {
+            return null;
+        }
+
+        return 'data:image/png;base64,'.base64_encode($binary);
     }
 }

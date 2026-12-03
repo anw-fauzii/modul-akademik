@@ -2,10 +2,16 @@
 
 namespace App\Http\Controllers\Concerns;
 
+use App\Exports\Admin\Presensi\PresensiRekapExport;
+use App\Exports\Admin\Presensi\PresensiTahunanExport;
 use App\Support\Sqid;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 trait ManagesPresensiSiswaActions
 {
@@ -139,5 +145,31 @@ trait ManagesPresensiSiswaActions
         return redirect()
             ->route("{$routePrefix}.index", Sqid::encodeQueryParams($redirectQuery))
             ->with($flashKey, $flashMessage);
+    }
+
+    /**
+     * Menghasilkan response download Excel (.xlsx) atau PDF Landscape secara seragam untuk Rekap & Tahunan (DRY).
+     *
+     * @param  array<string, mixed>  $enrichedPayload
+     */
+    protected function respondPresensiExport(
+        string $reportType,
+        string $format,
+        array $enrichedPayload,
+        string $filename
+    ): BinaryFileResponse|Response {
+        if ($format === 'pdf') {
+            $viewName = $reportType === 'tahunan' ? 'pdf.presensi.tahunan' : 'pdf.presensi.rekap';
+
+            return Pdf::loadView($viewName, $enrichedPayload)
+                ->setPaper('a4', 'landscape')
+                ->stream($filename);
+        }
+
+        $export = $reportType === 'tahunan'
+            ? new PresensiTahunanExport($enrichedPayload)
+            : new PresensiRekapExport($enrichedPayload);
+
+        return Excel::download($export, $filename);
     }
 }
