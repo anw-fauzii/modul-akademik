@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
     'scope_key',
@@ -135,5 +136,10 @@ class PenilaianFinalisasi extends Model
     public function unlockedByUser(): BelongsTo
     {
         return $this->belongsTo(User::class, 'unlocked_by_user_id');
+    }
+
+    public function logs(): HasMany
+    {
+        return $this->hasMany(PenilaianFinalisasiLog::class, 'penilaian_finalisasi_id');
     }
 }

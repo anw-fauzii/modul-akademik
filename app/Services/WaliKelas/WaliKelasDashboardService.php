@@ -5,16 +5,20 @@ namespace App\Services\WaliKelas;
 use App\Models\Admin\DataMaster\AnggotaKelas;
 use App\Models\Admin\DataMaster\Kelas;
 use App\Models\Admin\DataMaster\TahunAjaran;
+use App\Models\Admin\DataMaster\Titimangsa;
 use App\Models\Admin\Informasi\Pengumuman;
 use App\Models\Admin\Pelajaran\JadwalPelajaran;
 use App\Models\Admin\Pelajaran\MataPelajaran;
+use App\Models\Admin\Penilaian\KeputusanKenaikanKelas;
 use App\Models\Admin\Penilaian\Kkm;
 use App\Models\Admin\Penilaian\PeriodeTp;
 use App\Models\Admin\Penilaian\RekapMapel;
 use App\Models\Admin\Presensi\PresensiSiswa;
 use App\Models\Admin\TujuanPembelajaran\TujuanPembelajaran;
 use App\Models\User;
+use App\Services\Admin\DataMaster\TitimangsaService;
 use App\Services\Admin\Informasi\KalenderAkademikService;
+use App\Services\Admin\Penilaian\KenaikanKelasService;
 use App\Services\Admin\Penilaian\PenilaianFinalisasiService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -25,11 +29,17 @@ class WaliKelasDashboardService
     public function __construct(
         protected ?WaliKelasScopeService $scopeService = null,
         protected ?PenilaianFinalisasiService $finalisasiService = null,
-        protected ?KalenderAkademikService $kalenderService = null
+        protected ?KalenderAkademikService $kalenderService = null,
+        protected ?RaporCatatanWaliService $catatanWaliService = null,
+        protected ?KenaikanKelasService $kenaikanKelasService = null,
+        protected ?TitimangsaService $titimangsaService = null
     ) {
         $this->scopeService ??= new WaliKelasScopeService;
         $this->finalisasiService ??= new PenilaianFinalisasiService($this->scopeService);
         $this->kalenderService ??= new KalenderAkademikService;
+        $this->catatanWaliService ??= new RaporCatatanWaliService($this->scopeService);
+        $this->kenaikanKelasService ??= new KenaikanKelasService(null, $this->scopeService);
+        $this->titimangsaService ??= new TitimangsaService;
     }
 
     /**
@@ -82,6 +92,7 @@ class WaliKelasDashboardService
                 'jadwalMingguanCount' => 0,
                 'penilaianSummary' => null,
                 'raporReadiness' => null,
+                'raporAdminChecklist' => null,
                 'upcomingAgendas' => new EloquentCollection,
                 'latestPengumuman' => new EloquentCollection,
             ];
@@ -134,6 +145,13 @@ class WaliKelasDashboardService
             ? PeriodeTp::PERIODE_MID
             : PeriodeTp::PERIODE_SEMESTER);
         $raporReadiness = $this->finalisasiService->getClassReadiness($selectedKelas, $activePeriode, $user);
+        $raporAdminChecklist = $this->buildRaporAdminChecklist(
+            $selectedKelas,
+            $activeTahunAjaran,
+            $anggotaIds,
+            $totalSiswa,
+            $activePeriode
+        );
 
         $selectedSekolahId = (int) ($selectedKelas->akademik_master_sekolah_id ?? 0);
         $selectedJenjang = trim((string) ($selectedKelas->jenjang_kelas ?? ''));
@@ -174,8 +192,54 @@ class WaliKelasDashboardService
             'jadwalMingguanCount' => $jadwalMingguanCount,
             'penilaianSummary' => $penilaianSummary,
             'raporReadiness' => $raporReadiness,
+            'raporAdminChecklist' => $raporAdminChecklist,
             'upcomingAgendas' => $upcomingAgendas,
             'latestPengumuman' => $latestPengumuman,
+        ];
+    }
+
+    /**
+     * Menyusun checklist kelengkapan administrasi rapor milik Wali Kelas (Catatan Rapor, Kenaikan Kelas, Titimangsa).
+     *
+     * @param  list<int>  $anggotaIds
+     * @return array<string, mixed>
+     */
+    public function buildRaporAdminChecklist(
+        Kelas $kelas,
+        TahunAjaran $tahunAjaran,
+        array $anggotaIds,
+        int $totalSiswa,
+        string $periode
+    ): array {
+        $normPeriode = $this->finalisasiService->normalizePeriode($periode);
+        $catatanMap = $this->catatanWaliService->loadFilledStatusByAnggotaIds($anggotaIds, $normPeriode);
+        $catatanFilled = count($catatanMap);
+
+        $isSemesterDua = KeputusanKenaikanKelas::isSemesterDuaTahunAjaran($tahunAjaran);
+        $requiresKenaikan = $normPeriode === PeriodeTp::PERIODE_SEMESTER && $isSemesterDua;
+        $kenaikanFilled = $requiresKenaikan
+            ? count($this->kenaikanKelasService->loadDecisionsMapForAnggotaIds($anggotaIds))
+            : $totalSiswa;
+
+        $titimangsa = null;
+        try {
+            $titimangsa = $this->titimangsaService->resolveForKelas($kelas, $normPeriode);
+        } catch (\Throwable) {
+            $titimangsa = null;
+        }
+
+        return [
+            'periode' => $normPeriode,
+            'periode_label' => $normPeriode === PeriodeTp::PERIODE_SEMESTER ? 'Semester' : 'Mid Semester',
+            'total_students' => $totalSiswa,
+            'catatan_filled' => $catatanFilled,
+            'catatan_complete' => $totalSiswa === 0 || $catatanFilled >= $totalSiswa,
+            'kenaikan_applicable' => $requiresKenaikan,
+            'kenaikan_filled' => $kenaikanFilled,
+            'kenaikan_complete' => ! $requiresKenaikan || $totalSiswa === 0 || $kenaikanFilled >= $totalSiswa,
+            'titimangsa' => $titimangsa,
+            'titimangsa_complete' => $titimangsa instanceof Titimangsa,
+            'titimangsa_label' => $titimangsa?->titimangsa_label,
         ];
     }
 

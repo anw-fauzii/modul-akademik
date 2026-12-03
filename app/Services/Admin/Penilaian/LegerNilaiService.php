@@ -131,7 +131,7 @@ class LegerNilaiService
                     : $kelasOptions->first();
             }
         } else {
-            $scope = $this->waliScopeService->resolveScopeContext($user, null, $requestedKelasId);
+            $scope = $this->waliScopeService->resolveScopeContext($user, $requestedKelasId);
             $isEligible = (bool) ($scope['isEligible'] ?? false);
             $ineligibleReason = $scope['ineligibleReason'] ?? null;
             $selectedTa = $scope['activeTahunAjaran'] ?? null;

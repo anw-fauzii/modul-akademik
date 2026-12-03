@@ -290,6 +290,7 @@
         $upcomingAgendas = $upcomingAgendas ?? collect();
         $latestPengumuman = $latestPengumuman ?? collect();
         $dashReadiness = $raporReadiness ?? null;
+        $dashAdminChecklist = $raporAdminChecklist ?? null;
         $isSdDashboard = $isEligible && $selectedKelas
             && (strtoupper(trim((string) $selectedKelas->jenjang_kelas)) === 'SD' || $penilaianSummary !== null);
         $activeDashPeriode = $penilaianSummary['periode'] ?? ($dashReadiness['periode'] ?? 'mid');
@@ -735,8 +736,9 @@
 
                 <!-- KOLOM KANAN: KESIAPAN RAPOR, JADWAL HARI INI & INFORMASI SEKOLAH -->
                 <div class="d-flex flex-column" style="gap: 1rem;">
-                    @if ($dashReadiness !== null && ($dashReadiness['is_sd'] ?? false))
+                    @if (($dashReadiness !== null && ($dashReadiness['is_sd'] ?? false)) || $dashAdminChecklist !== null)
                         @php
+                            $showFinalisasiSection = $dashReadiness !== null && ($dashReadiness['is_sd'] ?? false);
                             $rdReady = (bool) ($dashReadiness['is_ready'] ?? false);
                             $rdPct = (int) ($dashReadiness['progress_pct'] ?? 0);
                             $rdPending = collect($dashReadiness['pending_components'] ?? []);
@@ -760,66 +762,133 @@
                             </div>
 
                             <div class="p-3">
-                                <div class="d-flex align-items-center justify-content-between small mb-1" style="font-size: 0.72rem;">
-                                    <span class="font-weight-bold text-dark">
-                                        {{ $dashReadiness['finalized_count'] }}/{{ $dashReadiness['total_components'] }} Komponen Final
-                                    </span>
-                                    <span class="font-weight-bold" style="color: {{ $rdReady ? '#047857' : '#c2410c' }};">{{ $rdPct }}%</span>
-                                </div>
-                                <div class="wk-progress-track mb-2" style="height: 6px;">
-                                    <div class="wk-progress-fill"
-                                        style="width: {{ $rdPct }}%; background: {{ $rdReady ? 'linear-gradient(90deg, #059669 0%, #10b981 100%)' : 'linear-gradient(90deg, #ea580c 0%, #f59e0b 100%)' }};">
-                                    </div>
-                                </div>
-
-                                @if ($rdReady)
-                                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-2 rounded mt-2"
-                                        style="background: #ecfdf5; border: 1px solid #a7f3d0;">
-                                        <span class="small font-weight-semibold" style="color: #065f46; font-size: 0.74rem;">
-                                            <i class="fa fa-check-circle mr-1"></i> Rapor siap dicetak
+                                @if ($showFinalisasiSection)
+                                    <div class="d-flex align-items-center justify-content-between small mb-1" style="font-size: 0.72rem;">
+                                        <span class="font-weight-bold text-dark">
+                                            {{ $dashReadiness['finalized_count'] }}/{{ $dashReadiness['total_components'] }} Komponen Final
                                         </span>
-                                        <div class="d-flex align-items-center gap-1">
-                                            <a href="{{ route('wali-kelas.rapor.identitas.kelas', $selectedKelas) }}" target="_blank" class="wk-ghost-btn" style="padding: 0.22rem 0.5rem;">
-                                                Identitas
-                                            </a>
-                                            <a href="{{ route('wali-kelas.rapor.nilai.kelas', ['kelas' => $selectedKelas, 'periode' => $activeDashPeriode]) }}" target="_blank" class="wk-accent-btn" style="padding: 0.24rem 0.58rem;">
-                                                <i class="fa fa-file-pdf"></i> Cetak Nilai
-                                            </a>
+                                        <span class="font-weight-bold" style="color: {{ $rdReady ? '#047857' : '#c2410c' }};">{{ $rdPct }}%</span>
+                                    </div>
+                                    <div class="wk-progress-track mb-2" style="height: 6px;">
+                                        <div class="wk-progress-fill"
+                                            style="width: {{ $rdPct }}%; background: {{ $rdReady ? 'linear-gradient(90deg, #059669 0%, #10b981 100%)' : 'linear-gradient(90deg, #ea580c 0%, #f59e0b 100%)' }};">
                                         </div>
                                     </div>
-                                @else
-                                    <div class="d-flex flex-column mt-2" style="gap: 0.38rem;">
-                                        @foreach ($rdPending->take(3) as $comp)
-                                            @php
-                                                $compJenis = $comp['jenis_komponen'] ?? '';
-                                                $compActionUrl = match ($compJenis) {
-                                                    'ekskul_wajib' => route('wali-kelas.ekstrakurikuler.index', ['kelas_id' => $selectedKelas->sqid, 'periode' => $activeDashPeriode]),
-                                                    'presensi' => route('wali-kelas.presensi-siswa.index', ['kelas_id' => $selectedKelas->sqid]),
-                                                    'mapel' => ($comp['is_owned_by_user'] ?? false)
-                                                        ? route('wali-kelas.penilaian-tp.index', ['kelas_id' => $selectedKelas->sqid, 'periode' => $activeDashPeriode])
-                                                        : $perkembanganUrl,
-                                                    default => $perkembanganUrl,
-                                                };
-                                            @endphp
-                                            <div class="wk-readiness-item">
-                                                <div style="min-width: 0;">
-                                                    <div class="font-weight-bold text-dark text-truncate" style="font-size: 0.75rem;">
-                                                        {{ $comp['nama'] ?? 'Komponen' }}
-                                                    </div>
-                                                    <div class="text-muted text-truncate" style="font-size: 0.67rem;">
-                                                        {{ $comp['owner_label'] ?? '-' }}
-                                                    </div>
-                                                </div>
-                                                <a href="{{ $compActionUrl }}" class="wk-ghost-btn flex-shrink-0" style="padding: 0.2rem 0.5rem; font-size: 0.66rem;">
-                                                    {{ ($comp['is_owned_by_user'] ?? false) ? 'Kelola' : 'Lihat' }}
+
+                                    @if ($rdReady)
+                                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-2 rounded mt-2"
+                                            style="background: #ecfdf5; border: 1px solid #a7f3d0;">
+                                            <span class="small font-weight-semibold" style="color: #065f46; font-size: 0.74rem;">
+                                                <i class="fa fa-check-circle mr-1"></i> Rapor siap dicetak
+                                            </span>
+                                            <div class="d-flex align-items-center gap-1">
+                                                <a href="{{ route('wali-kelas.rapor.identitas.kelas', $selectedKelas) }}" target="_blank" class="wk-ghost-btn" style="padding: 0.22rem 0.5rem;">
+                                                    Identitas
+                                                </a>
+                                                <a href="{{ route('wali-kelas.rapor.nilai.kelas', ['kelas' => $selectedKelas, 'periode' => $activeDashPeriode]) }}" target="_blank" class="wk-accent-btn" style="padding: 0.24rem 0.58rem;">
+                                                    <i class="fa fa-file-pdf"></i> Cetak Nilai
                                                 </a>
                                             </div>
-                                        @endforeach
-                                        @if ($rdPending->count() > 3)
-                                            <a href="{{ $perkembanganUrl }}" class="small font-weight-semibold text-decoration-none text-right" style="color: #c2410c; font-size: 0.7rem;">
-                                                +{{ $rdPending->count() - 3 }} lainnya di Kesiapan Rapor &rarr;
-                                            </a>
-                                        @endif
+                                        </div>
+                                    @else
+                                        <div class="d-flex flex-column mt-2" style="gap: 0.38rem;">
+                                            @foreach ($rdPending->take(3) as $comp)
+                                                @php
+                                                    $compJenis = $comp['jenis_komponen'] ?? '';
+                                                    $compActionUrl = match ($compJenis) {
+                                                        'ekskul_wajib' => route('wali-kelas.ekstrakurikuler.index', ['kelas_id' => $selectedKelas->sqid, 'periode' => $activeDashPeriode]),
+                                                        'presensi' => route('wali-kelas.presensi-siswa.index', ['kelas_id' => $selectedKelas->sqid]),
+                                                        'mapel' => ($comp['is_owned_by_user'] ?? false)
+                                                            ? route('wali-kelas.penilaian-tp.index', ['kelas_id' => $selectedKelas->sqid, 'periode' => $activeDashPeriode])
+                                                            : $perkembanganUrl,
+                                                        default => $perkembanganUrl,
+                                                    };
+                                                @endphp
+                                                <div class="wk-readiness-item">
+                                                    <div style="min-width: 0;">
+                                                        <div class="font-weight-bold text-dark text-truncate" style="font-size: 0.75rem;">
+                                                            {{ $comp['nama'] ?? 'Komponen' }}
+                                                        </div>
+                                                        <div class="text-muted text-truncate" style="font-size: 0.67rem;">
+                                                            {{ $comp['owner_label'] ?? '-' }}
+                                                        </div>
+                                                    </div>
+                                                    <a href="{{ $compActionUrl }}" class="wk-ghost-btn flex-shrink-0" style="padding: 0.2rem 0.5rem; font-size: 0.66rem;">
+                                                        {{ ($comp['is_owned_by_user'] ?? false) ? 'Kelola' : 'Lihat' }}
+                                                    </a>
+                                                </div>
+                                            @endforeach
+                                            @if ($rdPending->count() > 3)
+                                                <a href="{{ $perkembanganUrl }}" class="small font-weight-semibold text-decoration-none text-right" style="color: #c2410c; font-size: 0.7rem;">
+                                                    +{{ $rdPending->count() - 3 }} lainnya di Kesiapan Rapor &rarr;
+                                                </a>
+                                            @endif
+                                        </div>
+                                    @endif
+                                @endif
+
+                                @if ($dashAdminChecklist !== null)
+                                    @php
+                                        $catDone = (bool) ($dashAdminChecklist['catatan_complete'] ?? false);
+                                        $kenApplicable = (bool) ($dashAdminChecklist['kenaikan_applicable'] ?? false);
+                                        $kenDone = (bool) ($dashAdminChecklist['kenaikan_complete'] ?? false);
+                                        $tmDone = (bool) ($dashAdminChecklist['titimangsa_complete'] ?? false);
+                                    @endphp
+                                    <div class="{{ $showFinalisasiSection ? 'mt-3 pt-2 border-top' : '' }}">
+                                        <div class="font-weight-bold text-uppercase text-muted mb-2" style="font-size: 0.65rem; letter-spacing: 0.04em;">
+                                            Kelengkapan Administrasi Wali
+                                        </div>
+                                        <div class="d-flex flex-column" style="gap: 0.36rem;">
+                                            <div class="wk-readiness-item">
+                                                <div style="min-width: 0;">
+                                                    <div class="font-weight-bold text-dark" style="font-size: 0.74rem;">
+                                                        <i class="fa {{ $catDone ? 'fa-check-circle text-success' : 'fa-pen text-warning' }} mr-1"></i>
+                                                        Catatan Rapor Wali
+                                                    </div>
+                                                    <div class="text-muted" style="font-size: 0.67rem;">
+                                                        {{ $dashAdminChecklist['catatan_filled'] ?? 0 }}/{{ $dashAdminChecklist['total_students'] ?? 0 }} siswa terisi
+                                                    </div>
+                                                </div>
+                                                <a href="{{ route('wali-kelas.catatan-rapor.index', ['kelas_id' => $selectedKelas->sqid, 'periode' => $activeDashPeriode]) }}"
+                                                    class="wk-ghost-btn flex-shrink-0" style="padding: 0.2rem 0.5rem; font-size: 0.66rem;">
+                                                    {{ $catDone ? 'Lihat' : 'Isi' }}
+                                                </a>
+                                            </div>
+
+                                            @if ($kenApplicable)
+                                                <div class="wk-readiness-item">
+                                                    <div style="min-width: 0;">
+                                                        <div class="font-weight-bold text-dark" style="font-size: 0.74rem;">
+                                                            <i class="fa {{ $kenDone ? 'fa-check-circle text-success' : 'fa-graduation-cap text-danger' }} mr-1"></i>
+                                                            Keputusan Kenaikan Kelas
+                                                        </div>
+                                                        <div class="text-muted" style="font-size: 0.67rem;">
+                                                            {{ $dashAdminChecklist['kenaikan_filled'] ?? 0 }}/{{ $dashAdminChecklist['total_students'] ?? 0 }} siswa ditetapkan
+                                                        </div>
+                                                    </div>
+                                                    <a href="{{ route('wali-kelas.kenaikan-kelas.index', ['kelas_id' => $selectedKelas->sqid]) }}"
+                                                        class="wk-ghost-btn flex-shrink-0" style="padding: 0.2rem 0.5rem; font-size: 0.66rem;">
+                                                        {{ $kenDone ? 'Lihat' : 'Atur' }}
+                                                    </a>
+                                                </div>
+                                            @endif
+
+                                            <div class="wk-readiness-item">
+                                                <div style="min-width: 0;">
+                                                    <div class="font-weight-bold text-dark" style="font-size: 0.74rem;">
+                                                        <i class="fa {{ $tmDone ? 'fa-check-circle text-success' : 'fa-clock text-muted' }} mr-1"></i>
+                                                        Titimangsa Unit
+                                                    </div>
+                                                    <div class="text-muted text-truncate" style="font-size: 0.67rem;">
+                                                        {{ $tmDone ? ($dashAdminChecklist['titimangsa_label'] ?? 'Sudah diatur') : 'Menunggu pengaturan Admin Unit' }}
+                                                    </div>
+                                                </div>
+                                                <span class="badge px-2 py-1"
+                                                    style="border-radius: 999px; font-size: 0.64rem; background: {{ $tmDone ? '#dcfce7' : '#f1f5f9' }}; color: {{ $tmDone ? '#166534' : '#64748b' }};">
+                                                    {{ $tmDone ? 'Siap' : 'Belum' }}
+                                                </span>
+                                            </div>
+                                        </div>
                                     </div>
                                 @endif
                             </div>

@@ -417,4 +417,34 @@ class LegerNilaiTest extends TestCase
         $this->assertStringNotContainsString('/penilaian/leger', $t2qSidebarHtml);
         $this->assertStringNotContainsString('/wali-kelas/leger', $t2qSidebarHtml);
     }
+
+    public function test_wali_kelas_workspace_invokes_real_resolve_scope_context_signature_without_type_error(): void
+    {
+        $wali = $this->makeUserWithRole(30, 'Wali Kosong', 'wali kelas', 'NIPY-001');
+
+        $scopeSpy = $this->createMock(WaliKelasScopeService::class);
+        $scopeSpy->expects($this->exactly(2))
+            ->method('resolveScopeContext')
+            ->willReturnCallback(static function (User $user, ?int $requestedKelasId = null, bool $withKaryawanProfile = true): array {
+                // Memastikan argumen #2 adalah ?int ($requestedKelasId) dan #3 adalah bool ($withKaryawanProfile = true)
+                return [
+                    'isEligible' => false,
+                    'ineligibleReason' => $withKaryawanProfile ? 'ok_'.$requestedKelasId : 'wrong_args',
+                    'nipy' => (string) $user->no_induk,
+                    'karyawanProfile' => null,
+                    'activeTahunAjaran' => null,
+                    'assignedClasses' => new Collection,
+                    'selectedKelas' => null,
+                    'peranDiKelas' => null,
+                ];
+            });
+
+        $service = new LegerNilaiService(waliScopeService: $scopeSpy);
+        $payloadWithId = $service->getWorkspaceData($wali, null, 101, PeriodeTp::PERIODE_MID, true);
+        $payloadWithoutId = $service->getWorkspaceData($wali, null, null, PeriodeTp::PERIODE_MID, true);
+
+        $this->assertFalse($payloadWithId['isAdminMode']);
+        $this->assertSame('ok_101', $payloadWithId['ineligibleReason']);
+        $this->assertSame('ok_', $payloadWithoutId['ineligibleReason']);
+    }
 }

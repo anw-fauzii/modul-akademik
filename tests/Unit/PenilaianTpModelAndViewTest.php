@@ -958,6 +958,13 @@ class PenilaianTpModelAndViewTest extends TestCase
             $this->assertStringContainsString('np-summary-grid', $nilaiHtml);
             $this->assertStringContainsString('np-matrix-toolbar', $nilaiHtml);
             $this->assertStringContainsString('npStudentSearch', $nilaiHtml);
+            $this->assertStringContainsString('btnFilterBelowKkm', $nilaiHtml);
+            $this->assertStringContainsString('data-np-view-mode="full"', $nilaiHtml);
+            $this->assertStringContainsString('data-np-view-mode="compact"', $nilaiHtml);
+            $this->assertStringContainsString('data-np-view-mode="final"', $nilaiHtml);
+            $this->assertStringContainsString('np-sticky-right-2', $nilaiHtml);
+            $this->assertStringContainsString('np-sticky-right-1', $nilaiHtml);
+            $this->assertStringContainsString('data-tp-group-th="22"', $nilaiHtml);
             $this->assertStringContainsString('btnToggleMidCols', $nilaiHtml);
             $this->assertStringContainsString('Nilai Mid: Tampil (2)', $nilaiHtml);
             $this->assertStringContainsString('np-mid-col', $nilaiHtml);

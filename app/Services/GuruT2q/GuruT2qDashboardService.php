@@ -6,25 +6,32 @@ use App\Models\Admin\DataMaster\AnggotaT2q;
 use App\Models\Admin\DataMaster\Ekstrakurikuler;
 use App\Models\Admin\DataMaster\TargetCapaian;
 use App\Models\Admin\Informasi\Pengumuman;
+use App\Models\Admin\Penilaian\Kkm;
 use App\Models\Admin\Penilaian\PeriodeTp;
+use App\Models\Admin\T2q\RaporT2q;
 use App\Models\Admin\T2q\YaumiyahTahfizh;
 use App\Models\Admin\T2q\YaumiyahTahsin;
 use App\Models\User;
 use App\Services\Admin\Informasi\KalenderAkademikService;
+use App\Services\Admin\T2q\T2qRaporResolverService;
 use App\Services\WaliKelas\WaliKelasEkstrakurikulerService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Schema;
 
 class GuruT2qDashboardService
 {
     public function __construct(
         protected ?GuruT2qScopeService $scopeService = null,
         protected ?WaliKelasEkstrakurikulerService $ekskulService = null,
-        protected ?KalenderAkademikService $kalenderService = null
+        protected ?KalenderAkademikService $kalenderService = null,
+        protected ?T2qRaporResolverService $raporResolverService = null
     ) {
         $this->scopeService ??= new GuruT2qScopeService;
         $this->ekskulService ??= new WaliKelasEkstrakurikulerService;
         $this->kalenderService ??= new KalenderAkademikService;
+        $this->raporResolverService ??= new T2qRaporResolverService;
     }
 
     /**
@@ -54,6 +61,7 @@ class GuruT2qDashboardService
                 'studentRows' => collect(),
                 'assignedEkskuls' => new EloquentCollection,
                 't2qFinalisasi' => [],
+                't2qCompleteness' => [],
                 'stats' => $this->emptyStats(),
                 'upcomingAgendas' => new EloquentCollection,
                 'latestPengumuman' => new EloquentCollection,
@@ -81,6 +89,7 @@ class GuruT2qDashboardService
                 'studentRows' => collect(),
                 'assignedEkskuls' => new EloquentCollection,
                 't2qFinalisasi' => [],
+                't2qCompleteness' => [],
                 'stats' => $this->emptyStats(),
                 'upcomingAgendas' => new EloquentCollection,
                 'latestPengumuman' => new EloquentCollection,
@@ -221,6 +230,9 @@ class GuruT2qDashboardService
                 $scope['supervisedKelasIds']
             )
             : [];
+        $t2qCompleteness = $anggotaIds !== []
+            ? $this->buildCompletenessSummary($members, (int) $activeTahunAjaran->id)
+            : [];
 
         $upcomingAgendas = $this->kalenderService->getUpcomingForDashboard(
             $activeTahunAjaran->id,
@@ -273,6 +285,7 @@ class GuruT2qDashboardService
             'studentRows' => collect($studentRows),
             'assignedEkskuls' => $assignedEkskuls,
             't2qFinalisasi' => $t2qFinalisasi,
+            't2qCompleteness' => $t2qCompleteness,
             'stats' => [
                 'total_students' => $totalStudents,
                 'baru_count' => $baruCount,
@@ -289,6 +302,119 @@ class GuruT2qDashboardService
             'upcomingAgendas' => $upcomingAgendas,
             'latestPengumuman' => $latestPengumuman,
         ];
+    }
+
+    /**
+     * Menghitung ringkasan kelengkapan Rekap Rapor SD & Catatan T2Q untuk periode Mid & Semester dalam 1 query.
+     *
+     * @param  EloquentCollection<int, AnggotaT2q>  $members
+     * @return array<string, array<string, int|bool>>
+     */
+    public function buildCompletenessSummary(EloquentCollection $members, int $tahunAjaranId): array
+    {
+        if ($members->isEmpty() || $tahunAjaranId <= 0 || ! Schema::hasTable('akademik_t2q_rekap_rapor')) {
+            return [];
+        }
+
+        $anggotaIds = $members->pluck('id')->map(static fn ($id): int => (int) $id)->filter(static fn (int $id): bool => $id > 0)->values()->all();
+        if ($anggotaIds === []) {
+            return [];
+        }
+
+        $hasCatatanStorage = $this->raporResolverService->hasCatatanStorage();
+        $columns = [
+            'id',
+            'anggota_t2q_id',
+            'periode',
+            'tahsin_nilai',
+            'tahsin_deskripsi',
+            'tahfizh_nilai',
+            'tahfizh_deskripsi',
+        ];
+        if ($hasCatatanStorage) {
+            $columns[] = 'catatan_t2q';
+        }
+
+        $raporRows = RaporT2q::query()
+            ->select($columns)
+            ->where('akademik_master_tahun_ajaran_id', $tahunAjaranId)
+            ->whereIn('anggota_t2q_id', $anggotaIds)
+            ->get();
+
+        return $this->computeCompletenessFromRecords($members, $raporRows, $hasCatatanStorage);
+    }
+
+    /**
+     * Menghitung indikator kelengkapan Rekap Rapor SD & Catatan T2Q di memori (mudah diuji tanpa DB).
+     *
+     * @param  EloquentCollection<int, AnggotaT2q>  $members
+     * @param  Collection<int, RaporT2q>  $raporRows
+     * @return array<string, array<string, int|bool>>
+     */
+    public function computeCompletenessFromRecords(
+        EloquentCollection $members,
+        Collection $raporRows,
+        bool $hasCatatanStorage = true
+    ): array {
+        if ($members->isEmpty()) {
+            return [];
+        }
+
+        $sdIdSet = [];
+        foreach ($members as $member) {
+            $jenjang = strtoupper(trim((string) ($member->relationLoaded('anggotaKelas') ? $member->anggotaKelas?->kelas?->jenjang_kelas : '')));
+            if ($jenjang === Kkm::TARGET_UNIT) {
+                $sdIdSet[(int) $member->id] = true;
+            }
+        }
+
+        $allTotal = $members->count();
+        $sdTotal = count($sdIdSet);
+
+        $rowsByPeriode = [
+            PeriodeTp::PERIODE_MID => [],
+            PeriodeTp::PERIODE_SEMESTER => [],
+        ];
+        foreach ($raporRows as $row) {
+            $pKey = strtolower(trim((string) $row->periode)) === PeriodeTp::PERIODE_SEMESTER
+                ? PeriodeTp::PERIODE_SEMESTER
+                : PeriodeTp::PERIODE_MID;
+            $rowsByPeriode[$pKey][(int) $row->anggota_t2q_id] = $row;
+        }
+
+        $result = [];
+        foreach ([PeriodeTp::PERIODE_MID, PeriodeTp::PERIODE_SEMESTER] as $pKey) {
+            $rekapFilled = 0;
+            $catatanFilled = 0;
+
+            foreach ($rowsByPeriode[$pKey] as $anggotaT2qId => $row) {
+                if (isset($sdIdSet[$anggotaT2qId])) {
+                    $hasRekap = $row->tahsin_nilai !== null
+                        || $row->tahfizh_nilai !== null
+                        || trim((string) ($row->tahsin_deskripsi ?? '')) !== ''
+                        || trim((string) ($row->tahfizh_deskripsi ?? '')) !== '';
+                    if ($hasRekap) {
+                        $rekapFilled++;
+                    }
+                }
+
+                if ($hasCatatanStorage && trim((string) ($row->catatan_t2q ?? '')) !== '') {
+                    $catatanFilled++;
+                }
+            }
+
+            $result[$pKey] = [
+                'sd_total' => $sdTotal,
+                'rekap_filled' => $rekapFilled,
+                'rekap_complete' => $sdTotal === 0 || $rekapFilled >= $sdTotal,
+                'all_total' => $allTotal,
+                'catatan_available' => $hasCatatanStorage,
+                'catatan_filled' => $catatanFilled,
+                'catatan_complete' => ! $hasCatatanStorage || $allTotal === 0 || $catatanFilled >= $allTotal,
+            ];
+        }
+
+        return $result;
     }
 
     /**

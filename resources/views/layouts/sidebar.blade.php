@@ -334,7 +334,8 @@
                 $isPengumumanActive = request()->is('informasi/pengumuman*');
                 $isPelajaranActive = request()->is('pelajaran*');
                 $isTujuanPembelajaranActive = request()->is('tujuan-pembelajaran*');
-                $isPenilaianActive = request()->is('penilaian*') && ! request()->routeIs('penilaian-kenaikan-kelas.*', 'penilaian-leger.*');
+                $isPenilaianActive = request()->is('penilaian*') && ! request()->routeIs('penilaian-kenaikan-kelas.*', 'penilaian-leger.*', 'penilaian-kesiapan-rapor.*');
+                $isKesiapanRaporActive = request()->routeIs('penilaian-kesiapan-rapor.*');
                 $isKenaikanKelasActive = request()->routeIs('penilaian-kenaikan-kelas.*');
                 $isLegerActive = request()->routeIs('penilaian-leger.*');
                 $isPresensiActive = request()->is('presensi*');
@@ -1177,6 +1178,22 @@
                         </div>
                     </a>
                     <div class="sidebar-tooltip">Prestasi Siswa</div>
+                </div>
+
+                <!-- Kesiapan Rapor -->
+                <div class="relative group/tooltip">
+                    <a href="{{ route('penilaian-kesiapan-rapor.index') }}"
+                        class="group flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all {{ $isKesiapanRaporActive ? $menuActiveClass : $menuInactiveClass }}">
+                        <div class="flex items-center gap-3">
+                            <svg class="h-4 w-4 shrink-0 {{ $isKesiapanRaporActive ? $menuIconActiveClass : $menuIconInactiveClass }}"
+                                fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+                            </svg>
+                            <span class="menu-text">Kesiapan Rapor</span>
+                        </div>
+                    </a>
+                    <div class="sidebar-tooltip">Kesiapan Rapor</div>
                 </div>
 
                 <!-- Kenaikan Kelas -->

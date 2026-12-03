@@ -363,6 +363,82 @@
                 display: none;
             }
 
+            .np-table.is-mode-compact .np-aspek-col {
+                display: none;
+            }
+
+            .np-table.is-mode-final .np-tp-col,
+            .np-table.is-mode-final .np-sumatif-detail-col {
+                display: none;
+            }
+
+            .np-view-mode-seg {
+                display: inline-flex;
+                align-items: center;
+                padding: 0.18rem;
+                background: #f1f5f9;
+                border: 1px solid #e2e8f0;
+                border-radius: 10px;
+                gap: 0.16rem;
+            }
+
+            .np-view-mode-btn {
+                display: inline-flex;
+                align-items: center;
+                gap: 0.28rem;
+                padding: 0.28rem 0.62rem;
+                border-radius: 7px;
+                border: 0;
+                background: transparent;
+                color: #475569;
+                font-size: 0.72rem;
+                font-weight: 700;
+                cursor: pointer;
+                transition: all 0.14s ease;
+                white-space: nowrap;
+            }
+
+            .np-view-mode-btn:hover {
+                color: #0f172a;
+                background: rgba(255, 255, 255, 0.75);
+            }
+
+            .np-view-mode-btn.is-active {
+                background: linear-gradient(135deg, #ea580c 0%, #d97706 100%);
+                color: #ffffff;
+                box-shadow: 0 1px 4px rgba(234, 88, 12, 0.28);
+            }
+
+            .np-kkm-filter-btn {
+                display: inline-flex;
+                align-items: center;
+                gap: 0.32rem;
+                height: 32px;
+                padding: 0 0.68rem;
+                border-radius: 9px;
+                border: 1px solid #fecdd3;
+                background: #fff1f2;
+                color: #be123c;
+                font-size: 0.72rem;
+                font-weight: 700;
+                cursor: pointer;
+                transition: all 0.14s ease;
+                white-space: nowrap;
+                font-variant-numeric: tabular-nums;
+            }
+
+            .np-kkm-filter-btn:hover {
+                background: #ffe4e6;
+                border-color: #fda4af;
+            }
+
+            .np-kkm-filter-btn.is-active {
+                background: #dc2626;
+                border-color: #dc2626;
+                color: #ffffff;
+                box-shadow: 0 1px 4px rgba(220, 38, 38, 0.28);
+            }
+
             .np-th-tp-inner {
                 display: inline-flex;
                 align-items: center;
@@ -454,8 +530,9 @@
             }
 
             .np-matrix-scroll {
-                overflow-x: auto;
+                overflow: auto;
                 max-width: 100%;
+                max-height: 70vh;
             }
 
             .np-table {
@@ -464,6 +541,18 @@
                 border-spacing: 0;
                 font-size: 0.78rem;
                 font-variant-numeric: tabular-nums;
+            }
+
+            .np-table thead tr:first-child th {
+                position: sticky;
+                top: 0;
+                z-index: 4;
+            }
+
+            .np-table thead tr:nth-child(2) th {
+                position: sticky;
+                top: var(--np-head-row1-h, 39px);
+                z-index: 4;
             }
 
             .np-table th,
@@ -648,8 +737,52 @@
 
             thead .np-sticky-col-1,
             thead .np-sticky-col-2 {
-                z-index: 5;
+                z-index: 7 !important;
                 background: #e2e8f0;
+            }
+
+            .np-narapor-cell {
+                background: #fff7ed;
+                color: #9a3412;
+                font-weight: 800;
+                text-align: center;
+                min-width: 78px;
+            }
+
+            .np-narapor-cell.is-below-kkm {
+                background: #fef2f2;
+                color: #b91c1c;
+            }
+
+            .np-predikat-cell {
+                background: #ffffff;
+                text-align: center;
+                min-width: 76px;
+            }
+
+            @media (min-width: 768px) {
+                .np-sticky-right-1 {
+                    position: sticky;
+                    right: 0;
+                    z-index: 3;
+                    width: 76px;
+                    min-width: 76px;
+                }
+
+                .np-sticky-right-2 {
+                    position: sticky;
+                    right: 76px;
+                    z-index: 3;
+                    width: 82px;
+                    min-width: 82px;
+                    border-left: 2px solid #fdba74 !important;
+                    box-shadow: -4px 0 8px rgba(15, 23, 42, 0.08);
+                }
+
+                thead .np-sticky-right-1,
+                thead .np-sticky-right-2 {
+                    z-index: 7 !important;
+                }
             }
 
             .np-score-input {
@@ -1178,6 +1311,12 @@
         $visibleSumatifCount = $visibleMidSumatifBabs->count() + $displaySumatifBabs->count();
         $readOnlyMidItemsCount = $readOnlyMidTpCount + $visibleMidSumatifBabs->count();
         $hasSumatifCols = $visibleSumatifCount > 0;
+        $belowKkmCount = 0;
+        foreach ($students as $stItem) {
+            if (($rekapMapelLookup["{$stItem->id}:{$periode}"]?->tuntas_kkm ?? null) === false) {
+                $belowKkmCount++;
+            }
+        }
         $kkmDisplay = rtrim(rtrim(number_format((float) $kkmNilai, 2, '.', ''), '0'), '.');
 
         $bobotFormulaParts = array_values(array_filter([
@@ -1593,20 +1732,50 @@
 
                 <div class="np-matrix-wrap">
                     <div class="np-matrix-toolbar">
-                        <div class="d-flex flex-wrap align-items-center gap-2" style="flex: 1 1 260px;">
+                        <div class="d-flex flex-wrap align-items-center gap-2" style="flex: 1 1 280px;">
                             <div class="np-search-wrap">
                                 <i class="fa fa-search"></i>
                                 <input type="search" id="npStudentSearch" class="np-search-input"
                                     placeholder="Cari nama atau NIS siswa...">
                             </div>
+
+                            <button type="button" id="btnFilterBelowKkm" class="np-kkm-filter-btn"
+                                aria-pressed="false"
+                                title="Tampilkan hanya siswa dengan NA Rapor di bawah KKM ({{ $kkmDisplay }})">
+                                <i class="fa fa-filter"></i>
+                                <span>Belum Tuntas (<span id="npBelowKkmCount">{{ $belowKkmCount }}</span>)</span>
+                            </button>
+
                             @if ($displayTpList->isNotEmpty())
-                                <span class="small text-muted d-none d-lg-inline">
-                                    <i class="fa fa-info-circle text-warning mr-1"></i>Klik kode TP untuk lihat isi tujuan pembelajaran.
+                                <span class="small text-muted d-none d-xl-inline">
+                                    <i class="fa fa-info-circle text-warning mr-1"></i>Kolom hasil akhir tetap menempel di kanan.
                                 </span>
                             @endif
                         </div>
 
                         <div class="np-toolbar-actions">
+                            <div class="np-view-mode-seg" role="group" aria-label="Mode tampilan kolom nilai">
+                                <button type="button" class="np-view-mode-btn is-active" data-np-view-mode="full"
+                                    title="Tampilkan seluruh kolom aspek TP, sumatif, dan hasil akhir">
+                                    <i class="fa fa-th"></i> Lengkap
+                                </button>
+                                @if ($displayTpList->isNotEmpty())
+                                    <button type="button" class="np-view-mode-btn" data-np-view-mode="compact"
+                                        title="Ringkas tiap TP menjadi 1 kolom NA TP saja">
+                                        <i class="fa fa-compress-alt"></i> Ringkas NA TP
+                                    </button>
+                                @endif
+                                <button type="button" class="np-view-mode-btn" data-np-view-mode="final"
+                                    title="Fokus cek rata-rata sumatif, ujian, NA Rapor, dan predikat">
+                                    <i class="fa fa-award"></i> Hasil Akhir
+                                </button>
+                            </div>
+
+                            <button type="button" id="btnJumpEndMatrix" class="np-mid-toggle-btn d-md-none"
+                                title="Gulir langsung ke kolom Hasil Akhir">
+                                Hasil Akhir <i class="fa fa-arrow-right ml-1"></i>
+                            </button>
+
                             @if (! $isMid && $readOnlyMidItemsCount > 0)
                                 <button type="button" id="btnToggleMidCols" class="np-mid-toggle-btn" aria-pressed="false"
                                     data-mid-count="{{ $readOnlyMidItemsCount }}"
@@ -1770,8 +1939,10 @@
                                             @if (! $isReadOnlyMidTp)
                                                 data-progress-th="tp:{{ $tp->id }}"
                                                 data-progress-label="{{ $tp->kode_tp }}"
+                                                data-tp-group-th="{{ $tp->id }}"
+                                                data-full-colspan="{{ $colspan }}"
                                             @endif
-                                            class="np-th-tp {{ $isReadOnlyMidTp ? 'is-mid-readonly np-mid-col' : '' }}">
+                                            class="np-th-tp np-tp-col {{ $isReadOnlyMidTp ? 'is-mid-readonly np-mid-col' : '' }}">
                                             <div class="np-th-tp-inner">
                                                 <button type="button"
                                                     class="np-tp-tooltip-trigger"
@@ -1843,8 +2014,8 @@
                                             {{ $ujianProg['filled'] }}/{{ $ujianProg['total'] }}
                                         </span>
                                     </th>
-                                    <th rowspan="2" class="np-th-rapor">NA Rapor</th>
-                                    <th rowspan="2" class="np-th-rapor" style="background: #9a3412;">Predikat</th>
+                                    <th rowspan="2" class="np-th-rapor np-sticky-right-2">NA Rapor</th>
+                                    <th rowspan="2" class="np-th-rapor np-sticky-right-1" style="background: #9a3412;">Predikat</th>
                                 </tr>
                                 <tr>
                                     @foreach ($displayTpList as $tp)
@@ -1853,13 +2024,13 @@
                                             $tpAspeks = $aspeksByTp->get($tp->id, collect());
                                         @endphp
                                         @if ($isReadOnlyMidTp)
-                                            <th class="np-th-natp is-mid-readonly np-mid-col"
+                                            <th class="np-th-natp np-tp-col np-natp-col is-mid-readonly np-mid-col"
                                                 title="Nilai Akhir TP dari Mid Semester (Read-Only)">
                                                 <i class="fa fa-lock mr-1" style="font-size: 0.62rem;"></i>NA Mid
                                             </th>
                                         @else
                                             @foreach ($tpAspeks as $aspek)
-                                                <th class="np-th-aspek" data-aspek-col="{{ $aspek->id }}">
+                                                <th class="np-th-aspek np-tp-col np-aspek-col" data-aspek-col="{{ $aspek->id }}">
                                                     <div class="d-inline-flex align-items-center justify-content-center gap-1">
                                                         <span>{{ $aspek->nama_aspek }}</span>
                                                         @if (! $isLocked)
@@ -1889,12 +2060,12 @@
                                                     </div>
                                                 </th>
                                             @endforeach
-                                            <th class="np-th-natp">NA TP</th>
+                                            <th class="np-th-natp np-tp-col np-natp-col">NA TP</th>
                                         @endif
                                     @endforeach
                                     @if ($hasSumatifCols)
                                         @foreach ($visibleMidSumatifBabs as $midBab)
-                                            <th class="np-th-sumatif-mid np-mid-col" data-sumatif-mid-col="{{ $midBab->id }}"
+                                            <th class="np-th-sumatif-mid np-mid-col np-sumatif-detail-col" data-sumatif-mid-col="{{ $midBab->id }}"
                                                 title="{{ ($midBab->keterangan ? $midBab->keterangan.' — ' : '').'Sumatif Bab dari Mid Semester (Read-Only)' }}">
                                                 <div>{{ $midBab->nama_bab }}</div>
                                                 <div style="font-size: 0.6rem; font-weight: 700; color: #64748b;">
@@ -1907,7 +2078,7 @@
                                                 $babProg = $progressByCol["sumatif:{$bab->id}"] ?? ['filled' => 0, 'total' => $totalStudentCount];
                                                 $babProgClass = $babProg['filled'] === 0 ? 'is-empty' : ($babProg['filled'] >= $babProg['total'] ? 'is-done' : 'is-partial');
                                             @endphp
-                                            <th class="np-th-sumatif"
+                                            <th class="np-th-sumatif np-sumatif-detail-col"
                                                 data-sumatif-col="{{ $bab->id }}"
                                                 data-progress-th="sumatif:{{ $bab->id }}"
                                                 data-progress-label="{{ $bab->nama_bab }}"
@@ -1953,8 +2124,10 @@
                                     @php
                                         $studentName = $student->siswa?->nama_lengkap ?? $student->siswa_nis;
                                         $rekapMapel = $rekapMapelLookup["{$student->id}:{$periode}"] ?? null;
+                                        $rowBelowKkm = $rekapMapel?->tuntas_kkm === false;
                                     @endphp
                                     <tr data-student-row="{{ $student->id }}"
+                                        data-below-kkm="{{ $rowBelowKkm ? '1' : '0' }}"
                                         data-student-search="{{ mb_strtolower($studentName.' '.$student->siswa_nis) }}">
                                         <td class="np-sticky-col-1 text-muted">{{ $idx + 1 }}</td>
                                         <td class="np-sticky-col-2">
@@ -1975,7 +2148,7 @@
                                             @endphp
 
                                             @if ($isReadOnlyMidTp)
-                                                <td class="np-natp-cell np-natp-readonly-cell np-mid-col {{ ($midNaTpValue !== null && (float) $midNaTpValue < (float) $kkmNilai) ? 'is-below-kkm' : '' }}"
+                                                <td class="np-natp-cell np-tp-col np-natp-col np-natp-readonly-cell np-mid-col {{ ($midNaTpValue !== null && (float) $midNaTpValue < (float) $kkmNilai) ? 'is-below-kkm' : '' }}"
                                                     data-readonly-mid-tp-cell="{{ $student->id }}:{{ $tp->id }}"
                                                     data-mid-score="{{ $midNaTpValue !== null ? (int) round((float) $midNaTpValue) : '' }}"
                                                     title="Nilai TP dari Mid Semester (Read-Only)">
@@ -1993,7 +2166,7 @@
                                                             : '';
                                                         $isBelow = $cellVal !== null && (float) $cellVal < (float) $kkmNilai;
                                                     @endphp
-                                                    <td class="text-center">
+                                                    <td class="text-center np-tp-col np-aspek-col">
                                                         <input type="number"
                                                             step="0.01"
                                                             min="0"
@@ -2010,7 +2183,7 @@
                                                     </td>
                                                 @endforeach
 
-                                                <td class="np-natp-cell {{ ($naTpValue !== null && (float) $naTpValue < (float) $kkmNilai) ? 'is-below-kkm' : '' }}"
+                                                <td class="np-natp-cell np-tp-col np-natp-col {{ ($naTpValue !== null && (float) $naTpValue < (float) $kkmNilai) ? 'is-below-kkm' : '' }}"
                                                     data-natp-cell="{{ $student->id }}:{{ $tp->id }}">
                                                     <span class="js-natp-value">
                                                         {{ $naTpValue !== null ? (int) round((float) $naTpValue) : '-' }}
@@ -2029,7 +2202,7 @@
                                                         : '-';
                                                     $isMidSumBelow = $midSumVal !== null && (float) $midSumVal < (float) $kkmNilai;
                                                 @endphp
-                                                <td class="np-sumatif-mid-cell np-mid-col {{ $isMidSumBelow ? 'is-below-kkm' : '' }}"
+                                                <td class="np-sumatif-mid-cell np-mid-col np-sumatif-detail-col {{ $isMidSumBelow ? 'is-below-kkm' : '' }}"
                                                     data-readonly-mid-sumatif-cell="{{ $student->id }}:{{ $midBab->id }}"
                                                     data-mid-score="{{ $midSumVal !== null ? rtrim(rtrim(number_format((float) $midSumVal, 2, '.', ''), '0'), '.') : '' }}"
                                                     title="Nilai Sumatif Bab Mid Semester (Read-Only)">
@@ -2046,7 +2219,7 @@
                                                         : '';
                                                     $isSumBelow = $sumVal !== null && (float) $sumVal < (float) $kkmNilai;
                                                 @endphp
-                                                <td class="text-center" style="background: #f0fdfa;">
+                                                <td class="text-center np-sumatif-detail-col" style="background: #f0fdfa;">
                                                     <input type="number"
                                                         step="0.01"
                                                         min="0"
@@ -2094,12 +2267,11 @@
                                                 @disabled($isLocked)
                                                 class="np-score-input np-ujian-input {{ $isUjianBelow ? 'is-below-kkm' : '' }}">
                                         </td>
-                                        <td class="text-center font-weight-bold"
-                                            style="background: #fff7ed; color: #9a3412;"
+                                        <td class="np-narapor-cell np-sticky-right-2 {{ $rowBelowKkm ? 'is-below-kkm' : '' }}"
                                             data-narapor-cell="{{ $student->id }}">
                                             {{ $naRaporVal !== null ? (int) round((float) $naRaporVal) : '-' }}
                                         </td>
-                                        <td class="text-center" data-predikat-cell="{{ $student->id }}">
+                                        <td class="np-predikat-cell np-sticky-right-1" data-predikat-cell="{{ $student->id }}">
                                             @if ($predRapor !== null)
                                                 <span class="badge {{ $isTuntasRapor === false ? 'badge-danger' : 'badge-success' }}">
                                                     {{ $predRapor }}
@@ -3057,14 +3229,24 @@
                 }
 
                 if (avgRapor === null) {
-                    if (naRaporCell) naRaporCell.textContent = '-';
+                    if (naRaporCell) {
+                        naRaporCell.textContent = '-';
+                        naRaporCell.classList.remove('is-below-kkm');
+                    }
                     if (predCell) predCell.innerHTML = '<span class="text-muted">-</span>';
+                    tr.dataset.belowKkm = '0';
                     return;
                 }
 
                 if (naRaporCell) naRaporCell.textContent = avgRapor;
 
                 const matched = resolvePredikat(avgRapor);
+                const isBelowRapor = matched ? !matched.is_tuntas : (avgRapor < kkmNilai);
+                if (naRaporCell) {
+                    naRaporCell.classList.toggle('is-below-kkm', isBelowRapor);
+                }
+                tr.dataset.belowKkm = isBelowRapor ? '1' : '0';
+
                 if (predCell) {
                     if (matched) {
                         const cls = matched.is_tuntas ? 'badge-success' : 'badge-danger';
@@ -3360,6 +3542,119 @@
                 });
             }
 
+            const sumatifGroupTh = document.getElementById('npSumatifGroupTh');
+            const viewModeButtons = document.querySelectorAll('[data-np-view-mode]');
+            const belowKkmCountEl = document.getElementById('npBelowKkmCount');
+            const filterBelowKkmBtn = document.getElementById('btnFilterBelowKkm');
+            const studentSearchInput = document.getElementById('npStudentSearch');
+            const matrixScrollEl = table.closest('.np-matrix-scroll');
+
+            const syncStickyHeaderOffsets = function () {
+                const row1 = table.querySelector('thead tr:first-child');
+                if (row1) {
+                    const h = Math.round(row1.getBoundingClientRect().height);
+                    if (h > 0) {
+                        table.style.setProperty('--np-head-row1-h', h + 'px');
+                    }
+                }
+            };
+
+            const syncSumatifGroupColspan = function () {
+                if (!sumatifGroupTh) return;
+                if (table.classList.contains('is-mode-final')) {
+                    sumatifGroupTh.colSpan = 1;
+                    return;
+                }
+                const hideMid = table.classList.contains('is-hide-mid');
+                const targetColspan = hideMid
+                    ? parseInt(sumatifGroupTh.dataset.semColspan || '1', 10)
+                    : parseInt(sumatifGroupTh.dataset.fullColspan || '1', 10);
+                sumatifGroupTh.colSpan = Math.max(1, targetColspan);
+            };
+
+            const applyViewMode = function (mode) {
+                let normalized = (mode === 'compact' || mode === 'final') ? mode : 'full';
+                const hasCompactBtn = document.querySelector('[data-np-view-mode="compact"]') !== null;
+                if (normalized === 'compact' && !hasCompactBtn) {
+                    normalized = 'full';
+                }
+
+                table.classList.toggle('is-mode-compact', normalized === 'compact');
+                table.classList.toggle('is-mode-final', normalized === 'final');
+
+                viewModeButtons.forEach(function (btn) {
+                    const isActive = btn.dataset.npViewMode === normalized;
+                    btn.classList.toggle('is-active', isActive);
+                    btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+                });
+
+                table.querySelectorAll('thead th[data-tp-group-th]').forEach(function (th) {
+                    const fullSpan = parseInt(th.dataset.fullColspan || '1', 10);
+                    th.colSpan = normalized === 'compact' ? 1 : Math.max(1, fullSpan);
+                });
+
+                syncSumatifGroupColspan();
+                requestAnimationFrame(syncStickyHeaderOffsets);
+
+                try {
+                    localStorage.setItem('np_nilai_tp_view_mode', normalized);
+                } catch (err) {}
+            };
+
+            let initialViewMode = 'full';
+            try {
+                initialViewMode = localStorage.getItem('np_nilai_tp_view_mode') || 'full';
+            } catch (err) {}
+            applyViewMode(initialViewMode);
+
+            viewModeButtons.forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    applyViewMode(btn.dataset.npViewMode || 'full');
+                });
+            });
+
+            const syncBelowKkmCounter = function () {
+                if (!belowKkmCountEl) return;
+                let cnt = 0;
+                table.querySelectorAll('tbody tr[data-student-row]').forEach(function (tr) {
+                    if (tr.dataset.belowKkm === '1') {
+                        cnt++;
+                    }
+                });
+                belowKkmCountEl.textContent = String(cnt);
+            };
+
+            let isFilterBelowKkm = false;
+            const applyRowFilters = function () {
+                const q = studentSearchInput ? studentSearchInput.value.trim().toLowerCase() : '';
+                table.querySelectorAll('tbody tr[data-student-row]').forEach(function (tr) {
+                    const hay = tr.dataset.studentSearch || '';
+                    const matchesText = q === '' || hay.indexOf(q) !== -1;
+                    const matchesKkm = !isFilterBelowKkm || tr.dataset.belowKkm === '1';
+                    tr.style.display = (matchesText && matchesKkm) ? '' : 'none';
+                });
+            };
+
+            if (studentSearchInput) {
+                studentSearchInput.addEventListener('input', applyRowFilters);
+            }
+
+            if (filterBelowKkmBtn) {
+                filterBelowKkmBtn.addEventListener('click', function () {
+                    isFilterBelowKkm = !isFilterBelowKkm;
+                    filterBelowKkmBtn.classList.toggle('is-active', isFilterBelowKkm);
+                    filterBelowKkmBtn.setAttribute('aria-pressed', isFilterBelowKkm ? 'true' : 'false');
+                    applyRowFilters();
+                });
+            }
+
+            const jumpEndBtn = document.getElementById('btnJumpEndMatrix');
+            if (jumpEndBtn && matrixScrollEl) {
+                jumpEndBtn.addEventListener('click', function () {
+                    matrixScrollEl.scrollTo({ left: matrixScrollEl.scrollWidth, behavior: 'smooth' });
+                });
+            }
+
             table.addEventListener('input', function (e) {
                 if (!e.target.classList.contains('np-score-input')) {
                     return;
@@ -3367,22 +3662,20 @@
                 const tr = e.target.closest('tr');
                 if (tr) recalculateRow(tr);
                 recalculateFillingProgress();
+                syncBelowKkmCounter();
             });
 
-            const studentSearchInput = document.getElementById('npStudentSearch');
-            if (studentSearchInput) {
-                studentSearchInput.addEventListener('input', function () {
-                    const q = studentSearchInput.value.trim().toLowerCase();
-                    table.querySelectorAll('tbody tr[data-student-row]').forEach(function (tr) {
-                        const hay = tr.dataset.studentSearch || '';
-                        tr.style.display = q === '' || hay.indexOf(q) !== -1 ? '' : 'none';
-                    });
-                });
+            if (progressStrip) {
+                progressStrip.addEventListener('click', function (e) {
+                    const chip = e.target.closest('.js-jump-pending-col');
+                    if (chip && (table.classList.contains('is-mode-compact') || table.classList.contains('is-mode-final'))) {
+                        applyViewMode('full');
+                    }
+                }, true);
             }
 
             // Toggle Tampilkan / Sembunyikan Kolom Nilai Mid (Read-Only) di Tab Semester
             const toggleMidColsBtn = document.getElementById('btnToggleMidCols');
-            const sumatifGroupTh = document.getElementById('npSumatifGroupTh');
             if (toggleMidColsBtn) {
                 const midCount = toggleMidColsBtn.dataset.midCount || '0';
                 const applyMidCols = function (hideMid) {
@@ -3392,12 +3685,8 @@
                     toggleMidColsBtn.innerHTML = hideMid
                         ? '<i class="fa fa-eye-slash mr-1"></i> Nilai Mid: Disembunyikan (' + midCount + ')'
                         : '<i class="fa fa-eye mr-1"></i> Nilai Mid: Tampil (' + midCount + ')';
-                    if (sumatifGroupTh) {
-                        const targetColspan = hideMid
-                            ? parseInt(sumatifGroupTh.dataset.semColspan || '1', 10)
-                            : parseInt(sumatifGroupTh.dataset.fullColspan || '1', 10);
-                        sumatifGroupTh.colSpan = Math.max(1, targetColspan);
-                    }
+                    syncSumatifGroupColspan();
+                    requestAnimationFrame(syncStickyHeaderOffsets);
                     try {
                         localStorage.setItem('np_nilai_tp_hide_mid', hideMid ? '1' : '0');
                     } catch (err) {}
@@ -3413,6 +3702,9 @@
                     applyMidCols(!table.classList.contains('is-hide-mid'));
                 });
             }
+
+            window.addEventListener('resize', syncStickyHeaderOffsets);
+            syncStickyHeaderOffsets();
 
             // Navigasi Excel vertikal menggunakan Enter / ArrowUp / ArrowDown pada kolom aspek yang sama
             table.addEventListener('keydown', function (e) {

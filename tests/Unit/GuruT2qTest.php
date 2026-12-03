@@ -29,6 +29,7 @@ use App\Models\Admin\Penilaian\PenilaianFinalisasi;
 use App\Models\Admin\Penilaian\PeriodeTp;
 use App\Models\Admin\Penilaian\RekapMapel;
 use App\Models\Admin\Penilaian\SumatifBab;
+use App\Models\Admin\T2q\RaporT2q;
 use App\Models\Admin\T2q\YaumiyahTahfizh;
 use App\Models\Admin\T2q\YaumiyahTahsin;
 use App\Models\User;
@@ -513,6 +514,26 @@ class GuruT2qTest extends TestCase
                 ]),
                 'assignedEkskuls' => new EloquentCollection([$ekskulPilihan]),
                 't2qFinalisasi' => $t2qFinalisasi,
+                't2qCompleteness' => [
+                    'mid' => [
+                        'sd_total' => 1,
+                        'rekap_filled' => 1,
+                        'rekap_complete' => true,
+                        'all_total' => 2,
+                        'catatan_available' => true,
+                        'catatan_filled' => 1,
+                        'catatan_complete' => false,
+                    ],
+                    'semester' => [
+                        'sd_total' => 1,
+                        'rekap_filled' => 0,
+                        'rekap_complete' => false,
+                        'all_total' => 2,
+                        'catatan_available' => true,
+                        'catatan_filled' => 0,
+                        'catatan_complete' => false,
+                    ],
+                ],
                 'stats' => [
                     'total_students' => 2,
                     'baru_count' => 1,
@@ -698,6 +719,9 @@ class GuruT2qTest extends TestCase
         $this->assertStringContainsString('Tingkat PG', $dashHtml);
         $this->assertStringContainsString('Tingkat 7', $dashHtml);
         $this->assertStringContainsString('Finalkan Mid Semester', $dashHtml);
+        $this->assertStringContainsString('Rekap SD: 1/1', $dashHtml);
+        $this->assertStringContainsString('Catatan T2Q: 1/2', $dashHtml);
+        $this->assertStringContainsString('Rekap SD: 0/1', $dashHtml);
         $this->assertStringContainsString('Zayd Ahmad', $dashHtml);
         $this->assertStringContainsString('Panahan', $dashHtml);
         $this->assertStringNotContainsString('PG Ceria', $dashHtml);
@@ -764,5 +788,54 @@ class GuruT2qTest extends TestCase
         $resp = $controller->store($reqStore, $ekskul);
         $this->assertSame(302, $resp->getStatusCode());
         $this->assertStringContainsString('/guru-t2q/ekstrakurikuler', (string) $resp->headers->get('Location'));
+    }
+
+    public function test_guru_t2q_dashboard_service_computes_rekap_and_catatan_completeness(): void
+    {
+        $kelasSd = Kelas::make(['jenjang_kelas' => 'SD', 'nama_kelas' => '4A']);
+        $kelasSmp = Kelas::make(['jenjang_kelas' => 'SMP', 'nama_kelas' => '7A']);
+
+        $ak1 = AnggotaKelas::make(['siswa_nis' => '1001']);
+        $ak1->setRelation('kelas', $kelasSd);
+        $ak2 = AnggotaKelas::make(['siswa_nis' => '1002']);
+        $ak2->setRelation('kelas', $kelasSmp);
+
+        $mSd = AnggotaT2q::make(['tingkat' => '4']);
+        $mSd->id = 301;
+        $mSd->setRelation('anggotaKelas', $ak1);
+
+        $mSmp = AnggotaT2q::make(['tingkat' => '7']);
+        $mSmp->id = 302;
+        $mSmp->setRelation('anggotaKelas', $ak2);
+
+        $raporMidSd = RaporT2q::make([
+            'anggota_t2q_id' => 301,
+            'periode' => PeriodeTp::PERIODE_MID,
+            'tahsin_nilai' => 88.0,
+            'tahsin_deskripsi' => 'Sudah baik.',
+            'catatan_t2q' => 'Rajin setor.',
+        ]);
+        $raporMidSmp = RaporT2q::make([
+            'anggota_t2q_id' => 302,
+            'periode' => PeriodeTp::PERIODE_MID,
+            'catatan_t2q' => '',
+        ]);
+
+        $service = new GuruT2qDashboardService;
+        $result = $service->computeCompletenessFromRecords(
+            new EloquentCollection([$mSd, $mSmp]),
+            collect([$raporMidSd, $raporMidSmp]),
+            true
+        );
+
+        $this->assertSame(1, $result[PeriodeTp::PERIODE_MID]['sd_total']);
+        $this->assertSame(1, $result[PeriodeTp::PERIODE_MID]['rekap_filled']);
+        $this->assertTrue($result[PeriodeTp::PERIODE_MID]['rekap_complete']);
+        $this->assertSame(2, $result[PeriodeTp::PERIODE_MID]['all_total']);
+        $this->assertSame(1, $result[PeriodeTp::PERIODE_MID]['catatan_filled']);
+        $this->assertFalse($result[PeriodeTp::PERIODE_MID]['catatan_complete']);
+
+        $this->assertSame(0, $result[PeriodeTp::PERIODE_SEMESTER]['rekap_filled']);
+        $this->assertFalse($result[PeriodeTp::PERIODE_SEMESTER]['rekap_complete']);
     }
 }

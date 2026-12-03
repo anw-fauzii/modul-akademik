@@ -1,5 +1,6 @@
 @php
     $t2qFinalisasi = is_array($t2qFinalisasi ?? null) ? $t2qFinalisasi : [];
+    $t2qCompleteness = is_array($t2qCompleteness ?? null) ? $t2qCompleteness : [];
     $compact = (bool) ($compact ?? false);
     $finalizeRoute = route('guru-t2q.finalisasi.finalize');
     $unlockRoute = route('guru-t2q.finalisasi.unlock');
@@ -75,6 +76,37 @@
                                             Klik <strong>Finalkan</strong> setelah setoran T2Q periode {{ $pLabel }} lengkap diverifikasi.
                                         @endif
                                     </div>
+
+                                    @if (isset($t2qCompleteness[$periodeKey]) && is_array($t2qCompleteness[$periodeKey]))
+                                        @php
+                                            $cSlot = $t2qCompleteness[$periodeKey];
+                                            $sdTotal = (int) ($cSlot['sd_total'] ?? 0);
+                                            $rekapFilled = (int) ($cSlot['rekap_filled'] ?? 0);
+                                            $rekapDone = (bool) ($cSlot['rekap_complete'] ?? false);
+                                            $allTotal = (int) ($cSlot['all_total'] ?? 0);
+                                            $catatanFilled = (int) ($cSlot['catatan_filled'] ?? 0);
+                                            $catatanDone = (bool) ($cSlot['catatan_complete'] ?? false);
+                                            $catatanAvail = (bool) ($cSlot['catatan_available'] ?? false);
+                                        @endphp
+                                        <div class="d-flex flex-wrap align-items-center mt-2" style="gap: 0.35rem;">
+                                            @if ($sdTotal > 0)
+                                                <a href="{{ route('guru-t2q.rapor.index', ['periode' => $periodeKey]) }}"
+                                                    class="badge px-2 py-1 text-decoration-none font-weight-semibold"
+                                                    style="border-radius: 999px; font-size: 0.65rem; background: {{ $rekapDone ? '#dcfce7' : '#fef3c7' }}; color: {{ $rekapDone ? '#166534' : '#92400e' }}; border: 1px solid {{ $rekapDone ? '#bbf7d0' : '#fde68a' }};">
+                                                    <i class="fa {{ $rekapDone ? 'fa-check-circle' : 'fa-exclamation-circle' }} mr-1"></i>
+                                                    Rekap SD: {{ $rekapFilled }}/{{ $sdTotal }}
+                                                </a>
+                                            @endif
+                                            @if ($catatanAvail && $allTotal > 0)
+                                                <a href="{{ route('guru-t2q.catatan-rapor.index', ['periode' => $periodeKey]) }}"
+                                                    class="badge px-2 py-1 text-decoration-none font-weight-semibold"
+                                                    style="border-radius: 999px; font-size: 0.65rem; background: {{ $catatanDone ? '#dcfce7' : '#fef3c7' }}; color: {{ $catatanDone ? '#166534' : '#92400e' }}; border: 1px solid {{ $catatanDone ? '#bbf7d0' : '#fde68a' }};">
+                                                    <i class="fa {{ $catatanDone ? 'fa-check-circle' : 'fa-pen' }} mr-1"></i>
+                                                    Catatan T2Q: {{ $catatanFilled }}/{{ $allTotal }}
+                                                </a>
+                                            @endif
+                                        </div>
+                                    @endif
                                 </div>
 
                                 <div class="d-flex flex-wrap align-items-center" style="gap: 0.35rem;">

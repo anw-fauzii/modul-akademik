@@ -503,6 +503,7 @@
             <!-- 3. PANEL FINALISASI T2Q -->
             @include('guruT2q.partials._finalisasi_card', [
                 't2qFinalisasi' => $t2qFinalisasi,
+                't2qCompleteness' => $t2qCompleteness ?? [],
                 'compact' => false,
             ])
 

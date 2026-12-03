@@ -13,6 +13,7 @@ use App\Models\Admin\Pelajaran\JadwalPelajaran;
 use App\Models\Admin\Pelajaran\MataPelajaran;
 use App\Models\Admin\Penilaian\Kkm;
 use App\Models\Admin\Penilaian\PenilaianFinalisasi;
+use App\Models\Admin\Penilaian\PenilaianFinalisasiLog;
 use App\Models\Admin\Penilaian\PeriodeTp;
 use App\Models\Admin\Penilaian\RekapMapel;
 use App\Models\User;
@@ -21,10 +22,13 @@ use App\Services\WaliKelas\WaliKelasScopeService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 class PenilaianFinalisasiService
 {
+    private ?bool $auditLogTableAvailable = null;
+
     public function __construct(
         protected ?WaliKelasScopeService $scopeService = null,
         protected ?UnitScopeService $unitScopeService = null
@@ -277,6 +281,12 @@ class PenilaianFinalisasiService
         );
 
         return DB::transaction(function () use ($normalized, $user, $actorName, $scopeKey): PenilaianFinalisasi {
+            $existing = PenilaianFinalisasi::query()
+                ->select(['id', 'status'])
+                ->where('scope_key', $scopeKey)
+                ->first();
+            $wasAlreadyFinal = $existing instanceof PenilaianFinalisasi && $existing->isFinal();
+
             $record = PenilaianFinalisasi::query()->updateOrCreate(
                 ['scope_key' => $scopeKey],
                 [
@@ -293,7 +303,12 @@ class PenilaianFinalisasiService
                 ]
             );
 
-            return $record->refresh();
+            $fresh = $record->refresh();
+            if (! $wasAlreadyFinal) {
+                $this->appendAuditLog($fresh, $user, $actorName, PenilaianFinalisasiLog::ACTION_FINALIZE);
+            }
+
+            return $fresh;
         });
     }
 
@@ -340,7 +355,10 @@ class PenilaianFinalisasiService
                 'unlock_reason' => $cleanReason,
             ]);
 
-            return $record->refresh();
+            $fresh = $record->refresh();
+            $this->appendAuditLog($fresh, $user, $actorName, PenilaianFinalisasiLog::ACTION_UNLOCK, $cleanReason);
+
+            return $fresh;
         });
     }
 
@@ -1204,5 +1222,58 @@ class PenilaianFinalisasiService
         }
 
         return trim((string) ($user->name ?? 'Pengguna'));
+    }
+
+    private function hasAuditLogTable(): bool
+    {
+        if ($this->auditLogTableAvailable !== null) {
+            return $this->auditLogTableAvailable;
+        }
+
+        try {
+            return $this->auditLogTableAvailable = Schema::hasTable('akademik_penilaian_finalisasi_logs');
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    private function resolveActorRoleLabel(User $user): string
+    {
+        return match (true) {
+            $user->hasRole('super admin') => 'Super Admin',
+            $user->hasRole('admin unit') => 'Admin Unit',
+            $user->hasRole('wali kelas') => 'Wali Kelas',
+            $user->hasRole('guru mapel sd') => 'Guru Mapel SD',
+            $user->hasRole('guru t2q') => 'Guru T2Q',
+            default => 'Pengguna',
+        };
+    }
+
+    private function appendAuditLog(
+        PenilaianFinalisasi $record,
+        User $user,
+        string $actorName,
+        string $action,
+        ?string $reason = null
+    ): void {
+        if (! $this->hasAuditLogTable()) {
+            return;
+        }
+
+        PenilaianFinalisasiLog::query()->create([
+            'penilaian_finalisasi_id' => (int) $record->id,
+            'akademik_master_tahun_ajaran_id' => (int) $record->akademik_master_tahun_ajaran_id,
+            'jenis_komponen' => (string) $record->jenis_komponen,
+            'akademik_master_kelas_id' => $record->akademik_master_kelas_id,
+            'akademik_pelajaran_mata_pelajaran_id' => $record->akademik_pelajaran_mata_pelajaran_id,
+            'akademik_master_ekstrakuler_id' => $record->akademik_master_ekstrakuler_id,
+            'periode' => (string) $record->periode,
+            'action' => $action,
+            'actor_user_id' => $user->id,
+            'actor_name' => $actorName,
+            'actor_role_label' => $this->resolveActorRoleLabel($user),
+            'reason' => $reason,
+            'created_at' => now(),
+        ]);
     }
 }

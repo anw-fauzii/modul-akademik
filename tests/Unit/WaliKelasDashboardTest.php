@@ -9,13 +9,18 @@ use App\Models\Admin\DataMaster\Karyawan;
 use App\Models\Admin\DataMaster\Kelas;
 use App\Models\Admin\DataMaster\Siswa;
 use App\Models\Admin\DataMaster\TahunAjaran;
+use App\Models\Admin\DataMaster\Titimangsa;
 use App\Models\Admin\Informasi\KalenderAkademik;
 use App\Models\Admin\Informasi\Pengumuman;
 use App\Models\Admin\Pelajaran\JadwalPelajaran;
 use App\Models\Admin\Pelajaran\JamPelajaran;
 use App\Models\Admin\Pelajaran\MataPelajaran;
+use App\Models\Admin\Penilaian\PeriodeTp;
 use App\Models\Admin\Presensi\PresensiSiswa;
 use App\Models\User;
+use App\Services\Admin\DataMaster\TitimangsaService;
+use App\Services\Admin\Penilaian\KenaikanKelasService;
+use App\Services\WaliKelas\RaporCatatanWaliService;
 use App\Services\WaliKelas\WaliKelasDashboardService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -213,6 +218,19 @@ class WaliKelasDashboardTest extends TestCase
                         'is_owned_by_user' => true,
                     ]],
                 ],
+                'raporAdminChecklist' => [
+                    'periode' => 'semester',
+                    'periode_label' => 'Semester',
+                    'total_students' => 1,
+                    'catatan_filled' => 0,
+                    'catatan_complete' => false,
+                    'kenaikan_applicable' => true,
+                    'kenaikan_filled' => 1,
+                    'kenaikan_complete' => true,
+                    'titimangsa' => null,
+                    'titimangsa_complete' => false,
+                    'titimangsa_label' => null,
+                ],
                 'upcomingAgendas' => new EloquentCollection([$agenda]),
                 'latestPengumuman' => new EloquentCollection([$pengumuman]),
             ])->render();
@@ -227,6 +245,10 @@ class WaliKelasDashboardTest extends TestCase
             $this->assertStringContainsString('wkDashPanelSiswa', $eligibleHtml);
             $this->assertStringContainsString('wkDashPanelMapel', $eligibleHtml);
             $this->assertStringContainsString('Kesiapan &amp; Finalisasi Rapor', $eligibleHtml);
+            $this->assertStringContainsString('Kelengkapan Administrasi Wali', $eligibleHtml);
+            $this->assertStringContainsString('Catatan Rapor Wali', $eligibleHtml);
+            $this->assertStringContainsString('Keputusan Kenaikan Kelas', $eligibleHtml);
+            $this->assertStringContainsString('Titimangsa Unit', $eligibleHtml);
             $this->assertStringContainsString('Pramuka (Wajib)', $eligibleHtml);
             $this->assertStringContainsString('Pekan P5 Kelas 5', $eligibleHtml);
             $this->assertStringContainsString('Jadwal PSTS Semester 1', $eligibleHtml);
@@ -250,5 +272,59 @@ class WaliKelasDashboardTest extends TestCase
         } finally {
             Model::preventLazyLoading(false);
         }
+    }
+
+    public function test_build_rapor_admin_checklist_aggregates_catatan_kenaikan_and_titimangsa(): void
+    {
+        $ta = TahunAjaran::make(['nama_tahun_ajaran' => '2026/2027', 'semester' => '2', 'is_active' => true]);
+        $ta->id = 2;
+
+        $kelas = Kelas::make([
+            'akademik_master_tahun_ajaran_id' => 2,
+            'akademik_master_sekolah_id' => 10,
+            'jenjang_kelas' => 'SD',
+            'tingkatan_kelas' => '5',
+            'nama_kelas' => '5 Al-Fatih',
+        ]);
+        $kelas->id = 10;
+
+        $titimangsa = Titimangsa::make([
+            'tempat' => 'Garut',
+            'tanggal_titimangsa' => '2026-12-19',
+        ]);
+
+        $catatanMock = $this->createMock(RaporCatatanWaliService::class);
+        $catatanMock->expects($this->once())
+            ->method('loadFilledStatusByAnggotaIds')
+            ->with([101, 102], PeriodeTp::PERIODE_SEMESTER)
+            ->willReturn([101 => true]);
+
+        $kenaikanMock = $this->createMock(KenaikanKelasService::class);
+        $kenaikanMock->expects($this->once())
+            ->method('loadDecisionsMapForAnggotaIds')
+            ->with([101, 102])
+            ->willReturn([101 => 'ok', 102 => 'ok']);
+
+        $titimangsaMock = $this->createMock(TitimangsaService::class);
+        $titimangsaMock->expects($this->once())
+            ->method('resolveForKelas')
+            ->with($kelas, PeriodeTp::PERIODE_SEMESTER)
+            ->willReturn($titimangsa);
+
+        $service = new WaliKelasDashboardService(
+            catatanWaliService: $catatanMock,
+            kenaikanKelasService: $kenaikanMock,
+            titimangsaService: $titimangsaMock
+        );
+
+        $checklist = $service->buildRaporAdminChecklist($kelas, $ta, [101, 102], 2, PeriodeTp::PERIODE_SEMESTER);
+
+        $this->assertSame(1, $checklist['catatan_filled']);
+        $this->assertFalse($checklist['catatan_complete']);
+        $this->assertTrue($checklist['kenaikan_applicable']);
+        $this->assertSame(2, $checklist['kenaikan_filled']);
+        $this->assertTrue($checklist['kenaikan_complete']);
+        $this->assertTrue($checklist['titimangsa_complete']);
+        $this->assertSame($titimangsa->titimangsa_label, $checklist['titimangsa_label']);
     }
 }

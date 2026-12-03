@@ -31,6 +31,7 @@ use App\Http\Controllers\Admin\Pelajaran\KelompokPelajaranController;
 use App\Http\Controllers\Admin\Pelajaran\MataPelajaranController;
 use App\Http\Controllers\Admin\Penilaian\FinalisasiController;
 use App\Http\Controllers\Admin\Penilaian\KenaikanKelasController;
+use App\Http\Controllers\Admin\Penilaian\KesiapanRaporController;
 use App\Http\Controllers\Admin\Penilaian\KkmController;
 use App\Http\Controllers\Admin\Penilaian\LegerController;
 use App\Http\Controllers\Admin\Penilaian\PenilaianTpController;
@@ -423,6 +424,8 @@ Route::middleware(['auth', 'sso.check', 'nocache', 'sqid.decode'])->group(functi
         ->name('penilaian-finalisasi.finalize');
     Route::post('/penilaian/finalisasi/unlock', [FinalisasiController::class, 'unlock'])
         ->name('penilaian-finalisasi.unlock');
+    Route::get('/penilaian/kesiapan-rapor', [KesiapanRaporController::class, 'index'])
+        ->name('penilaian-kesiapan-rapor.index');
     Route::get('/penilaian/rapor', [RaporController::class, 'index'])
         ->name('penilaian-rapor.index');
     Route::get('/penilaian/kenaikan-kelas', [KenaikanKelasController::class, 'index'])
