@@ -269,6 +269,10 @@ Route::middleware(['auth', 'sso.check', 'nocache', 'sqid.decode'])->group(functi
         ->name('guru-t2q.ekstrakurikuler.index');
     Route::post('/guru-t2q/ekstrakurikuler/{ekstrakurikuler}/penilaian', [GuruT2qPenilaianEkstrakurikulerController::class, 'store'])
         ->name('guru-t2q.ekstrakurikuler.penilaian.store');
+    Route::get('/data-master/tahun-ajaran/transisi', [TahunAjaranController::class, 'transitionForm'])
+        ->name('tahun-ajaran.transisi.index');
+    Route::post('/data-master/tahun-ajaran/transisi', [TahunAjaranController::class, 'transitionExecute'])
+        ->name('tahun-ajaran.transisi.execute');
     Route::post('/data-master/tahun-ajaran/{tahun_ajaran}/toggle-active', [TahunAjaranController::class, 'toggleActive'])->name('tahun-ajaran.toggle-active');
     Route::resource('/data-master/tahun-ajaran', TahunAjaranController::class);
     Route::resource('/data-master/kelas', KelasController::class)->parameters(

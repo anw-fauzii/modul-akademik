@@ -120,6 +120,8 @@ final class Sqid
      */
     public const QUERY_PARAM_MAP = [
         'tahun_ajaran_id' => TahunAjaran::class,
+        'source_tahun_ajaran_id' => TahunAjaran::class,
+        'target_tahun_ajaran_id' => TahunAjaran::class,
         'default_tahun_ajaran_id' => TahunAjaran::class,
         'kelas_id' => Kelas::class,
         'mata_pelajaran_id' => MataPelajaran::class,

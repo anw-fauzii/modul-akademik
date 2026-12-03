@@ -22,7 +22,11 @@
                     </div>
                 </div>
 
-                <div class="page-title-actions">
+                <div class="page-title-actions d-flex flex-wrap align-items-center" style="gap: 0.5rem;">
+                    <a href="{{ route('tahun-ajaran.transisi.index') }}" class="btn btn-outline-primary shadow-sm"
+                        style="border-radius: 8px; font-weight: 600;">
+                        <i class="fa fa-clone mr-1"></i> Salin Setup Semester
+                    </a>
                     <a href="{{ route('tahun-ajaran.create') }}" class="btn text-white shadow-sm"
                         style="background: linear-gradient(135deg, #ea580c 0%, #d97706 100%) !important; border-radius: 8px;">
                         <i class="fa fa-plus-circle mr-1"></i> TAMBAH BARU
@@ -71,6 +75,10 @@
                                                     <span>{{ $item->is_active ? 'Nonaktifkan Tahun Ajaran' : 'Jadikan Tahun Ajaran Aktif' }}</span>
                                                 </button>
                                             </form>
+                                            <a href="{{ route('tahun-ajaran.transisi.index', ['target_tahun_ajaran_id' => $item->sqid]) }}" class="action-dropdown-item" role="menuitem">
+                                                <i class="fa fa-clone text-warning action-item-icon"></i>
+                                                <span>Salin Setup ke Semester Ini</span>
+                                            </a>
                                             <a href="{{ route('tahun-ajaran.edit', $item) }}" class="action-dropdown-item" role="menuitem">
                                                 <i class="fa fa-edit text-primary action-item-icon"></i>
                                                 <span>Edit Data</span>

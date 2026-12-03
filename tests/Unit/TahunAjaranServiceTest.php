@@ -64,32 +64,22 @@ class TahunAjaranServiceTest extends TestCase
         $this->assertSame([15, 15, 15], $builder->getBindings());
     }
 
-    public function test_store_creates_tahun_ajaran_and_resets_siswa_columns_inside_transaction(): void
+    public function test_store_creates_tahun_ajaran_without_resetting_active_siswa_columns(): void
     {
         $service = new TahunAjaranService;
         $created = null;
 
         $events = $this->recordDatabaseEvents(function () use ($service, &$created): void {
             $created = $service->store([
-                'nama_tahun_ajaran' => '2027/2028',
-                'semester' => '1',
+                'nama_tahun_ajaran' => '2026/2027',
+                'semester' => '2',
             ]);
         });
 
         $this->assertInstanceOf(TahunAjaran::class, $created);
-        $this->assertSame('transaction_start', $events[0]['type']);
-        $this->assertSame('insert', $events[1]['type']);
-        $this->assertStringContainsString('akademik_master_tahun_ajaran', $events[1]['sql']);
-
-        $this->assertSame('update', $events[2]['type']);
-        $this->assertStringContainsString('akademik_master_siswa', $events[2]['sql']);
-        $this->assertStringContainsString('akademik_master_kelas_id', $events[2]['sql']);
-        $this->assertStringContainsString('karyawan_nipy', $events[2]['sql']);
-        $this->assertStringContainsString('akademik_master_ekstrakuler_id', $events[2]['sql']);
-        $this->assertStringContainsString('akademik_master_jemputan_id', $events[2]['sql']);
-        $this->assertSame(4, substr_count(strtolower($events[2]['sql']), 'is not null'));
-        $this->assertSame([null, null, null, null], array_slice($events[2]['bindings'], 0, 4));
-        $this->assertSame('transaction_commit', $events[3]['type']);
+        $this->assertCount(1, $events);
+        $this->assertSame('insert', $events[0]['type']);
+        $this->assertStringContainsString('akademik_master_tahun_ajaran', $events[0]['sql']);
     }
 
     public function test_delete_active_tahun_ajaran_resets_all_siswa_columns_before_deleting_record(): void
@@ -171,30 +161,66 @@ class TahunAjaranServiceTest extends TestCase
         $this->assertSame([], $events);
     }
 
-    public function test_update_and_toggle_active_do_not_reset_siswa_columns(): void
+    public function test_update_and_deactivating_do_not_reset_siswa_while_activating_syncs_siswa_in_transaction(): void
     {
         $service = new TahunAjaranService;
-        $tahunAjaran = TahunAjaran::make([
+        $inactiveTa = TahunAjaran::make([
             'nama_tahun_ajaran' => '2026/2027',
             'semester' => '1',
             'is_active' => false,
         ]);
-        $tahunAjaran->id = 4;
-        $tahunAjaran->exists = true;
+        $inactiveTa->id = 4;
+        $inactiveTa->exists = true;
 
-        $events = $this->recordDatabaseEvents(function () use ($service, $tahunAjaran): void {
-            $service->update($tahunAjaran, [
+        $updateEvents = $this->recordDatabaseEvents(function () use ($service, $inactiveTa): void {
+            $service->update($inactiveTa, [
                 'nama_tahun_ajaran' => '2026/2027',
                 'semester' => '2',
             ]);
-            $service->toggleActive($tahunAjaran);
         });
 
-        foreach ($events as $event) {
+        foreach ($updateEvents as $event) {
             if (isset($event['sql'])) {
                 $this->assertStringNotContainsString('akademik_master_siswa', $event['sql']);
             }
         }
+
+        // Menonaktifkan TA aktif tidak me-reset siswa
+        $activeTa = TahunAjaran::make([
+            'nama_tahun_ajaran' => '2026/2027',
+            'semester' => '2',
+            'is_active' => true,
+        ]);
+        $activeTa->id = 4;
+        $activeTa->exists = true;
+
+        $deactivateEvents = $this->recordDatabaseEvents(function () use ($service, $activeTa): void {
+            $service->toggleActive($activeTa);
+        });
+
+        foreach ($deactivateEvents as $event) {
+            if (isset($event['sql'])) {
+                $this->assertStringNotContainsString('akademik_master_siswa', $event['sql']);
+            }
+        }
+
+        // Mengaktifkan TA membungkus transaksi dan menyinkronkan snapshot siswa
+        $inactiveForActivate = TahunAjaran::make([
+            'nama_tahun_ajaran' => '2026/2027',
+            'semester' => '2',
+            'is_active' => false,
+        ]);
+        $inactiveForActivate->id = 5;
+        $inactiveForActivate->exists = true;
+
+        $activateEvents = $this->recordDatabaseEvents(function () use ($service, $inactiveForActivate): void {
+            $service->toggleActive($inactiveForActivate);
+        });
+
+        $this->assertSame('transaction_start', $activateEvents[0]['type']);
+        $sqls = array_values(array_filter(array_column($activateEvents, 'sql')));
+        $this->assertTrue(collect($sqls)->contains(static fn (string $s): bool => str_contains($s, 'akademik_master_siswa')));
+        $this->assertSame('transaction_commit', $activateEvents[count($activateEvents) - 1]['type']);
     }
 
     public function test_controller_delegates_store_and_destroy_to_tahun_ajaran_service(): void
@@ -260,6 +286,17 @@ class TahunAjaranServiceTest extends TestCase
                 $this->recordedQueries[] = ['type' => 'transaction_commit'];
 
                 return $result;
+            }
+
+            public function select($query, $bindings = [], $useReadPdo = true, array $fetchUsing = []): array
+            {
+                $this->recordedQueries[] = [
+                    'type' => 'select',
+                    'sql' => $query,
+                    'bindings' => $bindings,
+                ];
+
+                return [];
             }
 
             public function insert($query, $bindings = [], $sequence = null): bool
