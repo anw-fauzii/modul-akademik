@@ -25,6 +25,7 @@ use App\Http\Controllers\Admin\DataPelengkap\PenghasilanController;
 use App\Http\Controllers\Admin\DataPelengkap\TransportasiController;
 use App\Http\Controllers\Admin\Informasi\KalenderAkademikController;
 use App\Http\Controllers\Admin\Informasi\PengumumanController;
+use App\Http\Controllers\Admin\Komunikasi\WaGatewayController;
 use App\Http\Controllers\Admin\Pelajaran\JadwalPelajaranController;
 use App\Http\Controllers\Admin\Pelajaran\JamPelajaranController;
 use App\Http\Controllers\Admin\Pelajaran\KelompokPelajaranController;
@@ -85,6 +86,8 @@ Route::middleware(['auth', 'sso.check', 'nocache', 'sqid.decode'])->group(functi
         ->name('wali-kelas.dashboard');
     Route::get('/wali-kelas/anggota-kelas', [WaliKelasAnggotaKelasController::class, 'index'])
         ->name('wali-kelas.anggota-kelas.index');
+    Route::post('/wali-kelas/anggota-kelas/send-wa', [WaliKelasAnggotaKelasController::class, 'sendWa'])
+        ->name('wali-kelas.anggota-kelas.send-wa');
     Route::get('/wali-kelas/anggota-kelas/{anggota_kelas}', [WaliKelasAnggotaKelasController::class, 'show'])
         ->name('wali-kelas.anggota-kelas.show');
     Route::get('/wali-kelas/jadwal-pelajaran', [WaliKelasJadwalPelajaranController::class, 'index'])
@@ -127,6 +130,8 @@ Route::middleware(['auth', 'sso.check', 'nocache', 'sqid.decode'])->group(functi
         ->name('wali-kelas.presensi-siswa.bulk.store');
     Route::delete('/wali-kelas/presensi-siswa/bulk', [WaliKelasPresensiSiswaController::class, 'bulkDestroy'])
         ->name('wali-kelas.presensi-siswa.bulk.destroy');
+    Route::post('/wali-kelas/presensi-siswa/notify-wa', [WaliKelasPresensiSiswaController::class, 'notifyWa'])
+        ->name('wali-kelas.presensi-siswa.notify-wa');
     Route::get('/wali-kelas/presensi-siswa', [WaliKelasPresensiSiswaController::class, 'index'])
         ->name('wali-kelas.presensi-siswa.index');
     Route::get('/wali-kelas/presensi-siswa/{presensi_siswa}/edit', [WaliKelasPresensiSiswaController::class, 'edit'])
@@ -367,6 +372,24 @@ Route::middleware(['auth', 'sso.check', 'nocache', 'sqid.decode'])->group(functi
         ->except(['show'])
         ->parameters(['kalender-akademik' => 'kalender_akademik']);
 
+    // Komunikasi & WhatsApp Gateway (Wablas)
+    Route::get('/komunikasi/whatsapp', [WaGatewayController::class, 'index'])
+        ->name('wa-gateway.index');
+    Route::put('/komunikasi/whatsapp/settings', [WaGatewayController::class, 'updateSetting'])
+        ->name('wa-gateway.settings.update');
+    Route::put('/komunikasi/whatsapp/templates', [WaGatewayController::class, 'updateTemplate'])
+        ->name('wa-gateway.templates.update');
+    Route::post('/komunikasi/whatsapp/check-device', [WaGatewayController::class, 'checkDevice'])
+        ->name('wa-gateway.check-device');
+    Route::post('/komunikasi/whatsapp/send-test', [WaGatewayController::class, 'sendTest'])
+        ->name('wa-gateway.send-test');
+    Route::post('/komunikasi/whatsapp/process-pending', [WaGatewayController::class, 'processPending'])
+        ->name('wa-gateway.process-pending');
+    Route::post('/komunikasi/whatsapp/retry-failed', [WaGatewayController::class, 'retryFailed'])
+        ->name('wa-gateway.retry-failed');
+    Route::post('/komunikasi/whatsapp/logs/{wa_log}/retry', [WaGatewayController::class, 'retryLog'])
+        ->name('wa-gateway.logs.retry');
+
     // Pelajaran
     Route::resource('/pelajaran/kelompok-pelajaran', KelompokPelajaranController::class)
         ->except(['show'])
@@ -480,6 +503,8 @@ Route::middleware(['auth', 'sso.check', 'nocache', 'sqid.decode'])->group(functi
         ->name('presensi-siswa.bulk.destroy');
     Route::post('/presensi/presensi-siswa/sync-fingerspot', [PresensiSiswaController::class, 'syncFingerspot'])
         ->name('presensi-siswa.sync-fingerspot');
+    Route::post('/presensi/presensi-siswa/notify-wa', [PresensiSiswaController::class, 'notifyWa'])
+        ->name('presensi-siswa.notify-wa');
     Route::resource('/presensi/presensi-siswa', PresensiSiswaController::class)
         ->except(['show', 'create', 'store'])
         ->parameters(['presensi-siswa' => 'presensi_siswa']);

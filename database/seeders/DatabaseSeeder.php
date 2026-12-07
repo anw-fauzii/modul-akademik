@@ -24,6 +24,7 @@ class DatabaseSeeder extends Seeder
             KomentarT2qSeeder::class,
             KomentarRaporSeeder::class,
             UnitScopeSeeder::class,
+            WaTemplateSeeder::class,
         ]);
     }
 }

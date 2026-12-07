@@ -53,4 +53,15 @@ return [
         'retry_sleep_ms' => (int) env('FINGERSPOT_RETRY_SLEEP_MS', 1000),
     ],
 
+    'wablas' => [
+        'enabled' => filter_var(env('WABLAS_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+        'base_url' => rtrim((string) env('WABLAS_BASE_URL', 'https://pati.wablas.com'), '/'),
+        'token' => env('WABLAS_TOKEN'),
+        'secret_key' => env('WABLAS_SECRET_KEY'),
+        'webhook_token' => env('WABLAS_WEBHOOK_TOKEN'),
+        'timeout' => (int) env('WABLAS_TIMEOUT', 20),
+        'delay_min_seconds' => (int) env('WABLAS_DELAY_MIN', 3),
+        'delay_max_seconds' => (int) env('WABLAS_DELAY_MAX', 7),
+    ],
+
 ];

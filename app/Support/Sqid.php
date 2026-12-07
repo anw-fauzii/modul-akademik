@@ -26,6 +26,9 @@ use App\Models\Admin\DataPelengkap\Penghasilan;
 use App\Models\Admin\DataPelengkap\Transportasi;
 use App\Models\Admin\Informasi\KalenderAkademik;
 use App\Models\Admin\Informasi\Pengumuman;
+use App\Models\Admin\Komunikasi\WaLog;
+use App\Models\Admin\Komunikasi\WaSetting;
+use App\Models\Admin\Komunikasi\WaTemplate;
 use App\Models\Admin\Pelajaran\JadwalPelajaran;
 use App\Models\Admin\Pelajaran\JamPelajaran;
 use App\Models\Admin\Pelajaran\KelompokPelajaran;
@@ -101,6 +104,9 @@ final class Sqid
         40 => User::class,
         41 => KeputusanKenaikanKelas::class,
         42 => KalenderAkademik::class,
+        43 => WaSetting::class,
+        44 => WaTemplate::class,
+        45 => WaLog::class,
     ];
 
     /**

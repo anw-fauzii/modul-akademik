@@ -15,6 +15,9 @@ use App\Models\Admin\DataMaster\SiswaMutasi;
 use App\Models\Admin\DataMaster\Titimangsa;
 use App\Models\Admin\Informasi\KalenderAkademik;
 use App\Models\Admin\Informasi\Pengumuman;
+use App\Models\Admin\Komunikasi\WaLog;
+use App\Models\Admin\Komunikasi\WaSetting;
+use App\Models\Admin\Komunikasi\WaTemplate;
 use App\Models\Admin\Pelajaran\JadwalPelajaran;
 use App\Models\Admin\Pelajaran\JamPelajaran;
 use App\Models\Admin\Pelajaran\MataPelajaran;
@@ -743,6 +746,11 @@ class UnitScopeService
             $unit = strtoupper(trim((string) ($model->tujuanPembelajaran?->mataPelajaran?->unit ?? '')));
 
             return $unit !== '' && in_array($unit, $allowedJenjangs, true);
+        }
+
+        if ($model instanceof WaSetting || $model instanceof WaTemplate || $model instanceof WaLog) {
+            return $model->akademik_master_sekolah_id !== null
+                && in_array((int) $model->akademik_master_sekolah_id, $allowedSekolahIds, true);
         }
 
         return false;

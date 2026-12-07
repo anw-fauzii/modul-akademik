@@ -7,6 +7,7 @@ use App\Models\Admin\DataMaster\TahunAjaran;
 use App\Models\Admin\Penilaian\PenilaianFinalisasi;
 use App\Models\Admin\Penilaian\PeriodeTp;
 use App\Models\Admin\Presensi\PresensiSiswa;
+use App\Services\Admin\Komunikasi\WaPresensiNotificationService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -106,6 +107,7 @@ class FingerspotSyncService
             'skipped_existing' => $persistResult['skipped_existing'],
             'skipped_locked' => $persistResult['skipped_locked'],
             'unmatched_pins' => $persistResult['unmatched_pins'],
+            'wa_queued' => $persistResult['wa_queued'] ?? 0,
         ];
     }
 
@@ -563,6 +565,21 @@ class FingerspotSyncService
             return $affected;
         });
 
+        $waQueued = 0;
+        if ($insertedCount > 0) {
+            try {
+                $waResult = app(WaPresensiNotificationService::class)->notifyForAttendanceRows($rowsToInsert, [
+                    'trigger' => 'fingerspot',
+                    'only_today' => true,
+                ]);
+                $waQueued = (int) ($waResult['queued'] ?? 0);
+            } catch (Throwable $exception) {
+                Log::warning('Auto-notifikasi WhatsApp sync Fingerspot gagal diantrekan.', [
+                    'error' => $exception->getMessage(),
+                ]);
+            }
+        }
+
         return [
             'inserted' => $insertedCount,
             'hadir' => $hadirCount,
@@ -570,6 +587,7 @@ class FingerspotSyncService
             'skipped_existing' => $skippedExisting,
             'skipped_locked' => $skippedLocked,
             'unmatched_pins' => array_values($unmatchedPins),
+            'wa_queued' => $waQueued,
         ];
     }
 

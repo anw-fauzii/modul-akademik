@@ -27,6 +27,9 @@ use App\Models\Admin\DataPelengkap\Penghasilan;
 use App\Models\Admin\DataPelengkap\Transportasi;
 use App\Models\Admin\Informasi\KalenderAkademik;
 use App\Models\Admin\Informasi\Pengumuman;
+use App\Models\Admin\Komunikasi\WaLog;
+use App\Models\Admin\Komunikasi\WaSetting;
+use App\Models\Admin\Komunikasi\WaTemplate;
 use App\Models\Admin\Pelajaran\JadwalPelajaran;
 use App\Models\Admin\Pelajaran\JamPelajaran;
 use App\Models\Admin\Pelajaran\KelompokPelajaran;
@@ -116,6 +119,9 @@ class AppServiceProvider extends ServiceProvider
         RaporT2q::class => RaporT2qPolicy::class,
         YaumiyahTahfizh::class => YaumiyahT2qPolicy::class,
         YaumiyahTahsin::class => YaumiyahT2qPolicy::class,
+        WaSetting::class => UnitScopedPolicy::class,
+        WaTemplate::class => UnitScopedPolicy::class,
+        WaLog::class => UnitScopedPolicy::class,
     ];
 
     /**

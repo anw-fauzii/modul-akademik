@@ -317,7 +317,7 @@
                 $isWaliPenilaianActive = request()->routeIs('wali-kelas.penilaian-tp.*', 'wali-kelas.penilaian-rekap.*');
                 $isWaliEkskulActive = request()->routeIs('wali-kelas.ekstrakurikuler.*');
                 $isWaliT2qActive = request()->routeIs('wali-kelas.t2q.*');
-                $isMasterSekolahActive = request()->is('data-master/sekolah*', 'data-master/tahun-ajaran*', 'data-master/titimangsa*', 'data-master/unit-akses*');
+                $isMasterSekolahActive = request()->is('data-master/sekolah*', 'data-master/tahun-ajaran*', 'data-master/titimangsa*', 'data-master/unit-akses*', 'komunikasi/whatsapp*');
                 $isMasterSdmActive = request()->is('data-master/siswa', 'data-master/siswa/*', 'data-master/siswa-mutasi*', 'data-master/karyawan*');
                 $isMasterProgramActive = request()->is(
                     'data-master/kelas*',
@@ -766,6 +766,11 @@
                                 'label' => 'Titimangsa Rapor',
                                 'route' => 'titimangsa.index',
                                 'active' => request()->is('data-master/titimangsa*'),
+                            ],
+                            [
+                                'label' => 'WhatsApp Gateway',
+                                'route' => 'wa-gateway.index',
+                                'active' => request()->is('komunikasi/whatsapp*'),
                             ],
                         ],
                     ],
