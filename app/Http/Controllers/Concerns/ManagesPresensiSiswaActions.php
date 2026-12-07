@@ -10,7 +10,6 @@ use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Validation\ValidationException;
 use Maatwebsite\Excel\Facades\Excel;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
@@ -172,62 +171,5 @@ trait ManagesPresensiSiswaActions
             : new PresensiRekapExport($enrichedPayload);
 
         return Excel::download($export, $filename);
-    }
-
-    /**
-     * Memicu pengiriman notifikasi WhatsApp presensi kelas/tanggal secara seragam (Admin & Wali Kelas).
-     *
-     * @param  callable(int, string, list<string>): array<string, mixed>  $notifier
-     */
-    protected function handlePresensiNotifyWa(Request $request, callable $notifier, string $routePrefix): RedirectResponse
-    {
-        $validated = $request->validate([
-            'kelas_id' => ['required', 'integer', 'min:1'],
-            'tanggal' => ['required', 'date'],
-            'statuses' => ['nullable', 'array'],
-            'statuses.*' => ['string', 'in:hadir,terlambat,izin,sakit,alpa'],
-        ]);
-
-        $kelasId = (int) $validated['kelas_id'];
-        $tanggal = Carbon::parse((string) $validated['tanggal'])->toDateString();
-        $statuses = array_values($validated['statuses'] ?? []);
-
-        $redirectQuery = Sqid::encodeQueryParams($this->extractIndexRedirectQuery($request, [
-            'kelas_id' => $kelasId,
-            'bulan' => Carbon::parse($tanggal)->format('Y-m'),
-        ]));
-
-        try {
-            $result = $notifier($kelasId, $tanggal, $statuses);
-        } catch (ValidationException $exception) {
-            return redirect()
-                ->route("{$routePrefix}.index", $redirectQuery)
-                ->withErrors($exception->errors());
-        }
-
-        $queued = (int) ($result['queued'] ?? 0);
-        $skippedNoPhone = (int) ($result['skipped_no_phone'] ?? 0);
-        $skippedDup = (int) ($result['skipped_duplicate'] ?? 0);
-
-        if ($queued === 0 && $skippedNoPhone === 0 && $skippedDup === 0) {
-            return redirect()
-                ->route("{$routePrefix}.index", $redirectQuery)
-                ->with('warning', "Tidak ada data presensi yang sesuai pada tanggal {$tanggal} untuk dikirim via WhatsApp.");
-        }
-
-        $notes = [];
-        if ($skippedNoPhone > 0) {
-            $notes[] = "{$skippedNoPhone} siswa belum punya nomor WA valid";
-        }
-        if ($skippedDup > 0) {
-            $notes[] = "{$skippedDup} sudah pernah dikirim hari ini";
-        }
-
-        $message = "Notifikasi WhatsApp presensi ({$tanggal}): {$queued} pesan masuk antrean"
-            .($notes !== [] ? ' — '.implode('; ', $notes).'.' : '.');
-
-        return redirect()
-            ->route("{$routePrefix}.index", $redirectQuery)
-            ->with($queued > 0 ? 'success' : 'warning', $message);
     }
 }

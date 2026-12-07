@@ -62,7 +62,6 @@ class PengumumanRequest extends FormRequest
             'isi' => $normalizedIsi,
             // Aplikasi akademik khusus mengelola pengumuman bertipe siswa.
             'jenis' => Pengumuman::JENIS_SISWA,
-            'send_wa_broadcast' => $this->boolean('send_wa_broadcast'),
         ]);
     }
 
@@ -101,9 +100,6 @@ class PengumumanRequest extends FormRequest
                 'required',
                 'string',
                 Rule::in([Pengumuman::JENIS_SISWA]),
-            ],
-            'send_wa_broadcast' => [
-                'boolean',
             ],
         ];
     }

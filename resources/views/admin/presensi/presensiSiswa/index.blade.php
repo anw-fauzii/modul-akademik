@@ -236,13 +236,6 @@
                     </div>
                 </div>
                 <div class="page-title-actions d-flex flex-wrap align-items-center" style="gap: 0.5rem;">
-                    @if ($matrixKelas && Route::has($presensiRoutePrefix.'.notify-wa'))
-                        <button type="button" id="openNotifyWaModalBtn"
-                            class="btn btn-outline-success bg-white shadow-sm font-weight-bold"
-                            style="border-radius: 8px; border-color: #10b981;">
-                            <i class="fab fa-whatsapp text-success mr-1"></i> Kirim Notif WA
-                        </button>
-                    @endif
                     @if (! $isWaliKelasScope && Route::has($presensiRoutePrefix.'.sync-fingerspot'))
                         <button type="button" id="openFingerspotSyncModalBtn"
                             class="btn btn-outline-dark bg-white shadow-sm font-weight-bold"
@@ -922,78 +915,6 @@
             </div>
         </div>
     @endif
-
-    @if ($matrixKelas && Route::has($presensiRoutePrefix.'.notify-wa'))
-        @php
-            $waNotifyDefaultDate = ($filters['tanggal'] ?? '') !== '' ? $filters['tanggal'] : \Carbon\Carbon::now('Asia/Jakarta')->toDateString();
-        @endphp
-        <!-- MODAL KIRIM NOTIFIKASI WA PRESENSI -->
-        <div id="presensiNotifyWaModal" class="presensi-detail-overlay" role="dialog" aria-modal="true"
-            aria-labelledby="presensiNotifyWaModalTitle" aria-hidden="true">
-            <div class="presensi-detail-dialog" style="max-width: 480px;">
-                <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
-                    <div>
-                        <h3 id="presensiNotifyWaModalTitle" class="text-base font-extrabold text-slate-900 mb-0">
-                            <i class="fab fa-whatsapp text-success mr-1.5"></i> Kirim Notifikasi Presensi WA
-                        </h3>
-                        <p class="text-xs text-slate-500 mt-0.5 mb-0">
-                            Kelas {{ $matrixKelas->nama_kelas }} &bull; melalui WhatsApp Gateway (Wablas)
-                        </p>
-                    </div>
-                    <button type="button" data-close-notify-wa-modal
-                        class="h-8 w-8 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-100 hover:text-slate-700 flex items-center justify-center cursor-pointer"
-                        aria-label="Tutup popup kirim WA">
-                        <i class="fa fa-times text-xs"></i>
-                    </button>
-                </div>
-
-                <form method="POST" action="{{ route($presensiRoutePrefix.'.notify-wa') }}">
-                    @csrf
-                    <input type="hidden" name="kelas_id" value="{{ $matrixKelas->sqid }}">
-                    @foreach ($preservedRedirectFields as $field => $encodedVal)
-                        <input type="hidden" name="{{ $field }}" value="{{ $encodedVal }}">
-                    @endforeach
-
-                    <div class="p-5 space-y-4">
-                        <div>
-                            <label for="waNotifyDate" class="filter-label">Tanggal Presensi</label>
-                            <input id="waNotifyDate" type="date" name="tanggal" value="{{ $waNotifyDefaultDate }}" class="filter-control" required>
-                        </div>
-
-                        <div>
-                            <div class="filter-label mb-1">Status yang Dikirim ke Orang Tua</div>
-                            <div class="d-flex flex-wrap" style="gap: 0.65rem;">
-                                @foreach (\App\Models\Admin\Presensi\PresensiSiswa::STATUS_OPTIONS as $stKey => $stLabel)
-                                    <div class="custom-control custom-checkbox">
-                                        <input type="checkbox" class="custom-control-input" id="waSt_{{ $stKey }}"
-                                            name="statuses[]" value="{{ $stKey }}"
-                                            @checked(in_array($stKey, ['terlambat', 'alpa', 'izin', 'sakit'], true))>
-                                        <label class="custom-control-label small font-weight-bold" for="waSt_{{ $stKey }}">
-                                            {{ is_array($stLabel) ? ($stLabel['label'] ?? $stKey) : $stLabel }}
-                                        </label>
-                                    </div>
-                                @endforeach
-                            </div>
-                        </div>
-
-                        <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-900">
-                            <i class="fa fa-shield-alt mr-1 text-emerald-600"></i>
-                            Pesan masuk ke antrean kirim bertahap dan siswa yang sudah menerima notifikasi status yang sama di tanggal ini tidak akan dikirim ganda.
-                        </div>
-                    </div>
-
-                    <div class="px-5 py-3.5 border-t border-slate-100 bg-slate-50/70 flex items-center justify-between gap-2">
-                        <button type="button" data-close-notify-wa-modal class="btn btn-sm btn-light border" style="border-radius: 8px;">
-                            Batal
-                        </button>
-                        <button type="submit" class="btn btn-sm btn-success font-weight-bold shadow-xs" style="border-radius: 8px;">
-                            <i class="fab fa-whatsapp mr-1"></i> Masukkan Antrean Kirim
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    @endif
 @endsection
 
 @push('js')
@@ -1369,40 +1290,6 @@
                         closeFingerspotModal();
                     }
                 });
-            @endif
-
-            @if ($matrixKelas && Route::has($presensiRoutePrefix.'.notify-wa'))
-                const notifyWaModal = document.getElementById('presensiNotifyWaModal');
-                const openNotifyWaBtn = document.getElementById('openNotifyWaModalBtn');
-
-                function closeNotifyWaModal() {
-                    if (!notifyWaModal) {
-                        return;
-                    }
-                    notifyWaModal.classList.remove('is-open');
-                    notifyWaModal.setAttribute('aria-hidden', 'true');
-                    document.body.style.overflow = '';
-                }
-
-                if (openNotifyWaBtn && notifyWaModal) {
-                    openNotifyWaBtn.addEventListener('click', function () {
-                        notifyWaModal.classList.add('is-open');
-                        notifyWaModal.setAttribute('aria-hidden', 'false');
-                        document.body.style.overflow = 'hidden';
-                    });
-
-                    notifyWaModal.addEventListener('click', function (event) {
-                        if (event.target === notifyWaModal || event.target.closest('[data-close-notify-wa-modal]')) {
-                            closeNotifyWaModal();
-                        }
-                    });
-
-                    document.addEventListener('keydown', function (event) {
-                        if (event.key === 'Escape' && notifyWaModal.classList.contains('is-open')) {
-                            closeNotifyWaModal();
-                        }
-                    });
-                }
             @endif
         })();
     </script>

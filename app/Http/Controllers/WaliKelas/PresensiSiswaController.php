@@ -33,7 +33,6 @@ class PresensiSiswaController extends Controller
             'rekapExportPdf',
             'tahunanExportExcel',
             'tahunanExportPdf',
-            'notifyWa',
         ]);
         $this->middleware('can:create,'.PresensiSiswa::class)->only(['bulk', 'bulkStore']);
         $this->middleware('can:bulkDestroy,'.PresensiSiswa::class)->only(['bulkDestroy']);
@@ -239,19 +238,6 @@ class PresensiSiswaController extends Controller
         $filename = $this->service->buildExportFilename('tahunan', $enriched, $format);
 
         return $this->respondPresensiExport('tahunan', $format, $enriched, $filename);
-    }
-
-    /**
-     * Mengirim notifikasi WhatsApp presensi siswa kelas binaan via Wablas.
-     */
-    public function notifyWa(Request $request): RedirectResponse
-    {
-        return $this->handlePresensiNotifyWa(
-            $request,
-            fn (int $kelasId, string $tanggal, array $statuses): array => $this->service
-                ->notifyWaForUser($request->user(), $kelasId, $tanggal, $statuses),
-            'wali-kelas.presensi-siswa'
-        );
     }
 
     /**

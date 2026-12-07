@@ -12,7 +12,6 @@ use App\Models\User;
 use App\Services\Admin\DataMaster\SekolahService;
 use App\Services\Admin\DataMaster\TitimangsaService;
 use App\Services\Admin\Informasi\KalenderAkademikService;
-use App\Services\Admin\Komunikasi\WaPresensiNotificationService;
 use App\Services\Admin\Penilaian\PenilaianFinalisasiService;
 use App\Services\Admin\UnitScopeService;
 use Carbon\Carbon;
@@ -20,9 +19,7 @@ use Carbon\CarbonPeriod;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
-use Throwable;
 
 class PresensiSiswaService
 {
@@ -330,18 +327,6 @@ class PresensiSiswaService
                 ['jam_masuk', 'status', 'keterlambatan_menit', 'updated_at']
             );
         });
-
-        try {
-            app(WaPresensiNotificationService::class)->notifyForAttendanceRows($payloadRows, [
-                'trigger' => 'manual_save',
-                'only_today' => true,
-                'user_id' => $user?->id,
-            ]);
-        } catch (Throwable $exception) {
-            Log::warning('Auto-notifikasi WhatsApp input massal presensi gagal diantrekan.', [
-                'error' => $exception->getMessage(),
-            ]);
-        }
 
         return count($payloadRows);
     }
@@ -1011,7 +996,7 @@ class PresensiSiswaService
 
         try {
             return Carbon::createFromFormat('Y-m-d', $trimmed);
-        } catch (Throwable) {
+        } catch (\Throwable) {
             return null;
         }
     }
@@ -1070,7 +1055,7 @@ class PresensiSiswaService
         if (preg_match('/^\d{4}-\d{2}$/', trim($bulan)) === 1) {
             try {
                 return Carbon::createFromFormat('Y-m', trim($bulan))->format('Y-m');
-            } catch (Throwable) {
+            } catch (\Throwable) {
                 // Fallback ke bulan berjalan
             }
         }

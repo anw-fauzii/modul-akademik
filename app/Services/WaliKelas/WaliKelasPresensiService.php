@@ -5,7 +5,6 @@ namespace App\Services\WaliKelas;
 use App\Models\Admin\DataMaster\AnggotaKelas;
 use App\Models\Admin\Presensi\PresensiSiswa;
 use App\Models\User;
-use App\Services\Admin\Komunikasi\WaPresensiNotificationService;
 use App\Services\Admin\Presensi\PresensiSiswaService;
 
 class WaliKelasPresensiService
@@ -248,28 +247,5 @@ class WaliKelasPresensiService
     public function buildExportFilename(string $reportType, array $payload, string $extension): string
     {
         return $this->presensiSiswaService->buildExportFilename($reportType, $payload, $extension);
-    }
-
-    /**
-     * Mengirim notifikasi WhatsApp presensi kelas binaan setelah memverifikasi kepemilikan kelas.
-     *
-     * @param  ?list<string>  $statuses
-     * @return array<string, mixed>
-     */
-    public function notifyWaForUser(User $user, int $kelasId, string $tanggal, ?array $statuses = null): array
-    {
-        $this->scopeService->authorizeKelasIdForUser(
-            $user,
-            $kelasId,
-            'Anda tidak memiliki akses untuk mengirim notifikasi WhatsApp presensi kelas ini.'
-        );
-
-        return app(WaPresensiNotificationService::class)->notifyForClassDate(
-            $kelasId,
-            $tanggal,
-            $statuses,
-            $user,
-            false
-        );
     }
 }

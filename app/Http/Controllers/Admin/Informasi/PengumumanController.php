@@ -6,12 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\Informasi\PengumumanRequest;
 use App\Models\Admin\Informasi\Pengumuman;
 use App\Services\Admin\Informasi\PengumumanService;
-use App\Services\Admin\Komunikasi\WaBroadcastService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
-use Throwable;
 
 class PengumumanController extends Controller
 {
@@ -46,12 +43,10 @@ class PengumumanController extends Controller
      */
     public function store(PengumumanRequest $request): RedirectResponse
     {
-        $validated = $request->validated();
-        $pengumuman = $this->service->store($validated, $request->user());
-        $message = $this->appendWaBroadcastSummary('Data Pengumuman berhasil disimpan.', $pengumuman, $request);
+        $this->service->store($request->validated(), $request->user());
 
         return redirect()->route('pengumuman.index')
-            ->with('success', $message);
+            ->with('success', 'Data Pengumuman berhasil disimpan.');
     }
 
     /**
@@ -70,49 +65,10 @@ class PengumumanController extends Controller
      */
     public function update(PengumumanRequest $request, Pengumuman $pengumuman): RedirectResponse
     {
-        $validated = $request->validated();
-        $this->service->update($pengumuman, $validated, $request->user());
-        $pengumuman->refresh();
-        $message = $this->appendWaBroadcastSummary('Data Pengumuman berhasil diperbarui.', $pengumuman, $request);
+        $this->service->update($pengumuman, $request->validated(), $request->user());
 
         return redirect()->route('pengumuman.index')
-            ->with('success', $message);
-    }
-
-    private function appendWaBroadcastSummary(string $baseMessage, Pengumuman $pengumuman, Request $request): string
-    {
-        if (! $request->boolean('send_wa_broadcast')) {
-            return $baseMessage;
-        }
-
-        try {
-            $result = app(WaBroadcastService::class)->broadcastPengumuman($pengumuman, $request->user());
-            $queued = (int) ($result['queued'] ?? 0);
-            $skippedInactive = (int) ($result['skipped_inactive'] ?? 0);
-            $skippedNoPhone = (int) ($result['skipped_no_phone'] ?? 0);
-
-            if ($queued > 0) {
-                $note = "{$queued} notifikasi WhatsApp masuk antrean";
-                if ($skippedNoPhone > 0) {
-                    $note .= " ({$skippedNoPhone} siswa belum punya nomor WA valid)";
-                }
-
-                return $baseMessage.' '.$note.'.';
-            }
-
-            if ($skippedInactive > 0) {
-                return $baseMessage.' (Broadcast WA dilewati: WhatsApp Gateway unit terkait masih nonaktif).';
-            }
-
-            return $baseMessage.' (Tidak ada siswa dengan nomor WA valid untuk dikirimi broadcast).';
-        } catch (Throwable $exception) {
-            Log::warning('Broadcast WhatsApp pengumuman gagal diantrekan.', [
-                'pengumuman_id' => $pengumuman->id,
-                'error' => $exception->getMessage(),
-            ]);
-
-            return $baseMessage.' (Catatan: broadcast WhatsApp gagal diproses).';
-        }
+            ->with('success', 'Data Pengumuman berhasil diperbarui.');
     }
 
     /**

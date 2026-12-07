@@ -187,22 +187,6 @@
     </div>
 </div>
 
-<div class="row mt-1">
-    <div class="col-md-12">
-        <div class="custom-control custom-checkbox p-3 rounded border bg-light" style="padding-left: 2.25rem !important;">
-            <input type="checkbox" class="custom-control-input" id="send_wa_broadcast" name="send_wa_broadcast" value="1"
-                @checked((bool) old('send_wa_broadcast', false))>
-            <label class="custom-control-label font-weight-bold text-dark" for="send_wa_broadcast">
-                <i class="fab fa-whatsapp text-success mr-1"></i>
-                Juga kirim notifikasi pengumuman ini ke WhatsApp orang tua (Wablas)
-            </label>
-            <div class="small text-muted mt-1">
-                Mengantrekan ringkasan pengumuman ke nomor WhatsApp siswa/orang tua sesuai unit &amp; tahun ajaran yang dipilih (hanya berjalan bila WhatsApp Gateway unit aktif).
-            </div>
-        </div>
-    </div>
-</div>
-
 <div class="form-group mt-3">
     <button type="submit" class="btn btn-xl text-white shadow-sm font-weight-bold px-4" id="submitBtn"
         style="background: linear-gradient(135deg, #ea580c 0%, #d97706 100%) !important; border-radius: 8px; border: none;">

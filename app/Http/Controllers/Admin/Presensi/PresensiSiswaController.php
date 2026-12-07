@@ -9,7 +9,6 @@ use App\Http\Requests\Admin\Presensi\PresensiSiswaBulkDestroyRequest;
 use App\Http\Requests\Admin\Presensi\PresensiSiswaBulkRequest;
 use App\Http\Requests\Admin\Presensi\PresensiSiswaRequest;
 use App\Models\Admin\Presensi\PresensiSiswa;
-use App\Services\Admin\Komunikasi\WaPresensiNotificationService;
 use App\Services\Admin\Presensi\FingerspotSyncService;
 use App\Services\Admin\Presensi\PresensiSiswaService;
 use App\Services\Admin\UnitScopeService;
@@ -39,7 +38,6 @@ class PresensiSiswaController extends Controller
             'rekapExportPdf',
             'tahunanExportExcel',
             'tahunanExportPdf',
-            'notifyWa',
         ]);
         $this->middleware('can:create,'.PresensiSiswa::class)->only(['bulk', 'bulkStore']);
         $this->middleware('can:bulkDestroy,'.PresensiSiswa::class)->only(['bulkDestroy']);
@@ -264,9 +262,6 @@ class PresensiSiswaController extends Controller
         if ($result['failed_clouds'] !== []) {
             $notes[] = count($result['failed_clouds']).' mesin gagal dihubungi';
         }
-        if (($result['wa_queued'] ?? 0) > 0) {
-            $notes[] = "{$result['wa_queued']} notif WA masuk antrean";
-        }
 
         $message = "Sinkronisasi Fingerspot ({$periodLabel}) selesai: {$result['inserted']} presensi baru disimpan ({$result['hadir']} hadir, {$result['terlambat']} terlambat)"
             .($notes !== [] ? ' — '.implode('; ', $notes).'.' : '.');
@@ -276,21 +271,6 @@ class PresensiSiswaController extends Controller
         return redirect()
             ->route('presensi-siswa.index', $redirectQuery)
             ->with($flashKey, $message);
-    }
-
-    /**
-     * Mengirim notifikasi WhatsApp presensi siswa untuk kelas & tanggal tertentu via Wablas.
-     */
-    public function notifyWa(Request $request): RedirectResponse
-    {
-        $user = $request->user();
-
-        return $this->handlePresensiNotifyWa(
-            $request,
-            static fn (int $kelasId, string $tanggal, array $statuses): array => app(WaPresensiNotificationService::class)
-                ->notifyForClassDate($kelasId, $tanggal, $statuses, $user, true),
-            'presensi-siswa'
-        );
     }
 
     private function resolveFingerspotSyncService(): FingerspotSyncService
