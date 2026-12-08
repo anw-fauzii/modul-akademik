@@ -155,7 +155,13 @@
                     </div>
                 </div>
 
-                <div class="page-title-actions">
+                <div class="page-title-actions d-flex flex-wrap align-items-center" style="gap: 0.5rem;">
+                    @if (\Illuminate\Support\Facades\Route::has('siswa.kartu-pelajar.index'))
+                        <a href="{{ route('siswa.kartu-pelajar.index') }}" class="btn btn-outline-primary shadow-sm font-weight-semibold"
+                            style="border-radius: 8px;">
+                            <i class="fa fa-id-card mr-1"></i> KARTU PELAJAR
+                        </a>
+                    @endif
                     <a href="{{ route('siswa.create') }}" class="btn text-white shadow-sm font-weight-bold"
                         style="background: linear-gradient(135deg, #ea580c 0%, #d97706 100%) !important; border-radius: 8px;">
                         <i class="fa fa-plus-circle mr-1"></i> TAMBAH SISWA
@@ -491,6 +497,12 @@
                                                     <i class="fa fa-chart-line text-warning action-item-icon"></i>
                                                     <span>Statistik Terpadu</span>
                                                 </a>
+                                                @if (\Illuminate\Support\Facades\Route::has('siswa.kartu-pelajar.single'))
+                                                    <a href="{{ route('siswa.kartu-pelajar.single', $item) }}" target="_blank" rel="noopener" class="action-dropdown-item" role="menuitem">
+                                                        <i class="fa fa-id-card text-success action-item-icon"></i>
+                                                        <span>Cetak Kartu Pelajar</span>
+                                                    </a>
+                                                @endif
                                                 <a href="{{ route('siswa.edit', $item) }}" class="action-dropdown-item" role="menuitem">
                                                     <i class="fa fa-edit text-primary action-item-icon"></i>
                                                     <span>Edit Data</span>

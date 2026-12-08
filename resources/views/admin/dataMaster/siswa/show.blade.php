@@ -965,7 +965,13 @@
                     </div>
                 </div>
 
-                <div class="page-title-actions d-flex align-items-center" style="gap: 0.5rem;">
+                <div class="page-title-actions d-flex flex-wrap align-items-center" style="gap: 0.5rem;">
+                    @if ($showAdminLinks && $siswa?->getKey() && \Illuminate\Support\Facades\Route::has('siswa.kartu-pelajar.single'))
+                        <a href="{{ route('siswa.kartu-pelajar.single', $siswa) }}" target="_blank" rel="noopener"
+                            class="btn btn-outline-secondary shadow-sm font-weight-semibold" style="border-radius: 8px;">
+                            <i class="fa fa-id-card mr-1"></i> Kartu Pelajar
+                        </a>
+                    @endif
                     @if ($showAdminLinks)
                         <a href="{{ route('siswa.edit', $siswa) }}" class="btn btn-primary shadow-sm" style="border-radius: 8px;">
                             <i class="fa fa-edit mr-1"></i> Edit Data

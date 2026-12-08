@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers\Admin\DataMaster;
 
+use App\Http\Controllers\Concerns\ManagesKartuPelajarActions;
 use App\Http\Controllers\Concerns\ManagesSiswaStatistikActions;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\DataMaster\SiswaRequest;
 use App\Models\Admin\DataMaster\Siswa;
+use App\Services\Admin\DataMaster\KartuPelajarService;
 use App\Services\Admin\DataMaster\SiswaService;
 use App\Services\Admin\DataMaster\SiswaStatistikService;
 use Illuminate\Database\Eloquent\Collection;
@@ -16,15 +18,18 @@ use Illuminate\View\View;
 
 class SiswaController extends Controller
 {
+    use ManagesKartuPelajarActions;
     use ManagesSiswaStatistikActions;
 
     public function __construct(
         protected SiswaService $service,
-        protected ?SiswaStatistikService $statistikService = null
+        protected ?SiswaStatistikService $statistikService = null,
+        protected ?KartuPelajarService $kartuPelajarService = null
     ) {
         $this->middleware('role:super admin|admin unit');
         $this->authorizeResource(Siswa::class, 'siswa');
-        $this->middleware('can:view,siswa')->only(['statistik', 'statistikPdf']);
+        $this->middleware('can:viewAny,'.Siswa::class)->only(['kartuPelajarIndex', 'kartuPelajarBatchPdf']);
+        $this->middleware('can:view,siswa')->only(['statistik', 'statistikPdf', 'kartuPelajarSinglePdf']);
     }
 
     /**

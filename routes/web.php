@@ -322,6 +322,12 @@ Route::middleware(['auth', 'sso.check', 'nocache', 'sqid.decode'])->group(functi
             Route::put('/t2q/{komentar_t2q}', [BankKomentarController::class, 'updateT2q'])->name('t2q.update');
             Route::delete('/t2q/{komentar_t2q}', [BankKomentarController::class, 'destroyT2q'])->name('t2q.destroy');
         });
+    Route::get('/data-master/kartu-pelajar', [SiswaController::class, 'kartuPelajarIndex'])
+        ->name('siswa.kartu-pelajar.index');
+    Route::match(['get', 'post'], '/data-master/kartu-pelajar/pdf', [SiswaController::class, 'kartuPelajarBatchPdf'])
+        ->name('siswa.kartu-pelajar.pdf');
+    Route::get('/data-master/siswa/{siswa}/kartu-pelajar', [SiswaController::class, 'kartuPelajarSinglePdf'])
+        ->name('siswa.kartu-pelajar.single');
     Route::get('/data-master/siswa/{siswa}/statistik/pdf', [SiswaController::class, 'statistikPdf'])
         ->name('siswa.statistik.pdf');
     Route::get('/data-master/siswa/{siswa}/statistik', [SiswaController::class, 'statistik'])
