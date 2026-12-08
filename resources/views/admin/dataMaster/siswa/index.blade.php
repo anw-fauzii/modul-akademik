@@ -487,6 +487,10 @@
                                                     <i class="fa fa-eye text-info action-item-icon"></i>
                                                     <span>Detail Data</span>
                                                 </a>
+                                                <a href="{{ route('siswa.show', ['siswa' => $item, 'tab' => 'statistik']) }}" class="action-dropdown-item" role="menuitem">
+                                                    <i class="fa fa-chart-line text-warning action-item-icon"></i>
+                                                    <span>Statistik Terpadu</span>
+                                                </a>
                                                 <a href="{{ route('siswa.edit', $item) }}" class="action-dropdown-item" role="menuitem">
                                                     <i class="fa fa-edit text-primary action-item-icon"></i>
                                                     <span>Edit Data</span>

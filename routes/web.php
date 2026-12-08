@@ -85,6 +85,10 @@ Route::middleware(['auth', 'sso.check', 'nocache', 'sqid.decode'])->group(functi
         ->name('wali-kelas.dashboard');
     Route::get('/wali-kelas/anggota-kelas', [WaliKelasAnggotaKelasController::class, 'index'])
         ->name('wali-kelas.anggota-kelas.index');
+    Route::get('/wali-kelas/anggota-kelas/{anggota_kelas}/statistik/pdf', [WaliKelasAnggotaKelasController::class, 'statistikPdf'])
+        ->name('wali-kelas.anggota-kelas.statistik.pdf');
+    Route::get('/wali-kelas/anggota-kelas/{anggota_kelas}/statistik', [WaliKelasAnggotaKelasController::class, 'statistik'])
+        ->name('wali-kelas.anggota-kelas.statistik');
     Route::get('/wali-kelas/anggota-kelas/{anggota_kelas}', [WaliKelasAnggotaKelasController::class, 'show'])
         ->name('wali-kelas.anggota-kelas.show');
     Route::get('/wali-kelas/jadwal-pelajaran', [WaliKelasJadwalPelajaranController::class, 'index'])
@@ -318,6 +322,10 @@ Route::middleware(['auth', 'sso.check', 'nocache', 'sqid.decode'])->group(functi
             Route::put('/t2q/{komentar_t2q}', [BankKomentarController::class, 'updateT2q'])->name('t2q.update');
             Route::delete('/t2q/{komentar_t2q}', [BankKomentarController::class, 'destroyT2q'])->name('t2q.destroy');
         });
+    Route::get('/data-master/siswa/{siswa}/statistik/pdf', [SiswaController::class, 'statistikPdf'])
+        ->name('siswa.statistik.pdf');
+    Route::get('/data-master/siswa/{siswa}/statistik', [SiswaController::class, 'statistik'])
+        ->name('siswa.statistik');
     Route::resource('/data-master/siswa', SiswaController::class);
     Route::middleware('role:super admin')
         ->prefix('/data-master/siswa-mutasi')

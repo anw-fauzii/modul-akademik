@@ -424,6 +424,473 @@
                 grid-template-columns: repeat(2, minmax(0, 1fr));
             }
         }
+
+        /* Statistik Terpadu Tab Styles */
+        .ss-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.85rem 1.25rem;
+            padding-bottom: 0.9rem;
+            margin-bottom: 1rem;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .ss-toolbar-heading {
+            flex: 1 1 280px;
+            min-width: 0;
+        }
+
+        .ss-toolbar-title {
+            font-size: 1rem;
+            font-weight: 800;
+            color: #0f172a;
+            display: flex;
+            align-items: center;
+            gap: 0.45rem;
+        }
+
+        .ss-toolbar-sub {
+            font-size: 0.78rem;
+            color: #64748b;
+            margin-top: 0.15rem;
+        }
+
+        .ss-toolbar-controls {
+            display: inline-flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.5rem;
+            flex: 0 0 auto;
+            max-width: 100%;
+        }
+
+        .ss-toolbar-controls .s2-wrapper {
+            width: auto !important;
+            min-width: 215px;
+            max-width: 280px;
+            flex: 0 0 auto;
+        }
+
+        .ss-segment {
+            display: inline-flex;
+            align-items: center;
+            background: #f1f5f9;
+            border: 1px solid #cbd5e1;
+            border-radius: 10px;
+            padding: 3px;
+            gap: 3px;
+            flex: 0 0 auto;
+        }
+
+        .ss-seg-btn {
+            border: none;
+            background: transparent;
+            color: #475569;
+            font-size: 0.78rem;
+            font-weight: 600;
+            padding: 0.34rem 0.72rem;
+            border-radius: 7px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            white-space: nowrap;
+        }
+
+        .ss-seg-btn:hover {
+            color: #0f172a;
+        }
+
+        .ss-seg-btn.is-active {
+            background: linear-gradient(135deg, #ea580c 0%, #d97706 100%);
+            color: #ffffff;
+            box-shadow: 0 2px 6px rgba(234, 88, 12, 0.3);
+        }
+
+        .ss-period-select {
+            display: inline-block !important;
+            width: auto !important;
+            min-width: 215px;
+            max-width: 280px;
+            height: 36px;
+            padding: 0.35rem 2rem 0.35rem 0.75rem;
+            font-size: 0.79rem;
+            font-weight: 600;
+            color: #0f172a;
+            background-color: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 9px;
+            cursor: pointer;
+            flex: 0 0 auto;
+            appearance: auto;
+        }
+
+        .ss-period-select:focus {
+            outline: none;
+            border-color: #ea580c;
+            box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.16);
+        }
+
+        .ss-pdf-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            height: 36px;
+            padding: 0 0.9rem;
+            font-size: 0.79rem;
+            font-weight: 700;
+            color: #ffffff !important;
+            background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);
+            border: none;
+            border-radius: 9px;
+            text-decoration: none !important;
+            box-shadow: 0 2px 6px rgba(220, 38, 38, 0.25);
+            white-space: nowrap;
+            flex: 0 0 auto;
+        }
+
+        .ss-pdf-btn:hover {
+            opacity: 0.92;
+        }
+
+        .ss-kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 0.85rem;
+        }
+
+        .ss-kpi-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 0.9rem 1rem;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+        }
+
+        .ss-kpi-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+        }
+
+        .ss-kpi-label {
+            font-size: 0.69rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: #64748b;
+        }
+
+        .ss-kpi-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 30px;
+            height: 30px;
+            border-radius: 8px;
+            font-size: 0.82rem;
+            flex-shrink: 0;
+        }
+
+        .ss-kpi-value {
+            font-size: 1.38rem;
+            font-weight: 800;
+            line-height: 1.2;
+            margin-top: 0.4rem;
+        }
+
+        .ss-kpi-sub {
+            font-size: 0.73rem;
+            color: #64748b;
+            margin-top: 0.28rem;
+            line-height: 1.35;
+        }
+
+        .ss-section-card {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 1rem 1.1rem;
+            margin-top: 1rem;
+        }
+
+        .ss-section-header {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.65rem;
+            margin-bottom: 0.85rem;
+        }
+
+        .ss-section-title {
+            font-size: 0.9rem;
+            font-weight: 800;
+            color: #0f172a;
+        }
+
+        .ss-legend {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.85rem;
+            font-size: 0.75rem;
+            color: #475569;
+            font-weight: 600;
+        }
+
+        .ss-dot {
+            display: inline-block;
+            width: 9px;
+            height: 9px;
+            border-radius: 999px;
+            margin-right: 4px;
+        }
+
+        .ss-chart-scroll {
+            overflow-x: auto;
+            padding-bottom: 0.35rem;
+        }
+
+        .ss-chart-row {
+            display: flex;
+            align-items: stretch;
+            gap: 0.75rem;
+            min-width: max-content;
+        }
+
+        .ss-chart-col {
+            border: 1px solid #e2e8f0;
+            background: #ffffff;
+            border-radius: 11px;
+            padding: 0.65rem 0.8rem;
+            min-width: 132px;
+            text-align: center;
+            cursor: pointer;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+        }
+
+        .ss-chart-col:hover,
+        .ss-chart-col.is-selected {
+            border-color: #ea580c;
+            box-shadow: 0 4px 12px rgba(234, 88, 12, 0.14);
+            background: #fff7ed;
+        }
+
+        .ss-chart-bars {
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            gap: 6px;
+            padding-bottom: 4px;
+            border-bottom: 1.5px solid #cbd5e1;
+        }
+
+        .ss-bar-wrap {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 34px;
+        }
+
+        .ss-bar-val {
+            font-size: 0.64rem;
+            font-weight: 700;
+            color: #475569;
+            margin-bottom: 4px;
+            white-space: nowrap;
+            line-height: 1;
+        }
+
+        .ss-bar-track {
+            width: 100%;
+            height: 72px;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+        }
+
+        .ss-bar {
+            width: 15px;
+            border-radius: 4px 4px 0 0;
+            min-height: 3px;
+        }
+
+        .ss-bar-nilai { background: linear-gradient(180deg, #f97316, #ea580c); }
+        .ss-bar-hadir { background: linear-gradient(180deg, #34d399, #059669); }
+        .ss-bar-t2q { background: linear-gradient(180deg, #60a5fa, #2563eb); }
+
+        .ss-chart-label {
+            font-size: 0.74rem;
+            font-weight: 800;
+            color: #0f172a;
+            margin-top: 0.45rem;
+        }
+
+        .ss-chart-sub {
+            font-size: 0.68rem;
+            color: #64748b;
+            margin-top: 0.1rem;
+        }
+
+        .ss-table-wrap {
+            overflow-x: auto;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            background: #ffffff;
+        }
+
+        .ss-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 0;
+        }
+
+        .ss-table th {
+            padding: 0.52rem 0.65rem;
+            font-size: 0.69rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: #475569;
+            background-color: #f1f5f9;
+            border-bottom: 1px solid #cbd5e1;
+            white-space: nowrap;
+        }
+
+        .ss-table td {
+            padding: 0.52rem 0.65rem;
+            font-size: 0.79rem;
+            color: #1e293b;
+            border-bottom: 1px solid #f1f5f9;
+            vertical-align: middle;
+        }
+
+        .ss-table tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        .ss-table tbody tr:hover {
+            background-color: #f8fafc;
+        }
+
+        .ss-table tbody tr.is-row-active {
+            background-color: #fff7ed;
+        }
+
+        .ss-table tbody tr.is-row-active td:first-child {
+            box-shadow: inset 3px 0 0 #ea580c;
+        }
+
+        .ss-pick-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0.28rem 0.65rem;
+            font-size: 0.72rem;
+            font-weight: 600;
+            border-radius: 7px;
+            border: 1px solid #cbd5e1;
+            background-color: #ffffff;
+            color: #334155;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: all 0.15s ease;
+        }
+
+        .ss-pick-btn:hover {
+            border-color: #ea580c;
+            color: #c2410c;
+        }
+
+        .ss-pick-btn.is-active {
+            background-color: #ea580c;
+            border-color: #ea580c;
+            color: #ffffff;
+        }
+
+        .ss-focus-banner {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.65rem;
+            background: linear-gradient(135deg, #fff7ed 0%, #fffbeb 100%);
+            border: 1px solid #fed7aa;
+            border-radius: 12px;
+            padding: 0.85rem 1.05rem;
+            margin-top: 1rem;
+        }
+
+        .ss-t2q-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 0.65rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .ss-t2q-box {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 0.7rem 0.85rem;
+            font-size: 0.79rem;
+        }
+
+        .ss-recent-list {
+            margin: 0;
+            padding: 0;
+            list-style: none;
+        }
+
+        .ss-recent-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            padding: 0.42rem 0;
+            border-bottom: 1px solid #e2e8f0;
+            font-size: 0.77rem;
+        }
+
+        .ss-recent-item:last-child {
+            border-bottom: none;
+        }
+
+        .ss-note-box {
+            background: #fffbeb;
+            border: 1px solid #fde68a;
+            border-left: 3px solid #f59e0b;
+            border-radius: 8px;
+            padding: 0.6rem 0.75rem;
+            font-size: 0.79rem;
+            color: #78350f;
+        }
+
+        .ss-subblock {
+            margin-top: 0.75rem;
+            padding-top: 0.75rem;
+            border-top: 1px dashed #cbd5e1;
+        }
+
+        @media (max-width: 991.98px) {
+            .ss-kpi-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
+        @media (max-width: 575.98px) {
+            .ss-kpi-grid,
+            .ss-t2q-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .ss-period-select {
+                width: 100% !important;
+                max-width: none;
+            }
+        }
     </style>
 @endPushOnce
 
@@ -438,6 +905,18 @@
             ?? ($siswa->relationLoaded('prestasi') ? $siswa->getRelation('prestasi') : collect());
         $mutasiList = $mutasiList
             ?? ($siswa->relationLoaded('mutasiRiwayat') ? $siswa->getRelation('mutasiRiwayat') : collect());
+        $statistikTabActive = (bool) ($statistikTabActive ?? false);
+        $statistikPayload = $statistikPayload ?? null;
+        $statistikEndpointUrl = $statistikEndpointUrl ?? ($showAdminLinks && $siswa?->getKey() && \Illuminate\Support\Facades\Route::has('siswa.statistik')
+            ? route('siswa.statistik', $siswa)
+            : (! $showAdminLinks && $anggotaKelas?->getKey() && \Illuminate\Support\Facades\Route::has('wali-kelas.anggota-kelas.statistik')
+                ? route('wali-kelas.anggota-kelas.statistik', $anggotaKelas)
+                : null));
+        $statistikPdfUrl = $statistikPdfUrl ?? ($showAdminLinks && $siswa?->getKey() && \Illuminate\Support\Facades\Route::has('siswa.statistik.pdf')
+            ? route('siswa.statistik.pdf', $siswa)
+            : (! $showAdminLinks && $anggotaKelas?->getKey() && \Illuminate\Support\Facades\Route::has('wali-kelas.anggota-kelas.statistik.pdf')
+                ? route('wali-kelas.anggota-kelas.statistik.pdf', $anggotaKelas)
+                : null));
 
         $keluargaGroups = [
             'ayah' => [
@@ -611,9 +1090,13 @@
         <div class="siswa-tabs-card mb-3">
             <div class="siswa-tabs-header">
                 <div class="siswa-tablist" role="tablist" aria-label="Kategori detail siswa">
-                    <button type="button" class="siswa-tab-btn is-active" role="tab"
-                        aria-selected="true" aria-controls="panel-akademik" data-siswa-tab="akademik">
+                    <button type="button" class="siswa-tab-btn {{ $statistikTabActive ? '' : 'is-active' }}" role="tab"
+                        aria-selected="{{ $statistikTabActive ? 'false' : 'true' }}" aria-controls="panel-akademik" data-siswa-tab="akademik">
                         <i class="fa fa-graduation-cap"></i> Akademik &amp; Biodata
+                    </button>
+                    <button type="button" class="siswa-tab-btn {{ $statistikTabActive ? 'is-active' : '' }}" role="tab"
+                        aria-selected="{{ $statistikTabActive ? 'true' : 'false' }}" aria-controls="panel-statistik" data-siswa-tab="statistik">
+                        <i class="fa fa-chart-line"></i> Statistik Terpadu
                     </button>
                     <button type="button" class="siswa-tab-btn" role="tab"
                         aria-selected="false" aria-controls="panel-kontak" data-siswa-tab="kontak">
@@ -653,7 +1136,7 @@
 
             <div class="siswa-tabs-body">
                 <!-- TAB 1: AKADEMIK & BIODATA -->
-                <section id="panel-akademik" class="siswa-tab-panel is-active" role="tabpanel" data-siswa-panel="akademik">
+                <section id="panel-akademik" class="siswa-tab-panel {{ $statistikTabActive ? '' : 'is-active' }}" role="tabpanel" data-siswa-panel="akademik">
                     <div class="siswa-grid-2">
                         <!-- Akademik & Layanan -->
                         <div class="siswa-subcard">
@@ -817,6 +1300,30 @@
                                 </div>
                             </div>
                         </div>
+                    </div>
+                </section>
+
+                <!-- TAB: STATISTIK TERPADU -->
+                <section id="panel-statistik" class="siswa-tab-panel {{ $statistikTabActive ? 'is-active' : '' }}" role="tabpanel" data-siswa-panel="statistik">
+                    <div id="statistikDynamicRoot" data-loaded="{{ $statistikPayload !== null ? '1' : '0' }}"
+                        data-endpoint="{{ $statistikEndpointUrl ?? '' }}">
+                        @if ($statistikPayload !== null)
+                            @include('admin.dataMaster.siswa.partials._statistik_panel', [
+                                'statistikPayload' => $statistikPayload,
+                                'showAdminLinks' => $showAdminLinks,
+                                'statistikEndpointUrl' => $statistikEndpointUrl,
+                                'statistikPdfUrl' => $statistikPdfUrl,
+                            ])
+                        @elseif ($statistikEndpointUrl)
+                            <div class="text-center py-5 text-muted">
+                                <i class="fa fa-spinner fa-spin fa-lg mb-2 text-warning"></i>
+                                <div class="small font-weight-semibold">Memuat Statistik Terpadu siswa...</div>
+                            </div>
+                        @else
+                            <div class="text-center py-4 text-muted small">
+                                Statistik terpadu belum tersedia untuk pratinjau tanpa identitas siswa.
+                            </div>
+                        @endif
                     </div>
                 </section>
 
@@ -1213,10 +1720,69 @@
         document.addEventListener('DOMContentLoaded', function () {
             const tabButtons = Array.from(document.querySelectorAll('[data-siswa-tab]'));
             const tabPanels = Array.from(document.querySelectorAll('[data-siswa-panel]'));
+            const statRoot = document.getElementById('statistikDynamicRoot');
 
             if (tabButtons.length === 0 || tabPanels.length === 0) {
                 return;
             }
+
+            const fetchStatistik = (riwayatSqid, periode, syncHistory) => {
+                if (!statRoot || !statRoot.dataset.endpoint) {
+                    return;
+                }
+
+                const baseUrl = statRoot.dataset.endpoint;
+                const params = new URLSearchParams();
+                if (riwayatSqid) {
+                    params.set('riwayat_anggota_id', riwayatSqid);
+                }
+                if (periode) {
+                    params.set('periode', periode);
+                }
+
+                const query = params.toString();
+                const fetchUrl = query ? `${baseUrl}?${query}` : baseUrl;
+
+                statRoot.dataset.loading = '1';
+                statRoot.style.opacity = '0.6';
+
+                fetch(fetchUrl, {
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                })
+                    .then((res) => {
+                        if (!res.ok) {
+                            throw new Error('Gagal memuat data statistik siswa.');
+                        }
+
+                        return res.text();
+                    })
+                    .then((html) => {
+                        statRoot.innerHTML = html;
+                        statRoot.dataset.loaded = '1';
+                        statRoot.dataset.loading = '0';
+                        statRoot.style.opacity = '1';
+
+                        if (syncHistory) {
+                            const pageParams = new URLSearchParams(window.location.search);
+                            pageParams.set('tab', 'statistik');
+                            if (riwayatSqid) {
+                                pageParams.set('riwayat_anggota_id', riwayatSqid);
+                            } else {
+                                pageParams.delete('riwayat_anggota_id');
+                            }
+                            if (periode) {
+                                pageParams.set('periode', periode);
+                            }
+                            const nextUrl = `${window.location.pathname}?${pageParams.toString()}`;
+                            window.history.replaceState({}, '', nextUrl);
+                        }
+                    })
+                    .catch(() => {
+                        statRoot.dataset.loading = '0';
+                        statRoot.style.opacity = '1';
+                        statRoot.innerHTML = '<div class="alert alert-danger small mb-0">Gagal memuat statistik terpadu siswa. Silakan muat ulang halaman.</div>';
+                    });
+            };
 
             const activateTab = (targetName) => {
                 tabButtons.forEach((btn) => {
@@ -1228,6 +1794,15 @@
                 tabPanels.forEach((panel) => {
                     panel.classList.toggle('is-active', panel.dataset.siswaPanel === targetName);
                 });
+
+                if (targetName === 'statistik' && statRoot && statRoot.dataset.loaded !== '1' && statRoot.dataset.loading !== '1') {
+                    const pageParams = new URLSearchParams(window.location.search);
+                    fetchStatistik(
+                        pageParams.get('riwayat_anggota_id') || '',
+                        pageParams.get('periode') || '',
+                        false
+                    );
+                }
             };
 
             tabButtons.forEach((btn) => {
@@ -1235,6 +1810,35 @@
                     activateTab(btn.dataset.siswaTab);
                 });
             });
+
+            if (statRoot) {
+                statRoot.addEventListener('change', (e) => {
+                    const selectEl = e.target.closest('[data-statistik-riwayat]');
+                    if (!selectEl) {
+                        return;
+                    }
+                    const wrap = statRoot.querySelector('.ss-wrap');
+                    const periode = wrap?.dataset.selectedPeriode || 'semester';
+                    fetchStatistik(selectEl.value, periode, true);
+                });
+
+                statRoot.addEventListener('click', (e) => {
+                    const pickBtn = e.target.closest('[data-statistik-pick]');
+                    if (pickBtn) {
+                        const wrap = statRoot.querySelector('.ss-wrap');
+                        const periode = wrap?.dataset.selectedPeriode || 'semester';
+                        fetchStatistik(pickBtn.dataset.statistikPick, periode, true);
+                        return;
+                    }
+
+                    const periodeBtn = e.target.closest('[data-statistik-periode]');
+                    if (periodeBtn) {
+                        const wrap = statRoot.querySelector('.ss-wrap');
+                        const riwayat = wrap?.dataset.selectedRiwayat || '';
+                        fetchStatistik(riwayat, periodeBtn.dataset.statistikPeriode, true);
+                    }
+                });
+            }
         });
     </script>
 @endsection

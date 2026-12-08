@@ -112,4 +112,39 @@ class WaliKelasAnggotaKelasService
             'siswa' => $siswa,
         ];
     }
+
+    /**
+     * Mengotorisasi akses Wali Kelas / Pendamping dan memuat data minimal Siswa untuk Statistik Terpadu.
+     */
+    public function authorizeForStatistik(User $user, AnggotaKelas $anggotaKelas): Siswa
+    {
+        $scope = $this->scopeService->authorizeAnggotaKelasForUser($user, $anggotaKelas);
+        $anggotaKelas->setRelation('kelas', $scope['selectedKelas']);
+
+        $siswa = $anggotaKelas->relationLoaded('siswa')
+            ? $anggotaKelas->getRelation('siswa')
+            : Siswa::query()
+                ->select([
+                    'nis',
+                    'akademik_master_kelas_id',
+                    'akademik_master_sekolah_id',
+                    'nama_lengkap',
+                    'nisn',
+                    'jenis_kelamin',
+                    'status',
+                    'tempat_lahir',
+                    'tanggal_lahir',
+                    'avatar',
+                ])
+                ->where('nis', $anggotaKelas->siswa_nis)
+                ->first();
+
+        if (! $siswa instanceof Siswa) {
+            abort(404, 'Data siswa tidak ditemukan.');
+        }
+
+        $anggotaKelas->setRelation('siswa', $siswa);
+
+        return $siswa;
+    }
 }

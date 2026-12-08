@@ -2,22 +2,29 @@
 
 namespace App\Http\Controllers\Admin\DataMaster;
 
+use App\Http\Controllers\Concerns\ManagesSiswaStatistikActions;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\DataMaster\SiswaRequest;
 use App\Models\Admin\DataMaster\Siswa;
 use App\Services\Admin\DataMaster\SiswaService;
+use App\Services\Admin\DataMaster\SiswaStatistikService;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\View\View;
 
 class SiswaController extends Controller
 {
+    use ManagesSiswaStatistikActions;
+
     public function __construct(
-        protected SiswaService $service
+        protected SiswaService $service,
+        protected ?SiswaStatistikService $statistikService = null
     ) {
         $this->middleware('role:super admin|admin unit');
         $this->authorizeResource(Siswa::class, 'siswa');
+        $this->middleware('can:view,siswa')->only(['statistik', 'statistikPdf']);
     }
 
     /**
@@ -57,13 +64,42 @@ class SiswaController extends Controller
     }
 
     /**
-     * Menampilkan detail lengkap profil siswa.
+     * Menampilkan detail lengkap profil siswa beserta opsi Statistik Terpadu.
      */
-    public function show(Siswa $siswa): View
+    public function show(Siswa $siswa, ?Request $request = null): View
     {
         return view('admin.dataMaster.siswa.show', [
             'siswa' => $this->service->loadDetail($siswa),
+            ...$this->buildDetailStatistikViewProps(
+                $siswa,
+                $request,
+                true,
+                route('siswa.statistik', $siswa),
+                route('siswa.statistik.pdf', $siswa)
+            ),
         ]);
+    }
+
+    /**
+     * Merender HTML partial tab Statistik Terpadu untuk siswa tertentu (lazy-load / filter semester).
+     */
+    public function statistik(Siswa $siswa, Request $request): View
+    {
+        return $this->renderStatistikPartialResponse(
+            $siswa,
+            $request,
+            true,
+            route('siswa.statistik', $siswa),
+            route('siswa.statistik.pdf', $siswa)
+        );
+    }
+
+    /**
+     * Mencetak PDF Profil Statistik Terpadu siswa beserta histori lintas semester.
+     */
+    public function statistikPdf(Siswa $siswa, Request $request): Response
+    {
+        return $this->respondStatistikPdf($siswa, $request);
     }
 
     /**

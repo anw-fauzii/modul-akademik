@@ -124,6 +124,7 @@ final class Sqid
         'target_tahun_ajaran_id' => TahunAjaran::class,
         'default_tahun_ajaran_id' => TahunAjaran::class,
         'kelas_id' => Kelas::class,
+        'riwayat_anggota_id' => AnggotaKelas::class,
         'mata_pelajaran_id' => MataPelajaran::class,
         'ekstrakurikuler_id' => Ekstrakurikuler::class,
         'jemputan_id' => Jemputan::class,
