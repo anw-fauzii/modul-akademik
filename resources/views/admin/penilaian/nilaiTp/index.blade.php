@@ -1276,6 +1276,8 @@
         $finalisasi = $finalisasi ?? null;
         $isLocked = (bool) ($finalisasi['is_final'] ?? false);
         $isGuruMapelScope = $isGuruMapelScope ?? false;
+        $isHistoricalArchive = (bool) ($isHistoricalArchive ?? ($isWaliKelasScope && $selectedTahunAjaran !== null && ! $selectedTahunAjaran->is_active));
+        $isReadOnly = $isLocked || $isHistoricalArchive;
         $perkembanganRoutePrefix = $perkembanganRoutePrefix ?? ($isGuruMapelScope ? 'guru-mapel.perkembangan-siswa' : 'wali-kelas.perkembangan-siswa');
         $finalisasiRoutePrefix = $finalisasiRoutePrefix ?? ($isWaliKelasScope ? ($isGuruMapelScope ? 'guru-mapel.penilaian-finalisasi' : 'wali-kelas.penilaian-finalisasi') : 'penilaian-finalisasi');
 
@@ -1496,8 +1498,8 @@
                         </a>
                         <button type="button" id="btnOpenImportNilai" class="btn btn-light shadow-sm"
                             style="border-radius: 10px; font-weight: 600; color: #1d4ed8; border-color: #bfdbfe; background: #eff6ff;"
-                            @disabled($isLocked)
-                            title="{{ $isLocked ? 'Terkunci karena nilai sudah final' : 'Import nilai TP dari Excel' }}">
+                            @disabled($isReadOnly)
+                            title="{{ $isHistoricalArchive ? 'Mode arsip tahun ajaran lampau (hanya baca)' : ($isLocked ? 'Terkunci karena nilai sudah final' : 'Import nilai TP dari Excel') }}">
                             <i class="fa fa-upload mr-1"></i> Import Excel
                         </button>
                     @endif
@@ -1523,7 +1525,8 @@
                 <div class="np-filter-grid">
                     <div>
                         <label for="np_ta" class="small font-weight-semibold text-muted mb-1">Tahun Ajaran / Semester</label>
-                        <select name="tahun_ajaran_id" id="np_ta" class="form-control form-control-sm" onchange="this.form.submit()">
+                        <select name="tahun_ajaran_id" id="np_ta" class="form-control form-control-sm"
+                            onchange="@if ($isWaliKelasScope) const kelasEl = document.getElementById('np_kelas'); if (kelasEl) { kelasEl.disabled = true; } const mapelEl = document.getElementById('np_mapel'); if (mapelEl) { mapelEl.disabled = true; } @endif this.form.submit()">
                             @foreach ($tahunAjaranOptions as $ta)
                                 <option value="{{ $ta->sqid }}" @selected((int) $selectedTahunAjaranId === (int) $ta->id)>
                                     {{ $ta->full_label }}{{ $ta->is_active ? ' (Aktif)' : '' }}
@@ -1577,6 +1580,13 @@
         </div>
 
         @if ($selectedKelas && $selectedMapel)
+            @if ($isHistoricalArchive)
+                @include('admin.penilaian.partials._arsip_banner', [
+                    'selectedTahunAjaran' => $selectedTahunAjaran,
+                    'arsipContext' => 'nilai TP, Sumatif Bab, ujian, dan bobot rapor',
+                ])
+            @endif
+
             @if ($finalisasi !== null)
                 @include('admin.penilaian.partials._finalisasi_banner', [
                     'finalisasi' => $finalisasi,
@@ -1629,7 +1639,7 @@
                             <span class="np-card-dot" style="background: #4f46e5;"></span>
                             Formula Rapor ({{ $ujianLabel }})
                         </span>
-                        @if (! $isLocked)
+                        @if (! $isReadOnly)
                             <button type="button" id="btnOpenBobotModal" class="np-card-action is-indigo">
                                 <i class="fa fa-sliders-h"></i> Atur Bobot Nilai
                             </button>
@@ -1705,7 +1715,7 @@
                                 <i class="fa fa-plus mr-1"></i> Buat Tujuan Pembelajaran
                             </a>
                         @endif
-                        @if ($selectedKelas && $selectedMapel)
+                        @if ($selectedKelas && $selectedMapel && ! $isReadOnly)
                             <button type="button" class="btn btn-sm text-white btn-open-sumatif-modal"
                                 style="background: #0f766e; border-radius: 8px; font-weight: 600;">
                                 <i class="fa fa-plus mr-1"></i> Tambah Sumatif Bab
@@ -1791,7 +1801,7 @@
                                             <i class="fa fa-tasks text-primary"></i> Kelola TP &amp; Aspek ({{ $displayTpList->count() }})
                                         </button>
                                     @endif
-                                    @if ($editableTpList->isNotEmpty() && ! $isLocked)
+                                    @if ($editableTpList->isNotEmpty() && ! $isReadOnly)
                                         <button type="button" class="np-cluster-btn is-accent-orange btn-open-aspek-modal"
                                             data-tp-id="{{ $editableTpList->first()?->sqid }}"
                                             data-tp-kode="{{ $editableTpList->first()?->kode_tp }}"
@@ -1802,14 +1812,14 @@
                                 </div>
                             @endif
 
-                            @if ($hasSumatifCols || ! $isLocked)
+                            @if ($hasSumatifCols || ! $isReadOnly)
                                 <div class="np-action-cluster">
                                     @if ($hasSumatifCols)
                                         <button type="button" id="btnOpenSumatifManager" class="np-cluster-btn">
                                             <i class="fa fa-layer-group" style="color: #0f766e;"></i> Kelola Sumatif Bab ({{ $visibleSumatifCount }})
                                         </button>
                                     @endif
-                                    @if (! $isLocked)
+                                    @if (! $isReadOnly)
                                         <button type="button" class="np-cluster-btn is-accent-teal btn-open-sumatif-modal"
                                             title="Tambah kolom Sumatif Bab baru">
                                             <i class="fa fa-plus"></i> Sumatif Bab
@@ -1968,7 +1978,7 @@
                                                         title="Sudah dinilai pada Mid Semester (read-only). Ubah melalui tab Mid Semester.">
                                                         <i class="fa fa-lock mr-1"></i>Mid
                                                     </span>
-                                                @elseif (! $isLocked)
+                                                @elseif (! $isReadOnly)
                                                     <button type="button"
                                                         class="np-th-mini-btn btn-open-aspek-modal"
                                                         data-tp-id="{{ $tp->sqid }}"
@@ -1988,11 +1998,13 @@
                                             class="np-th-sumatif-group">
                                             <div class="np-th-tp-inner">
                                                 <span>Sumatif Bab</span>
-                                                <button type="button"
-                                                    class="np-th-mini-btn btn-open-sumatif-modal"
-                                                    title="Tambah kolom Sumatif Bab baru">
-                                                    <i class="fa fa-plus"></i>
-                                                </button>
+                                                @if (! $isReadOnly)
+                                                    <button type="button"
+                                                        class="np-th-mini-btn btn-open-sumatif-modal"
+                                                        title="Tambah kolom Sumatif Bab baru">
+                                                        <i class="fa fa-plus"></i>
+                                                    </button>
+                                                @endif
                                             </div>
                                         </th>
                                     @endif
@@ -2033,7 +2045,7 @@
                                                 <th class="np-th-aspek np-tp-col np-aspek-col" data-aspek-col="{{ $aspek->id }}">
                                                     <div class="d-inline-flex align-items-center justify-content-center gap-1">
                                                         <span>{{ $aspek->nama_aspek }}</span>
-                                                        @if (! $isLocked)
+                                                        @if (! $isReadOnly)
                                                             <button type="button"
                                                                 class="np-aspek-edit btn-edit-aspek-modal"
                                                                 data-action="{{ route($tpRoutePrefix.'.aspek.update', $aspek) }}"
@@ -2089,7 +2101,7 @@
                                                         data-col-progress-badge="sumatif:{{ $bab->id }}">
                                                         {{ $babProg['filled'] }}/{{ $babProg['total'] }}
                                                     </span>
-                                                    @if (! $isLocked)
+                                                    @if (! $isReadOnly)
                                                         <button type="button"
                                                             class="np-sumatif-action-btn btn-edit-sumatif-modal"
                                                             data-action="{{ route($tpRoutePrefix.'.sumatif-bab.update', $bab) }}"
@@ -2178,7 +2190,7 @@
                                                             data-aspek-id="{{ $aspek->id }}"
                                                             data-weight="{{ $aspek->bobot }}"
                                                             data-counts-na="{{ $aspek->masuk_hitung_na_tp ? '1' : '0' }}"
-                                                            @disabled($isLocked)
+                                                            @disabled($isReadOnly)
                                                             class="np-score-input {{ $isBelow ? 'is-below-kkm' : '' }}">
                                                     </td>
                                                 @endforeach
@@ -2230,7 +2242,7 @@
                                                         data-sumatif-bab-id="{{ $bab->id }}"
                                                         data-aspek-id="sumatif-{{ $bab->id }}"
                                                         placeholder="-"
-                                                        @disabled($isLocked)
+                                                        @disabled($isReadOnly)
                                                         class="np-score-input np-sumatif-input {{ $isSumBelow ? 'is-below-kkm' : '' }}">
                                                 </td>
                                             @endforeach
@@ -2264,7 +2276,7 @@
                                                 data-student-id="{{ $student->id }}"
                                                 data-aspek-id="ujian"
                                                 placeholder="-"
-                                                @disabled($isLocked)
+                                                @disabled($isReadOnly)
                                                 class="np-score-input np-ujian-input {{ $isUjianBelow ? 'is-below-kkm' : '' }}">
                                         </td>
                                         <td class="np-narapor-cell np-sticky-right-2 {{ $rowBelowKkm ? 'is-below-kkm' : '' }}"
@@ -2292,7 +2304,11 @@
                             Menampilkan <strong>{{ $students->count() }}</strong> siswa dan <strong>{{ $displayTpList->count() }}</strong> TP.
                             Gunakan tombol <strong>Enter</strong> / <strong>Panah</strong> untuk berpindah sel cepat.
                         </div>
-                        @if ($isLocked)
+                        @if ($isHistoricalArchive)
+                            <span class="badge badge-primary px-3 py-2" style="border-radius: 10px; font-size: 0.8rem;">
+                                <i class="fa fa-archive mr-1"></i> Mode Arsip (Hanya Baca)
+                            </span>
+                        @elseif ($isLocked)
                             <span class="badge badge-success px-3 py-2" style="border-radius: 10px; font-size: 0.8rem;">
                                 <i class="fa fa-lock mr-1"></i> Terkunci (Nilai Final)
                             </span>
@@ -2379,25 +2395,29 @@
                                             <div class="mt-1 text-muted d-flex flex-wrap align-items-center gap-1" style="font-size: 0.71rem;">
                                                 <span>Aspek:</span>
                                                 @foreach ($tpAspeks as $aspek)
-                                                    <button type="button"
-                                                        class="np-aspek-pill-btn btn-edit-aspek-modal"
-                                                        data-action="{{ route($tpRoutePrefix.'.aspek.update', $aspek) }}"
-                                                        data-tp-id="{{ $tp->sqid }}"
-                                                        data-tp-kode="{{ $tp->kode_tp }}"
-                                                        data-nama="{{ $aspek->nama_aspek }}"
-                                                        data-teknik="{{ $aspek->teknik_penilaian ?? '' }}"
-                                                        data-bobot="{{ $aspek->bobot ?? 100 }}"
-                                                        data-counts-na="{{ $aspek->masuk_hitung_na_tp ? '1' : '0' }}"
-                                                        data-urutan="{{ $aspek->urutan ?? 1 }}"
-                                                        title="Ubah nama aspek {{ $aspek->nama_aspek }}">
-                                                        {{ $aspek->nama_aspek }} <i class="fa fa-pen ml-1" style="font-size: 0.6rem; opacity: 0.75;"></i>
-                                                    </button>
+                                                    @if ($isReadOnly)
+                                                        <span class="badge badge-light border text-dark" style="font-size: 0.69rem;">{{ $aspek->nama_aspek }}</span>
+                                                    @else
+                                                        <button type="button"
+                                                            class="np-aspek-pill-btn btn-edit-aspek-modal"
+                                                            data-action="{{ route($tpRoutePrefix.'.aspek.update', $aspek) }}"
+                                                            data-tp-id="{{ $tp->sqid }}"
+                                                            data-tp-kode="{{ $tp->kode_tp }}"
+                                                            data-nama="{{ $aspek->nama_aspek }}"
+                                                            data-teknik="{{ $aspek->teknik_penilaian ?? '' }}"
+                                                            data-bobot="{{ $aspek->bobot ?? 100 }}"
+                                                            data-counts-na="{{ $aspek->masuk_hitung_na_tp ? '1' : '0' }}"
+                                                            data-urutan="{{ $aspek->urutan ?? 1 }}"
+                                                            title="Ubah nama aspek {{ $aspek->nama_aspek }}">
+                                                            {{ $aspek->nama_aspek }} <i class="fa fa-pen ml-1" style="font-size: 0.6rem; opacity: 0.75;"></i>
+                                                        </button>
+                                                    @endif
                                                 @endforeach
                                             </div>
                                         @endif
                                     </td>
                                     <td class="text-center align-middle pr-3">
-                                        @if ($isReadOnlyMidTp)
+                                        @if ($isReadOnlyMidTp || $isReadOnly)
                                             <span class="text-muted small"><i class="fa fa-lock mr-1"></i>Read-Only</span>
                                         @else
                                             <button type="button"
@@ -2536,32 +2556,38 @@
                                         @endif
                                     </td>
                                     <td class="text-center align-middle pr-3">
-                                        <button type="button"
-                                            class="btn btn-sm btn-light py-1 px-2 btn-edit-sumatif-modal"
-                                            data-action="{{ route($tpRoutePrefix.'.sumatif-bab.update', $bab) }}"
-                                            data-nama="{{ $bab->nama_bab }}"
-                                            data-keterangan="{{ $bab->keterangan ?? '' }}"
-                                            data-urutan="{{ $bab->urutan }}"
-                                            title="Ubah {{ $bab->nama_bab }}">
-                                            <i class="fa fa-edit text-primary"></i>
-                                        </button>
-                                        <button type="button"
-                                            class="btn btn-sm btn-light py-1 px-2 btn-delete-sumatif"
-                                            data-action="{{ route($tpRoutePrefix.'.sumatif-bab.destroy', $bab) }}"
-                                            data-label="{{ $bab->nama_bab }}"
-                                            title="Hapus {{ $bab->nama_bab }}">
-                                            <i class="fa fa-trash text-danger"></i>
-                                        </button>
+                                        @if ($isReadOnly)
+                                            <span class="text-muted small"><i class="fa fa-lock mr-1"></i>Read-Only</span>
+                                        @else
+                                            <button type="button"
+                                                class="btn btn-sm btn-light py-1 px-2 btn-edit-sumatif-modal"
+                                                data-action="{{ route($tpRoutePrefix.'.sumatif-bab.update', $bab) }}"
+                                                data-nama="{{ $bab->nama_bab }}"
+                                                data-keterangan="{{ $bab->keterangan ?? '' }}"
+                                                data-urutan="{{ $bab->urutan }}"
+                                                title="Ubah {{ $bab->nama_bab }}">
+                                                <i class="fa fa-edit text-primary"></i>
+                                            </button>
+                                            <button type="button"
+                                                class="btn btn-sm btn-light py-1 px-2 btn-delete-sumatif"
+                                                data-action="{{ route($tpRoutePrefix.'.sumatif-bab.destroy', $bab) }}"
+                                                data-label="{{ $bab->nama_bab }}"
+                                                title="Hapus {{ $bab->nama_bab }}">
+                                                <i class="fa fa-trash text-danger"></i>
+                                            </button>
+                                        @endif
                                     </td>
                                 </tr>
                             @endforeach
                         </tbody>
                     </table>
                 </div>
-                <div class="d-flex justify-content-between px-4 py-3" style="background: #f8fafc; border-top: 1px solid #e2e8f0;">
-                    <button type="button" class="btn btn-sm text-white btn-open-sumatif-modal" style="background: #0f766e;">
-                        <i class="fa fa-plus mr-1"></i> Tambah Sumatif Bab
-                    </button>
+                <div class="d-flex {{ $isReadOnly ? 'justify-content-end' : 'justify-content-between' }} px-4 py-3" style="background: #f8fafc; border-top: 1px solid #e2e8f0;">
+                    @if (! $isReadOnly)
+                        <button type="button" class="btn btn-sm text-white btn-open-sumatif-modal" style="background: #0f766e;">
+                            <i class="fa fa-plus mr-1"></i> Tambah Sumatif Bab
+                        </button>
+                    @endif
                     <button type="button" class="btn btn-light btn-sm" data-close-modal="sumatifManagerModal">Tutup</button>
                 </div>
             </div>

@@ -5,6 +5,7 @@ namespace App\Services\WaliKelas;
 use App\Exports\Admin\Penilaian\PenilaianTpExport;
 use App\Imports\Admin\Penilaian\PenilaianTpImport;
 use App\Models\Admin\DataMaster\Kelas;
+use App\Models\Admin\DataMaster\TahunAjaran;
 use App\Models\Admin\Pelajaran\MataPelajaran;
 use App\Models\Admin\Penilaian\AspekTp;
 use App\Models\Admin\Penilaian\PenilaianFinalisasi;
@@ -46,6 +47,7 @@ class WaliKelasPenilaianService
             'finalisasiRoutePrefix' => "{$routeScope}.penilaian-finalisasi",
             'dashboardRouteName' => "{$routeScope}.dashboard",
             'isGuruMapelScope' => $isGuruMapelScope,
+            'isRekapPage' => $isRekap,
         ];
 
         $requestedKelasId = isset($filters['kelas_id']) && (int) $filters['kelas_id'] > 0
@@ -58,10 +60,38 @@ class WaliKelasPenilaianService
             ? (int) $filters['tahun_ajaran_id']
             : null;
 
-        $taughtScope = $this->scopeService->getTaughtSdScopeForUser($user, null, true);
+        $rawTaOptions = $this->scopeService->getTaughtSdTahunAjaranOptions($user);
+        $rawTaItems = is_object($rawTaOptions) && method_exists($rawTaOptions, 'all') ? $rawTaOptions->all() : [];
+        /** @var EloquentCollection<int, TahunAjaran> $taughtTaOptions */
+        $taughtTaOptions = new EloquentCollection(is_array($rawTaItems) ? $rawTaItems : []);
+        $targetTa = null;
+
+        if ($requestedTaId !== null && $taughtTaOptions->isNotEmpty()) {
+            $matchedTa = $taughtTaOptions->firstWhere('id', $requestedTaId);
+            if (! $matchedTa instanceof TahunAjaran) {
+                abort(403, 'Anda hanya dapat mengakses Penilaian SD untuk Tahun Ajaran yang pernah Anda ajar.');
+            }
+            $targetTa = $matchedTa;
+        }
+
+        $taughtScope = $this->scopeService->getTaughtSdScopeForUser($user, $targetTa, true);
+
+        if ($requestedTaId !== null && $taughtTaOptions->isEmpty()) {
+            $resolvedTaId = (int) ($taughtScope['activeTahunAjaran']?->id ?? 0);
+            if (! $taughtScope['isEligible'] || $resolvedTaId !== $requestedTaId) {
+                abort(403, 'Penilaian SD hanya tersedia untuk Tahun Ajaran aktif.');
+            }
+        }
 
         if (! $taughtScope['isEligible']) {
             $reason = $taughtScope['ineligibleReason'];
+            $historicalOptions = new EloquentCollection(
+                $taughtTaOptions
+                    ->filter(static fn (TahunAjaran $ta): bool => ! (bool) $ta->is_active)
+                    ->values()
+                    ->all()
+            );
+
             if ($reason === 'no_active_tahun_ajaran' || $reason === 'missing_nipy') {
                 return [
                     ...$taughtScope,
@@ -69,6 +99,7 @@ class WaliKelasPenilaianService
                     'isEligible' => false,
                     'hasSdClasses' => false,
                     'guardReason' => $reason,
+                    'historicalTahunAjaranOptions' => $historicalOptions,
                 ];
             }
 
@@ -88,13 +119,17 @@ class WaliKelasPenilaianService
                 'isEligible' => false,
                 'hasSdClasses' => $sdClasses->isNotEmpty(),
                 'guardReason' => $guardReason,
+                'historicalTahunAjaranOptions' => $historicalOptions,
             ];
         }
 
-        $activeTaId = (int) ($taughtScope['activeTahunAjaran']?->id ?? 0);
-        if ($requestedTaId !== null && $requestedTaId !== $activeTaId) {
-            abort(403, 'Penilaian SD hanya tersedia untuk Tahun Ajaran aktif.');
+        $selectedTa = $taughtScope['activeTahunAjaran'];
+        $targetTaId = (int) ($selectedTa?->id ?? 0);
+        if ($requestedTaId !== null && $requestedTaId !== $targetTaId) {
+            abort(403, 'Penilaian SD hanya dapat diakses pada Tahun Ajaran yang sesuai dengan jadwal ajar Anda.');
         }
+
+        $isHistoricalArchive = $selectedTa instanceof TahunAjaran && ! (bool) $selectedTa->is_active;
 
         /** @var EloquentCollection<int, Kelas> $taughtSdClasses */
         $taughtSdClasses = $taughtScope['taughtClasses'];
@@ -112,21 +147,32 @@ class WaliKelasPenilaianService
             abort(403, 'Anda hanya dapat mengakses Penilaian TP untuk mata pelajaran yang Anda ampu pada jadwal kelas ini.');
         }
 
-        $filters['tahun_ajaran_id'] = $activeTaId;
+        $filters['tahun_ajaran_id'] = $targetTaId;
         $filters['kelas_id'] = $selectedKelas->id;
 
         $payload = $isRekap
             ? $this->penilaianTpService->getRekapData($filters, $taughtSdClasses, $allowedMapels)
             : $this->penilaianTpService->getMatrixData($filters, $taughtSdClasses, $allowedMapels);
 
+        if ($taughtTaOptions->isNotEmpty()) {
+            $payload['tahunAjaranOptions'] = $taughtTaOptions;
+        }
+
         if (($payload['selectedKelas'] ?? null) !== null && ($payload['selectedMapel'] ?? null) !== null) {
-            $payload['finalisasi'] = $this->finalisasiService->getStatusPayloadForComponent([
+            $finalisasiPayload = $this->finalisasiService->getStatusPayloadForComponent([
                 'jenis_komponen' => PenilaianFinalisasi::JENIS_MAPEL,
-                'tahun_ajaran_id' => $activeTaId,
+                'tahun_ajaran_id' => $targetTaId,
                 'kelas_id' => $payload['selectedKelas']->id,
                 'mata_pelajaran_id' => $payload['selectedMapel']->id,
                 'periode' => $payload['periode'] ?? PeriodeTp::PERIODE_MID,
             ], $user);
+
+            if ($isHistoricalArchive) {
+                $finalisasiPayload['can_finalize'] = false;
+                $finalisasiPayload['can_unlock'] = false;
+            }
+
+            $payload['finalisasi'] = $finalisasiPayload;
         }
 
         return [
@@ -135,6 +181,7 @@ class WaliKelasPenilaianService
             'isEligible' => true,
             'hasSdClasses' => true,
             'isWaliKelasScope' => true,
+            'isHistoricalArchive' => $isHistoricalArchive,
             'assignedClasses' => $taughtSdClasses,
             'peranDiKelas' => $this->scopeService->resolveRoleInKelas(
                 $selectedKelas,
@@ -322,8 +369,18 @@ class WaliKelasPenilaianService
             ? (int) $filters['tahun_ajaran_id']
             : null;
 
-        $auth = $this->scopeService->authorizeSdMapelScope($user, $requestedKelasId, $requestedMapelId, $requestedTaId);
-        $filters['tahun_ajaran_id'] = $auth['activeTahunAjaran']?->id ?? $auth['scope']['activeTahunAjaran']?->id;
+        $auth = $this->scopeService->authorizeSdMapelScope(
+            $user,
+            $requestedKelasId,
+            $requestedMapelId,
+            $requestedTaId,
+            null,
+            'Anda hanya dapat mengekspor Penilaian TP untuk kelas dan mata pelajaran yang Anda ampu.',
+            true
+        );
+        $filters['tahun_ajaran_id'] = $auth['targetTahunAjaran']?->id
+            ?? $auth['activeTahunAjaran']?->id
+            ?? $auth['scope']['activeTahunAjaran']?->id;
 
         return new PenilaianTpExport($filters, $auth['taughtClasses'], $auth['allowedMapels']);
     }

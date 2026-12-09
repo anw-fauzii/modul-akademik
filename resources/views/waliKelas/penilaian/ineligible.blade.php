@@ -15,6 +15,10 @@
         $isGuruMapelScope = $isGuruMapelScope ?? false;
         $dashboardRouteName = $dashboardRouteName ?? 'wali-kelas.dashboard';
         $perkembanganRoutePrefix = $perkembanganRoutePrefix ?? 'wali-kelas.perkembangan-siswa';
+        $tpRoutePrefix = $tpRoutePrefix ?? ($isGuruMapelScope ? 'guru-mapel.penilaian-tp' : 'wali-kelas.penilaian-tp');
+        $rekapRoutePrefix = $rekapRoutePrefix ?? ($isGuruMapelScope ? 'guru-mapel.penilaian-rekap' : 'wali-kelas.penilaian-rekap');
+        $archiveRoutePrefix = ($isRekapPage ?? false) ? $rekapRoutePrefix : $tpRoutePrefix;
+        $historicalTahunAjaranOptions = $historicalTahunAjaranOptions ?? collect();
         $dashboardLabel = $isGuruMapelScope ? 'Dashboard Guru Mapel' : 'Dashboard Wali Kelas';
     @endphp
 
@@ -81,6 +85,30 @@
             </div>
         @else
             @include('waliKelas.partials._ineligible_guard')
+        @endif
+
+        @if ($historicalTahunAjaranOptions->isNotEmpty())
+            <div class="mt-3 p-3 rounded border bg-white shadow-sm" style="border-radius: 14px !important; border-color: #bfdbfe !important;">
+                <div class="d-flex flex-wrap align-items-center justify-content-between" style="gap: 0.75rem;">
+                    <div>
+                        <div class="font-weight-bold text-dark" style="font-size: 0.88rem;">
+                            <i class="fa fa-archive text-primary mr-1"></i> Arsip Nilai Tahun Ajaran Sebelumnya (Hanya Baca)
+                        </div>
+                        <div class="small text-muted">
+                            Anda tetap dapat melihat dan mengekspor nilai mata pelajaran SD yang pernah Anda ampu di semester sebelumnya.
+                        </div>
+                    </div>
+                    <div class="d-flex flex-wrap" style="gap: 0.4rem;">
+                        @foreach ($historicalTahunAjaranOptions as $histTa)
+                            <a href="{{ route($archiveRoutePrefix.'.index', ['tahun_ajaran_id' => $histTa->sqid]) }}"
+                                class="btn btn-sm btn-outline-primary font-weight-semibold"
+                                style="border-radius: 8px;">
+                                <i class="fa fa-eye mr-1"></i> {{ $histTa->full_label }}
+                            </a>
+                        @endforeach
+                    </div>
+                </div>
+            </div>
         @endif
     </div>
 @endsection

@@ -493,6 +493,8 @@
         $finalisasi = $finalisasi ?? null;
         $isLocked = (bool) ($finalisasi['is_final'] ?? false);
         $isGuruMapelScope = $isGuruMapelScope ?? false;
+        $isHistoricalArchive = (bool) ($isHistoricalArchive ?? ($isWaliKelasScope && $selectedTahunAjaran !== null && ! $selectedTahunAjaran->is_active));
+        $isReadOnly = $isLocked || $isHistoricalArchive;
         $perkembanganRoutePrefix = $perkembanganRoutePrefix ?? ($isGuruMapelScope ? 'guru-mapel.perkembangan-siswa' : 'wali-kelas.perkembangan-siswa');
         $finalisasiRoutePrefix = $finalisasiRoutePrefix ?? ($isWaliKelasScope ? ($isGuruMapelScope ? 'guru-mapel.penilaian-finalisasi' : 'wali-kelas.penilaian-finalisasi') : 'penilaian-finalisasi');
 
@@ -619,7 +621,7 @@
                         <i class="fa fa-th mr-1"></i> Input Nilai
                     </a>
 
-                    @if ($selectedKelas && $selectedMapel && $students->isNotEmpty() && ! $isLocked)
+                    @if ($selectedKelas && $selectedMapel && $students->isNotEmpty() && ! $isReadOnly)
                         <form method="POST" action="{{ route($rekapRoutePrefix.'.deskripsi.regenerate') }}" class="d-inline">
                             @csrf
                             <input type="hidden" name="kelas_id" value="{{ $selectedKelas->sqid }}">
@@ -642,7 +644,8 @@
                 <div class="rk-filter-grid">
                     <div>
                         <label for="rk_ta" class="small font-weight-semibold text-muted mb-1">Tahun Ajaran / Semester</label>
-                        <select name="tahun_ajaran_id" id="rk_ta" class="form-control form-control-sm" onchange="this.form.submit()">
+                        <select name="tahun_ajaran_id" id="rk_ta" class="form-control form-control-sm"
+                            onchange="@if ($isWaliKelasScope) const kelasEl = document.getElementById('rk_kelas'); if (kelasEl) { kelasEl.disabled = true; } const mapelEl = document.getElementById('rk_mapel'); if (mapelEl) { mapelEl.disabled = true; } @endif this.form.submit()">
                             @foreach ($tahunAjaranOptions as $ta)
                                 <option value="{{ $ta->sqid }}" @selected((int) $selectedTahunAjaranId === (int) $ta->id)>
                                     {{ $ta->full_label }}{{ $ta->is_active ? ' (Aktif)' : '' }}
@@ -694,6 +697,13 @@
                 </div>
             </form>
         </div>
+
+        @if ($selectedKelas && $selectedMapel && $isHistoricalArchive)
+            @include('admin.penilaian.partials._arsip_banner', [
+                'selectedTahunAjaran' => $selectedTahunAjaran,
+                'arsipContext' => 'rekap nilai rapor dan deskripsi capaian TP',
+            ])
+        @endif
 
         @if ($selectedKelas && $selectedMapel && $finalisasi !== null)
             @include('admin.penilaian.partials._finalisasi_banner', [
@@ -1021,7 +1031,7 @@
                                                         Selengkapnya
                                                     </button>
                                                 @endif
-                                                @if ($rekapMapel !== null && ! $isLocked)
+                                                @if ($rekapMapel !== null && ! $isReadOnly)
                                                     <button type="button"
                                                         class="rk-desc-edit-btn btn-edit-deskripsi"
                                                         data-action="{{ route($rekapRoutePrefix.'.deskripsi.update', $rekapMapel) }}"

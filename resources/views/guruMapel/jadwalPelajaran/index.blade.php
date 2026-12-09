@@ -7,7 +7,6 @@
 @pushOnce('css')
     <style>
         .gmjp-wrap {
-            max-width: 1280px;
             margin: 0 auto;
         }
 

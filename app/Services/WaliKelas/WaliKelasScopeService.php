@@ -455,8 +455,51 @@ class WaliKelasScopeService
     }
 
     /**
+     * Mengambil daftar Tahun Ajaran (aktif + lampau) di mana user memiliki jadwal mengajar SD aktif (1 query, anti-N+1).
+     *
+     * @return EloquentCollection<int, TahunAjaran>
+     */
+    public function getTaughtSdTahunAjaranOptions(User $user): EloquentCollection
+    {
+        $nipy = trim((string) ($user->no_induk ?? ''));
+        if ($nipy === '') {
+            return new EloquentCollection;
+        }
+
+        $taIds = JadwalPelajaran::query()
+            ->join('akademik_master_kelas as k', 'k.id', '=', 'akademik_pelajaran_jadwal_pelajaran.akademik_master_kelas_id')
+            ->join('akademik_pelajaran_mata_pelajaran as mp', 'mp.id', '=', 'akademik_pelajaran_jadwal_pelajaran.akademik_pelajaran_mata_pelajaran_id')
+            ->where('akademik_pelajaran_jadwal_pelajaran.karyawan_nipy', $nipy)
+            ->where('akademik_pelajaran_jadwal_pelajaran.status', true)
+            ->whereNotNull('akademik_pelajaran_jadwal_pelajaran.akademik_pelajaran_mata_pelajaran_id')
+            ->whereRaw('UPPER(TRIM(k.jenjang_kelas)) = ?', [Kkm::TARGET_UNIT])
+            ->where('mp.status', true)
+            ->whereRaw('UPPER(TRIM(mp.unit)) = ?', [Kkm::TARGET_UNIT])
+            ->distinct()
+            ->pluck('akademik_pelajaran_jadwal_pelajaran.akademik_master_tahun_ajaran_id')
+            ->map(static fn (mixed $id): int => (int) $id)
+            ->filter(static fn (int $id): bool => $id > 0)
+            ->values()
+            ->all();
+
+        if ($taIds === []) {
+            return new EloquentCollection;
+        }
+
+        return TahunAjaran::query()
+            ->select(['id', 'nama_tahun_ajaran', 'semester', 'is_active'])
+            ->whereIn('id', $taIds)
+            ->orderByDesc('is_active')
+            ->orderByDesc('nama_tahun_ajaran')
+            ->orderBy('semester')
+            ->orderByDesc('id')
+            ->get();
+    }
+
+    /**
      * Memuat seluruh kelas SD dan mata pelajaran SD aktif yang diampu user pada Jadwal Pelajaran
-     * tahun ajaran aktif, baik sebagai Wali Kelas, Guru Pendamping, maupun Guru Mapel di kelas lain (anti-N+1).
+     * untuk Tahun Ajaran tertentu (bawaan: Tahun Ajaran aktif), baik sebagai Wali Kelas,
+     * Guru Pendamping, maupun Guru Mapel di kelas lain (anti-N+1).
      *
      * @return array{
      *     isEligible: bool,
@@ -675,11 +718,13 @@ class WaliKelasScopeService
 
     /**
      * Memastikan user mengampu mata pelajaran SD tertentu pada jadwal Tahun Ajaran aktif
-     * (baik di kelas binaan sendiri maupun kelas lain yang dijadwalkan untuknya).
+     * (atau Tahun Ajaran lampau khusus mode baca/ekspor arsip bila $allowHistoricalRead = true).
      *
      * @return array{
      *     scope: array<string, mixed>,
      *     activeTahunAjaran: TahunAjaran,
+     *     targetTahunAjaran: TahunAjaran,
+     *     isHistoricalArchive: bool,
      *     taughtClasses: EloquentCollection<int, Kelas>,
      *     sdClasses: EloquentCollection<int, Kelas>,
      *     selectedKelas: Kelas,
@@ -693,9 +738,30 @@ class WaliKelasScopeService
         ?int $mapelId = null,
         ?int $tahunAjaranId = null,
         ?string $tingkatanKelas = null,
-        string $errorMessage = 'Anda hanya dapat mengelola Penilaian TP untuk kelas dan mata pelajaran yang Anda ampu pada jadwal Tahun Ajaran aktif.'
+        string $errorMessage = 'Anda hanya dapat mengelola Penilaian TP untuk kelas dan mata pelajaran yang Anda ampu pada jadwal Tahun Ajaran aktif.',
+        bool $allowHistoricalRead = false
     ): array {
-        $scope = $this->getTaughtSdScopeForUser($user, null, false);
+        $targetTahunAjaran = null;
+        if ($allowHistoricalRead) {
+            if ($tahunAjaranId !== null && $tahunAjaranId > 0) {
+                $targetTahunAjaran = TahunAjaran::query()
+                    ->select(['id', 'nama_tahun_ajaran', 'semester', 'is_active'])
+                    ->find($tahunAjaranId);
+                if (! $targetTahunAjaran instanceof TahunAjaran) {
+                    abort(403, $errorMessage);
+                }
+            } elseif ($kelasId !== null && $kelasId > 0) {
+                $kelasTa = Kelas::query()
+                    ->select(['id', 'akademik_master_tahun_ajaran_id'])
+                    ->with(['tahunAjaran:id,nama_tahun_ajaran,semester,is_active'])
+                    ->find($kelasId)?->tahunAjaran;
+                if ($kelasTa instanceof TahunAjaran) {
+                    $targetTahunAjaran = $kelasTa;
+                }
+            }
+        }
+
+        $scope = $this->getTaughtSdScopeForUser($user, $targetTahunAjaran, false);
         /** @var EloquentCollection<int, Kelas> $taughtClasses */
         $taughtClasses = $scope['taughtClasses'];
         /** @var Collection<int, EloquentCollection<int, MataPelajaran>> $taughtMapelsByClass */
@@ -772,6 +838,8 @@ class WaliKelasScopeService
         return [
             'scope' => $scope,
             'activeTahunAjaran' => $activeTahunAjaran,
+            'targetTahunAjaran' => $activeTahunAjaran,
+            'isHistoricalArchive' => ! (bool) $activeTahunAjaran->is_active,
             'taughtClasses' => $taughtClasses,
             'sdClasses' => $taughtClasses,
             'selectedKelas' => $selectedKelas,
