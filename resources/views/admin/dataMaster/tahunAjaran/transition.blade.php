@@ -136,6 +136,13 @@
         $selectedSourceObj = $selectedSourceId ? $tahunAjarans->firstWhere('id', (int) $selectedSourceId) : null;
         $selectedTargetObj = $selectedTargetId ? $tahunAjarans->firstWhere('id', (int) $selectedTargetId) : null;
         $selectedSekolahObj = $selectedSekolahId ? $sekolahOptions->firstWhere('id', (int) $selectedSekolahId) : null;
+        $executionTargetLabel = is_array($executionResult)
+            ? (trim((string) ($executionResult['target_label'] ?? ''))
+                ?: \App\Models\Admin\DataMaster\TahunAjaran::resolveLabelFromPayload(
+                    $executionResult['targetTahunAjaran'] ?? null,
+                    (string) ($selectedTargetObj?->full_label ?? 'Semester Tujuan')
+                ))
+            : '';
 
         $groupedModules = [];
         foreach ($moduleDefinitions as $key => $meta) {
@@ -189,7 +196,7 @@
                         </span>
                         <div>
                             <div class="font-weight-bold text-dark">
-                                Salin Setup ke {{ $executionResult['targetTahunAjaran']?->full_label }} Berhasil Dijalankan
+                                Salin Setup ke {{ $executionTargetLabel }} Berhasil Dijalankan
                             </div>
                             <div class="small text-muted">
                                 Total <strong>{{ $executionResult['totals']['copied'] ?? 0 }}</strong> data baru disalin
@@ -409,7 +416,14 @@
                                     Semua data yang dipilih sudah tersedia di semester tujuan (tidak ada baris baru untuk disalin).
                                 </div>
                             @else
-                                <form method="POST" action="{{ route('tahun-ajaran.transisi.execute') }}" id="transitionExecuteForm">
+                                <form method="POST"
+                                    action="{{ route('tahun-ajaran.transisi.execute') }}"
+                                    id="transitionExecuteForm"
+                                    data-copied="{{ (int) ($previewResult['totals']['copied'] ?? 0) }}"
+                                    data-skipped="{{ (int) ($previewResult['totals']['skipped'] ?? 0) }}"
+                                    data-source-label="{{ $previewResult['sourceTahunAjaran']->full_label }}"
+                                    data-target-label="{{ $previewResult['targetTahunAjaran']->full_label }}"
+                                    data-unit-label="{{ $previewResult['selectedSekolah']?->nama_sekolah ?? 'Semua Unit / Sekolah' }}">
                                     @csrf
                                     <input type="hidden" name="source_tahun_ajaran_id" id="exec_source_ta" value="{{ $selectedSourceObj?->sqid }}">
                                     <input type="hidden" name="target_tahun_ajaran_id" id="exec_target_ta" value="{{ $selectedTargetObj?->sqid }}">
@@ -428,8 +442,7 @@
                                     <button type="submit"
                                         class="btn btn-block text-white font-weight-bold shadow-sm py-2"
                                         id="btnExecuteTransition"
-                                        style="background: linear-gradient(135deg, #ea580c 0%, #d97706 100%); border-radius: 10px;"
-                                        onclick="return confirm('Salin {{ $previewResult['totals']['copied'] }} data baru ke {{ addslashes($previewResult['targetTahunAjaran']->full_label) }}? Data yang sudah ada akan otomatis dilewati.');">
+                                        style="background: linear-gradient(135deg, #ea580c 0%, #d97706 100%); border-radius: 10px;">
                                         <i class="fa fa-play-circle mr-1"></i>
                                         Eksekusi Salin (+{{ $previewResult['totals']['copied'] }} Data)
                                     </button>
@@ -448,12 +461,35 @@
                 const previewForm = document.getElementById('transitionPreviewForm');
                 if (!previewForm) return;
 
+                const executeForm = document.getElementById('transitionExecuteForm');
                 const executeBtn = document.getElementById('btnExecuteTransition');
                 const staleWarning = document.getElementById('stStaleWarning');
                 const checkboxes = previewForm.querySelectorAll('.js-st-module-check');
+                let isPreviewStale = false;
+
+                function escapeHtml(value) {
+                    const div = document.createElement('div');
+                    div.textContent = String(value ?? '');
+                    return div.innerHTML;
+                }
+
+                function showWarningSwal(title, text) {
+                    if (typeof Swal !== 'undefined') {
+                        Swal.fire({
+                            icon: 'warning',
+                            title: title,
+                            text: text,
+                            confirmButtonText: 'Mengerti',
+                            confirmButtonColor: '#ea580c'
+                        });
+                        return;
+                    }
+                    window.alert(title + '\n\n' + text);
+                }
 
                 checkboxes.forEach(function (cb) {
                     cb.addEventListener('change', function () {
+                        isPreviewStale = true;
                         const card = this.closest('.st-module-item');
                         if (card) {
                             card.classList.toggle('is-checked', this.checked);
@@ -467,6 +503,83 @@
                         }
                     });
                 });
+
+                previewForm.addEventListener('submit', function (e) {
+                    const hasCheckedModule = Array.from(checkboxes).some(function (cb) {
+                        return cb.checked;
+                    });
+                    if (!hasCheckedModule) {
+                        e.preventDefault();
+                        showWarningSwal(
+                            'Pilih Minimal 1 Modul',
+                            'Silakan centang minimal satu modul data sebelum menghitung pratinjau.'
+                        );
+                    }
+                });
+
+                if (executeForm) {
+                    executeForm.addEventListener('submit', function (e) {
+                        e.preventDefault();
+
+                        if (isPreviewStale) {
+                            showWarningSwal(
+                                'Pratinjau Perlu Diperbarui',
+                                'Pilihan modul berubah. Klik "Hitung Pratinjau" terlebih dahulu sebelum eksekusi.'
+                            );
+                            return;
+                        }
+
+                        const copied = parseInt(executeForm.dataset.copied || '0', 10);
+                        const skipped = parseInt(executeForm.dataset.skipped || '0', 10);
+                        const sourceLabel = executeForm.dataset.sourceLabel || 'Semester Sumber';
+                        const targetLabel = executeForm.dataset.targetLabel || 'Semester Tujuan';
+                        const unitLabel = executeForm.dataset.unitLabel || 'Semua Unit / Sekolah';
+
+                        function lockAndSubmit() {
+                            if (executeBtn) {
+                                executeBtn.disabled = true;
+                                executeBtn.innerHTML = '<i class="fa fa-spinner fa-spin mr-1"></i> Menyalin Data...';
+                            }
+                            HTMLFormElement.prototype.submit.call(executeForm);
+                        }
+
+                        if (typeof Swal === 'undefined') {
+                            if (window.confirm('Salin ' + copied + ' data baru ke ' + targetLabel + '? Data yang sudah ada akan otomatis dilewati.')) {
+                                lockAndSubmit();
+                            }
+                            return;
+                        }
+
+                        const summaryHtml =
+                            '<div class="text-left small" style="line-height: 1.55;">' +
+                            '<div class="p-2 mb-2 rounded border bg-light">' +
+                            '<div><strong>Sumber:</strong> ' + escapeHtml(sourceLabel) + '</div>' +
+                            '<div><strong>Tujuan:</strong> ' + escapeHtml(targetLabel) + '</div>' +
+                            '<div><strong>Unit:</strong> ' + escapeHtml(unitLabel) + '</div>' +
+                            '</div>' +
+                            '<p class="mb-2">Sebanyak <strong class="text-success">+' + copied + ' data baru</strong> akan disalin ke semester tujuan' +
+                            (skipped > 0 ? ' (<strong>' + skipped + '</strong> data yang sudah ada/nonaktif otomatis dilewati)' : '') +
+                            '.</p>' +
+                            '<div class="text-muted" style="font-size: 0.78rem;">Data yang sudah ada tidak akan ditimpa, dan nilai/presensi/rapor semester tujuan tetap kosong bersih.</div>' +
+                            '</div>';
+
+                        Swal.fire({
+                            icon: 'warning',
+                            title: 'Konfirmasi Salin Setup Semester',
+                            html: summaryHtml,
+                            showCancelButton: true,
+                            reverseButtons: true,
+                            confirmButtonColor: '#ea580c',
+                            cancelButtonColor: '#64748b',
+                            confirmButtonText: '<i class="fa fa-play-circle mr-1"></i> Ya, Eksekusi Salin',
+                            cancelButtonText: 'Batal'
+                        }).then(function (result) {
+                            if (result.isConfirmed) {
+                                lockAndSubmit();
+                            }
+                        });
+                    });
+                }
 
                 const filterSelects = previewForm.querySelectorAll('.js-st-filter');
                 filterSelects.forEach(function (sel) {

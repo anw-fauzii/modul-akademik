@@ -132,15 +132,65 @@ class TahunAjaran extends Model
     }
 
     /**
+     * Memformat label semester dari kode semester mentah secara konsisten (DRY).
+     */
+    public static function formatSemesterLabel(?string $semester): string
+    {
+        $key = strtolower(trim((string) $semester));
+
+        return self::SEMESTER_OPTIONS[$key] ?? ('Semester '.strtoupper(trim((string) $semester)));
+    }
+
+    /**
+     * Memformat label lengkap "Tahun Ajaran - Semester" dari nilai mentah secara konsisten.
+     */
+    public static function formatFullLabel(?string $namaTahunAjaran, ?string $semester): string
+    {
+        $nama = trim((string) $namaTahunAjaran);
+        $semesterLabel = self::formatSemesterLabel($semester);
+
+        return trim(implode(' - ', array_filter([$nama, $semesterLabel], static fn (string $v): bool => $v !== '')));
+    }
+
+    /**
+     * Mengekstrak label lengkap Tahun Ajaran dari object maupun array hasil serialisasi JSON session.
+     */
+    public static function resolveLabelFromPayload(mixed $payload, string $fallback = ''): string
+    {
+        if ($payload instanceof self) {
+            return $payload->full_label;
+        }
+
+        if (is_object($payload)) {
+            $label = trim((string) ($payload->full_label ?? ''));
+            if ($label !== '') {
+                return $label;
+            }
+
+            return self::formatFullLabel($payload->nama_tahun_ajaran ?? null, $payload->semester ?? null) ?: $fallback;
+        }
+
+        if (is_array($payload)) {
+            $label = trim((string) ($payload['full_label'] ?? ''));
+            if ($label !== '') {
+                return $label;
+            }
+
+            return self::formatFullLabel(
+                isset($payload['nama_tahun_ajaran']) ? (string) $payload['nama_tahun_ajaran'] : null,
+                isset($payload['semester']) ? (string) $payload['semester'] : null
+            ) ?: $fallback;
+        }
+
+        return $fallback;
+    }
+
+    /**
      * Label semester yang mudah dibaca.
      */
     protected function semesterLabel(): Attribute
     {
-        return Attribute::get(function (): string {
-            $key = strtolower(trim((string) $this->semester));
-
-            return self::SEMESTER_OPTIONS[$key] ?? ('Semester '.strtoupper((string) $this->semester));
-        });
+        return Attribute::get(fn (): string => self::formatSemesterLabel($this->semester));
     }
 
     /**
@@ -148,7 +198,7 @@ class TahunAjaran extends Model
      */
     protected function fullLabel(): Attribute
     {
-        return Attribute::get(fn (): string => trim((string) $this->nama_tahun_ajaran).' - '.$this->semester_label);
+        return Attribute::get(fn (): string => self::formatFullLabel($this->nama_tahun_ajaran, $this->semester));
     }
 
     /**

@@ -338,6 +338,52 @@ class SemesterTransitionTest extends TestCase
         }
 
         $this->assertTrue($execResponse->isRedirect());
+        $flashedResult = $execResponse->getSession()->get('transition_result');
+        $this->assertIsArray($flashedResult);
+        $this->assertSame('2026/2027 - Semester 2', $flashedResult['target_label'] ?? null);
+        $this->assertIsArray($flashedResult['targetTahunAjaran'] ?? null);
+        $this->assertSame('2026/2027 - Semester 2', $flashedResult['targetTahunAjaran']['full_label'] ?? null);
+
+        // Simulasikan JSON session serialization (config session.serialization = json) saat render ulang halaman transisi
+        $jsonRoundTripped = json_decode((string) json_encode($flashedResult), true);
+        $legacyArrayFlash = [
+            'mode' => 'execute',
+            'targetTahunAjaran' => [
+                'id' => 2,
+                'nama_tahun_ajaran' => '2026/2027',
+                'semester' => '2',
+                'is_active' => true,
+            ],
+            'modules' => $previewPayload['modules'],
+            'totals' => ['copied' => 2, 'skipped' => 0],
+        ];
+        $renderTransitionWithFlash = static function (array $flashPayload) use ($ta1, $ta2, $sekolah, $previewPayload): string {
+            session()->flash('transition_result', $flashPayload);
+
+            return view('admin.dataMaster.tahunAjaran.transition', [
+                'tahunAjarans' => new EloquentCollection([$ta1, $ta2]),
+                'sekolahOptions' => new EloquentCollection([$sekolah]),
+                'moduleDefinitions' => SemesterTransitionService::MODULE_DEFINITIONS,
+                'defaultModules' => SemesterTransitionService::defaultModuleKeys(),
+                'selectedSourceId' => 1,
+                'selectedTargetId' => 2,
+                'selectedSekolahId' => null,
+                'selectedModules' => ['kelas'],
+                'previewResult' => $previewPayload,
+                'previewError' => null,
+            ])->render();
+        };
+
+        Model::preventLazyLoading(true);
+        try {
+            $afterExecuteHtml = $renderTransitionWithFlash($jsonRoundTripped);
+            $afterLegacyFlashHtml = $renderTransitionWithFlash($legacyArrayFlash);
+        } finally {
+            Model::preventLazyLoading(false);
+        }
+
+        $this->assertStringContainsString('Salin Setup ke 2026/2027 - Semester 2 Berhasil Dijalankan', $afterExecuteHtml);
+        $this->assertStringContainsString('Salin Setup ke 2026/2027 - Semester 2 Berhasil Dijalankan', $afterLegacyFlashHtml);
         $this->assertStringContainsString('Salin Setup Semester', $indexHtml);
         $this->assertStringContainsString(route('tahun-ajaran.transisi.index'), $indexHtml);
         $this->assertStringContainsString('Salin Setup ke Semester Ini', $indexHtml);
@@ -346,6 +392,10 @@ class SemesterTransitionTest extends TestCase
         $this->assertStringContainsString('Kelas &amp; Wali / Pendamping', $transitionHtml);
         $this->assertStringContainsString('Eksekusi Salin (+2 Data)', $transitionHtml);
         $this->assertStringContainsString('Target Capaian T2Q', $transitionHtml);
+        $this->assertStringNotContainsString('onclick="return confirm(', $transitionHtml);
+        $this->assertStringContainsString('data-target-label="2026/2027 - Semester 2"', $transitionHtml);
+        $this->assertStringContainsString('Swal.fire', $transitionHtml);
+        $this->assertStringContainsString('Konfirmasi Salin Setup Semester', $transitionHtml);
     }
 
     private function makeUser(string $roleName): User

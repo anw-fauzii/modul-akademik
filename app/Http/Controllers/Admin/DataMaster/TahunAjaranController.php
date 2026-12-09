@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin\DataMaster;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\DataMaster\SemesterTransitionRequest;
 use App\Http\Requests\Admin\DataMaster\TahunAjaranRequest;
+use App\Models\Admin\DataMaster\Sekolah;
 use App\Models\Admin\DataMaster\TahunAjaran;
 use App\Services\Admin\DataMaster\SemesterTransitionService;
 use App\Services\Admin\DataMaster\TahunAjaranService;
@@ -141,11 +142,80 @@ class TahunAjaranController extends Controller
         ], static fn (mixed $v): bool => $v !== null));
         $redirectQuery['modules'] = $modules;
 
-        $copiedTotal = (int) ($result['totals']['copied'] ?? 0);
+        $flashResult = $this->buildSessionFlashResult($result);
+        $targetLabel = (string) ($flashResult['target_label'] ?? '');
+        $copiedTotal = (int) ($flashResult['totals']['copied'] ?? 0);
 
         return redirect()
             ->route('tahun-ajaran.transisi.index', $redirectQuery)
-            ->with('transition_result', $result)
-            ->with('success', "Salin setup ke {$result['targetTahunAjaran']->full_label} selesai ({$copiedTotal} data baru disalin).");
+            ->with('transition_result', $flashResult)
+            ->with('success', "Salin setup ke {$targetLabel} selesai ({$copiedTotal} data baru disalin).");
+    }
+
+    /**
+     * Menyusun payload hasil transisi berbasis scalar/array aman untuk serialisasi JSON session.
+     *
+     * @param  array<string, mixed>  $result
+     * @return array<string, mixed>
+     */
+    private function buildSessionFlashResult(array $result): array
+    {
+        $sourceLabel = TahunAjaran::resolveLabelFromPayload($result['sourceTahunAjaran'] ?? null);
+        $targetLabel = TahunAjaran::resolveLabelFromPayload($result['targetTahunAjaran'] ?? null);
+
+        return [
+            'mode' => (string) ($result['mode'] ?? 'execute'),
+            'source_label' => $sourceLabel,
+            'target_label' => $targetLabel,
+            'sourceTahunAjaran' => $this->serializeTahunAjaranForFlash($result['sourceTahunAjaran'] ?? null, $sourceLabel),
+            'targetTahunAjaran' => $this->serializeTahunAjaranForFlash($result['targetTahunAjaran'] ?? null, $targetLabel),
+            'selectedSekolah' => $this->serializeSekolahForFlash($result['selectedSekolah'] ?? null),
+            'modules' => $result['modules'] ?? [],
+            'warnings' => $result['warnings'] ?? [],
+            'siswaSyncStats' => $result['siswaSyncStats'] ?? null,
+            'totals' => $result['totals'] ?? ['copied' => 0, 'skipped' => 0],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function serializeTahunAjaranForFlash(mixed $tahunAjaran, string $resolvedLabel): ?array
+    {
+        if ($tahunAjaran instanceof TahunAjaran) {
+            return [
+                'id' => (int) $tahunAjaran->id,
+                'nama_tahun_ajaran' => (string) $tahunAjaran->nama_tahun_ajaran,
+                'semester' => (string) $tahunAjaran->semester,
+                'is_active' => (bool) $tahunAjaran->is_active,
+                'full_label' => $resolvedLabel,
+            ];
+        }
+
+        if (is_array($tahunAjaran)) {
+            return [
+                ...$tahunAjaran,
+                'full_label' => $resolvedLabel,
+            ];
+        }
+
+        return null;
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function serializeSekolahForFlash(mixed $sekolah): ?array
+    {
+        if ($sekolah instanceof Sekolah) {
+            return [
+                'id' => (int) $sekolah->id,
+                'kode_unit' => (string) ($sekolah->kode_unit ?? ''),
+                'jenjang_kelas' => (string) ($sekolah->jenjang_kelas ?? ''),
+                'nama_sekolah' => (string) $sekolah->nama_sekolah,
+            ];
+        }
+
+        return is_array($sekolah) ? $sekolah : null;
     }
 }
