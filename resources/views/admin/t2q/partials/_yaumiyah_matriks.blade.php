@@ -198,10 +198,7 @@
         }
 
         .t2q-mx-sticky-col {
-            position: sticky;
-            left: 0;
-            z-index: 2;
-            min-width: 225px;
+            min-width: 170px;
             max-width: 265px;
             border-right: 1px solid #f1f5f9;
         }
@@ -209,7 +206,20 @@
         .t2q-mx-table thead .t2q-mx-sticky-col,
         .t2q-mx-table tfoot .t2q-mx-sticky-col {
             background: #f8fafc;
-            z-index: 3;
+        }
+
+        @media (min-width: 640px) {
+            .t2q-mx-sticky-col {
+                position: sticky;
+                left: 0;
+                z-index: 2;
+                min-width: 225px;
+            }
+
+            .t2q-mx-table thead .t2q-mx-sticky-col,
+            .t2q-mx-table tfoot .t2q-mx-sticky-col {
+                z-index: 3;
+            }
         }
 
         .t2q-mx-day-col {

@@ -260,27 +260,59 @@
             }
 
             .rk-sticky-1 {
-                position: sticky;
-                left: 0;
-                z-index: 2;
-                width: 44px;
-                min-width: 44px;
+                width: 40px;
+                min-width: 40px;
                 text-align: center;
             }
 
             .rk-sticky-2 {
-                position: sticky;
-                left: 44px;
-                z-index: 2;
-                min-width: 195px;
+                min-width: 165px;
                 max-width: 230px;
-                box-shadow: 2px 0 6px -2px rgba(15, 23, 42, 0.06);
             }
 
             .rk-table thead .rk-sticky-1,
             .rk-table thead .rk-sticky-2 {
-                z-index: 4;
                 background: #f8fafc;
+            }
+
+            @media (min-width: 640px) {
+                .rk-sticky-1 {
+                    position: sticky;
+                    left: 0;
+                    z-index: 2;
+                    width: 44px;
+                    min-width: 44px;
+                }
+
+                .rk-sticky-2 {
+                    position: sticky;
+                    left: 44px;
+                    z-index: 2;
+                    min-width: 195px;
+                    box-shadow: 2px 0 6px -2px rgba(15, 23, 42, 0.06);
+                }
+
+                .rk-table thead .rk-sticky-1,
+                .rk-table thead .rk-sticky-2 {
+                    z-index: 4;
+                }
+            }
+
+            @media (max-width: 639.98px) {
+                .rk-periode-tabs {
+                    width: 100%;
+                }
+
+                .rk-periode-tab {
+                    flex: 1 1 0;
+                    text-align: center;
+                }
+
+                .rk-search-wrap {
+                    min-width: 0;
+                    max-width: none;
+                    flex: 1 1 100%;
+                }
             }
 
             .rk-table.is-summary-only .rk-detail-col {
@@ -458,11 +490,12 @@
             .rk-modal-card {
                 width: 100%;
                 max-width: 580px;
+                max-height: 92vh;
+                overflow-y: auto;
                 background: #ffffff;
                 border-radius: 16px;
                 border: 1px solid #e2e8f0;
                 box-shadow: 0 20px 45px -12px rgba(15, 23, 42, 0.35);
-                overflow: hidden;
             }
         </style>
     @endpush

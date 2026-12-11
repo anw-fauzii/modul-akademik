@@ -716,29 +716,59 @@
             }
 
             .np-sticky-col-1 {
-                position: sticky;
-                left: 0;
-                z-index: 3;
                 background: #ffffff;
-                min-width: 42px;
-                width: 42px;
+                min-width: 38px;
+                width: 38px;
                 text-align: center;
             }
 
             .np-sticky-col-2 {
-                position: sticky;
-                left: 42px;
-                z-index: 3;
                 background: #ffffff;
-                min-width: 210px;
+                min-width: 165px;
                 max-width: 240px;
-                box-shadow: 2px 0 4px rgba(15, 23, 42, 0.05);
             }
 
             thead .np-sticky-col-1,
             thead .np-sticky-col-2 {
-                z-index: 7 !important;
                 background: #e2e8f0;
+            }
+
+            @media (min-width: 640px) {
+                .np-sticky-col-1 {
+                    position: sticky;
+                    left: 0;
+                    z-index: 3;
+                    min-width: 42px;
+                    width: 42px;
+                }
+
+                .np-sticky-col-2 {
+                    position: sticky;
+                    left: 42px;
+                    z-index: 3;
+                    min-width: 210px;
+                    box-shadow: 2px 0 4px rgba(15, 23, 42, 0.05);
+                }
+
+                thead .np-sticky-col-1,
+                thead .np-sticky-col-2 {
+                    z-index: 7 !important;
+                }
+            }
+
+            @media (max-width: 639.98px) {
+                .np-periode-tabs {
+                    width: 100%;
+                }
+
+                .np-periode-tab {
+                    flex: 1 1 0;
+                    text-align: center;
+                }
+
+                .np-search-wrap {
+                    max-width: none;
+                }
             }
 
             .np-narapor-cell {
@@ -1237,11 +1267,12 @@
             .np-modal-card {
                 width: 100%;
                 max-width: 480px;
+                max-height: 92vh;
+                overflow-y: auto;
                 background: #ffffff;
                 border-radius: 16px;
                 border: 1px solid #e2e8f0;
                 box-shadow: 0 20px 45px -12px rgba(15, 23, 42, 0.35);
-                overflow: hidden;
             }
         </style>
     @endpush

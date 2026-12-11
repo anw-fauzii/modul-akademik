@@ -650,21 +650,32 @@
             const agendaPanel = document.getElementById('wkjpAgendaPanel');
             const searchInput = document.getElementById('wkjpSearch');
 
+            function setActiveView(target) {
+                if (!target) {
+                    return;
+                }
+
+                viewButtons.forEach(function (other) {
+                    const isActive = other.getAttribute('data-wkjp-view') === target;
+                    other.classList.toggle('is-active', isActive);
+                    other.setAttribute('aria-selected', isActive ? 'true' : 'false');
+                });
+
+                if (matrixPanel && agendaPanel) {
+                    matrixPanel.classList.toggle('d-none', target !== 'matrix');
+                    agendaPanel.classList.toggle('d-none', target !== 'agenda');
+                }
+            }
+
             viewButtons.forEach(function (btn) {
                 btn.addEventListener('click', function () {
-                    const target = btn.getAttribute('data-wkjp-view');
-                    viewButtons.forEach(function (other) {
-                        const isActive = other === btn;
-                        other.classList.toggle('is-active', isActive);
-                        other.setAttribute('aria-selected', isActive ? 'true' : 'false');
-                    });
-
-                    if (matrixPanel && agendaPanel) {
-                        matrixPanel.classList.toggle('d-none', target !== 'matrix');
-                        agendaPanel.classList.toggle('d-none', target !== 'agenda');
-                    }
+                    setActiveView(btn.getAttribute('data-wkjp-view'));
                 });
             });
+
+            if (window.innerWidth < 768) {
+                setActiveView('agenda');
+            }
 
             if (searchInput) {
                 searchInput.addEventListener('input', function () {

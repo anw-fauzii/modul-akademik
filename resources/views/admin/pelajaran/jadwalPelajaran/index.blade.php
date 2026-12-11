@@ -239,19 +239,29 @@
             }
 
             .jp-time-col {
-                position: sticky;
-                left: 0;
-                z-index: 2;
-                width: 128px;
-                min-width: 128px;
+                width: 112px;
+                min-width: 112px;
                 background: #fcfcfd !important;
                 border-right: 1px solid #e2e8f0 !important;
                 padding: 0.75rem 0.8rem !important;
             }
 
             thead .jp-time-col {
-                z-index: 3;
                 background: #f8fafc !important;
+            }
+
+            @media (min-width: 640px) {
+                .jp-time-col {
+                    position: sticky;
+                    left: 0;
+                    z-index: 2;
+                    width: 128px;
+                    min-width: 128px;
+                }
+
+                thead .jp-time-col {
+                    z-index: 3;
+                }
             }
 
             .jp-time-jam {

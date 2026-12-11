@@ -432,17 +432,28 @@ body {
     .page-title-actions {
         width: 100% !important;
         display: flex !important;
+        flex-wrap: wrap !important;
         margin-left: 0 !important;
     }
 
     .page-title-actions>.btn,
     .page-title-actions>a,
-    .page-title-actions>button {
+    .page-title-actions>button,
+    .page-title-actions>form,
+    .page-title-actions>form>.btn,
+    .page-title-actions>form>button {
         width: 100% !important;
         display: inline-flex !important;
         align-items: center !important;
         justify-content: center !important;
         text-align: center !important;
+    }
+
+    .page-title-actions>.btn,
+    .page-title-actions>a,
+    .page-title-actions>button,
+    .page-title-actions>form>.btn,
+    .page-title-actions>form>button {
         padding-top: 0.625rem !important;
         padding-bottom: 0.625rem !important;
     }

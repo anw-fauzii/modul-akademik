@@ -45,18 +45,28 @@
         }
 
         .matrix-sticky-col {
-            position: sticky;
-            left: 0;
-            z-index: 2;
             background: #ffffff;
-            box-shadow: 2px 0 6px -2px rgba(15, 23, 42, 0.08);
-            min-width: 220px;
+            min-width: 165px;
         }
 
         thead .matrix-sticky-col,
         tfoot .matrix-sticky-col {
             background: #f8fafc;
-            z-index: 3;
+        }
+
+        @media (min-width: 640px) {
+            .matrix-sticky-col {
+                position: sticky;
+                left: 0;
+                z-index: 2;
+                min-width: 220px;
+                box-shadow: 2px 0 6px -2px rgba(15, 23, 42, 0.08);
+            }
+
+            thead .matrix-sticky-col,
+            tfoot .matrix-sticky-col {
+                z-index: 3;
+            }
         }
 
         .matrix-cell-btn {

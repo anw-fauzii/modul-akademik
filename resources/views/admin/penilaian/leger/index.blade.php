@@ -241,26 +241,41 @@
         }
 
         .lg-sticky-no {
-            position: sticky;
-            left: 0;
-            z-index: 3;
-            min-width: 44px;
-            width: 44px;
+            min-width: 40px;
+            width: 40px;
         }
 
         .lg-sticky-name {
-            position: sticky;
-            left: 44px;
-            z-index: 3;
-            min-width: 200px;
-            box-shadow: 3px 0 8px -3px rgba(15, 23, 42, 0.08);
+            min-width: 165px;
         }
 
         .lg-table thead th.lg-sticky-no,
         .lg-table thead th.lg-sticky-name {
-            z-index: 5;
             background: #f1f5f9;
             color: #334155;
+        }
+
+        @media (min-width: 640px) {
+            .lg-sticky-no {
+                position: sticky;
+                left: 0;
+                z-index: 3;
+                min-width: 44px;
+                width: 44px;
+            }
+
+            .lg-sticky-name {
+                position: sticky;
+                left: 44px;
+                z-index: 3;
+                min-width: 200px;
+                box-shadow: 3px 0 8px -3px rgba(15, 23, 42, 0.08);
+            }
+
+            .lg-table thead th.lg-sticky-no,
+            .lg-table thead th.lg-sticky-name {
+                z-index: 5;
+            }
         }
 
         .lg-col-avg {

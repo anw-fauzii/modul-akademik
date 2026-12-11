@@ -1114,6 +1114,23 @@
 
             let activeView = 'matrix';
 
+            function setActiveView(target) {
+                if (!target) {
+                    return;
+                }
+
+                activeView = target;
+                viewButtons.forEach(function (other) {
+                    const isActive = other.getAttribute('data-gmjp-view') === activeView;
+                    other.classList.toggle('is-active', isActive);
+                    other.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+                });
+
+                matrixPanel.hidden = activeView !== 'matrix';
+                agendaPanel.hidden = activeView !== 'agenda';
+                applySearch();
+            }
+
             function applySearch() {
                 const rawQuery = searchInput ? searchInput.value : '';
                 const query = rawQuery.trim().toLowerCase();
@@ -1148,19 +1165,13 @@
                     if (!target || target === activeView) {
                         return;
                     }
-
-                    activeView = target;
-                    viewButtons.forEach(function (other) {
-                        const isActive = other === btn;
-                        other.classList.toggle('is-active', isActive);
-                        other.setAttribute('aria-pressed', isActive ? 'true' : 'false');
-                    });
-
-                    matrixPanel.hidden = activeView !== 'matrix';
-                    agendaPanel.hidden = activeView !== 'agenda';
-                    applySearch();
+                    setActiveView(target);
                 });
             });
+
+            if (window.innerWidth < 768) {
+                setActiveView('agenda');
+            }
 
             if (searchInput) {
                 searchInput.addEventListener('input', applySearch);
