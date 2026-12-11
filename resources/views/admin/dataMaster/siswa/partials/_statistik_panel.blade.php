@@ -15,6 +15,26 @@
             'periode' => $periodeStat,
         ]);
     }
+    $raporBaseLink = $statistikRaporUrl ?? null;
+    $raporStatus = $selectedPeriod['rapor_print_status'] ?? null;
+    $canPrintNilai = (bool) ($raporStatus['can_print_nilai'] ?? ($selectedPeriod['is_sd'] ?? false));
+    $raporBlockedReason = $raporStatus['blocked_reason'] ?? (($selectedPeriod['is_sd'] ?? false) ? null : 'Cetak PDF Nilai Rapor saat ini tersedia khusus untuk jenjang SD.');
+    $raporStatusLabel = $raporStatus['status_label'] ?? ($canPrintNilai ? 'Siap Cetak' : 'Khusus SD');
+    $raporBadgeClass = $raporStatus['badge_class'] ?? ($canPrintNilai ? 'badge-success' : 'badge-secondary');
+    $raporNilaiLink = null;
+    $raporIdentitasLink = null;
+    if ($raporBaseLink && $selectedAnggotaSqid !== '') {
+        $raporNilaiLink = $raporBaseLink.'?'.http_build_query([
+            'riwayat_anggota_id' => $selectedAnggotaSqid,
+            'periode' => $periodeStat,
+            'jenis' => 'nilai',
+        ]);
+        $raporIdentitasLink = $raporBaseLink.'?'.http_build_query([
+            'riwayat_anggota_id' => $selectedAnggotaSqid,
+            'periode' => $periodeStat,
+            'jenis' => 'identitas',
+        ]);
+    }
 @endphp
 
 <div class="ss-wrap" data-statistik-url="{{ $statistikEndpointUrl ?? '' }}"
@@ -33,34 +53,89 @@
         </div>
 
         <div class="ss-toolbar-controls">
-            <div class="ss-segment" role="group" aria-label="Periode Penilaian">
-                <button type="button"
-                    class="ss-seg-btn {{ $periodeStat === 'mid' ? 'is-active' : '' }}"
-                    data-statistik-periode="mid">
-                    Mid Semester
-                </button>
-                <button type="button"
-                    class="ss-seg-btn {{ $periodeStat === 'semester' ? 'is-active' : '' }}"
-                    data-statistik-periode="semester">
-                    Semester
-                </button>
+            <div class="ss-toolbar-filters">
+                <div class="ss-segment" role="group" aria-label="Periode Penilaian">
+                    <button type="button"
+                        class="ss-seg-btn {{ $periodeStat === 'mid' ? 'is-active' : '' }}"
+                        data-statistik-periode="mid">
+                        Mid Semester
+                    </button>
+                    <button type="button"
+                        class="ss-seg-btn {{ $periodeStat === 'semester' ? 'is-active' : '' }}"
+                        data-statistik-periode="semester">
+                        Semester
+                    </button>
+                </div>
+
+                @if ($timelineRows->isNotEmpty())
+                    <select class="ss-period-select no-select2" data-no-select2="true" data-searchable="false"
+                        data-statistik-riwayat aria-label="Pilih periode semester siswa">
+                        @foreach ($timelineRows->reverse() as $tRow)
+                            <option value="{{ $tRow['anggota']->sqid }}" @selected($tRow['is_selected'])>
+                                {{ $tRow['periode_label'] }} — {{ $tRow['kelas']?->nama_kelas ?? '-' }}{{ $tRow['is_active_ta'] ? ' (Aktif)' : '' }}
+                            </option>
+                        @endforeach
+                    </select>
+                @endif
             </div>
 
-            @if ($timelineRows->isNotEmpty())
-                <select class="ss-period-select no-select2" data-no-select2="true" data-searchable="false"
-                    data-statistik-riwayat aria-label="Pilih periode semester siswa">
-                    @foreach ($timelineRows->reverse() as $tRow)
-                        <option value="{{ $tRow['anggota']->sqid }}" @selected($tRow['is_selected'])>
-                            {{ $tRow['periode_label'] }} — {{ $tRow['kelas']?->nama_kelas ?? '-' }}{{ $tRow['is_active_ta'] ? ' (Aktif)' : '' }}
-                        </option>
-                    @endforeach
-                </select>
-            @endif
+            @if ($pdfLink || ($raporIdentitasLink && $selectedPeriod !== null))
+                <div class="ss-toolbar-actions">
+                    @if ($pdfLink)
+                        <a href="{{ $pdfLink }}" target="_blank" rel="noopener" class="ss-pdf-btn">
+                            <i class="fa fa-file-pdf"></i> Cetak PDF Profil
+                        </a>
+                    @endif
 
-            @if ($pdfLink)
-                <a href="{{ $pdfLink }}" target="_blank" rel="noopener" class="ss-pdf-btn">
-                    <i class="fa fa-file-pdf"></i> Cetak PDF Profil
-                </a>
+                    @if ($raporIdentitasLink && $selectedPeriod !== null)
+                        <div class="action-dropdown ss-rapor-dropdown">
+                            <button type="button" class="action-dropdown-toggle ss-rapor-btn"
+                                aria-haspopup="true" aria-expanded="false">
+                                <i class="fa fa-print"></i>
+                                <span>Cetak Rapor PDF</span>
+                                <i class="fa fa-chevron-down" style="font-size: 0.65rem; opacity: 0.88;"></i>
+                            </button>
+                            <div class="action-dropdown-menu ss-rapor-menu" role="menu">
+                                <div class="ss-rapor-menu-header">
+                                    {{ $selectedPeriod['periode_label'] }} &bull; {{ $selectedPeriod['kelas']?->nama_kelas ?? '-' }}
+                                </div>
+
+                                @if ($canPrintNilai && $raporNilaiLink)
+                                    <a href="{{ $raporNilaiLink }}" target="_blank" rel="noopener"
+                                        class="action-dropdown-item ss-rapor-item" role="menuitem">
+                                        <span class="ss-rapor-item-label">
+                                            <i class="fa fa-file-pdf action-item-icon text-danger"></i>
+                                            <span>Nilai Rapor ({{ $periodeStat === 'mid' ? 'Mid Semester' : 'Semester' }})</span>
+                                        </span>
+                                        <span class="badge {{ $raporBadgeClass }}">{{ $raporStatusLabel }}</span>
+                                    </a>
+                                @else
+                                    <button type="button"
+                                        class="action-dropdown-item ss-rapor-item is-locked"
+                                        role="menuitem"
+                                        data-rapor-blocked-reason="{{ $raporBlockedReason ?: 'Rapor semester ini belum siap dicetak.' }}">
+                                        <span class="ss-rapor-item-label">
+                                            <i class="fa fa-lock action-item-icon"></i>
+                                            <span>Nilai Rapor ({{ $periodeStat === 'mid' ? 'Mid Semester' : 'Semester' }})</span>
+                                        </span>
+                                        <span class="badge {{ $raporBadgeClass }}">{{ $raporStatusLabel }}</span>
+                                    </button>
+                                @endif
+
+                                <div class="action-dropdown-divider"></div>
+
+                                <a href="{{ $raporIdentitasLink }}" target="_blank" rel="noopener"
+                                    class="action-dropdown-item ss-rapor-item" role="menuitem">
+                                    <span class="ss-rapor-item-label">
+                                        <i class="fa fa-id-card action-item-icon text-info"></i>
+                                        <span>Identitas Rapor (Biodata)</span>
+                                    </span>
+                                    <span class="badge badge-secondary">Semua Jenjang</span>
+                                </a>
+                            </div>
+                        </div>
+                    @endif
+                </div>
             @endif
         </div>
     </div>
@@ -334,11 +409,31 @@
                         &bull; Pendaftaran: {{ $selectedPeriod['anggota']->pendaftaran ?: '-' }}
                     </div>
                 </div>
-                @if ($selectedPeriod['keputusan'])
-                    <span class="badge badge-info" style="font-size: 0.76rem; padding: 0.38rem 0.75rem;">
-                        Keputusan: {{ \App\Models\Admin\Penilaian\KeputusanKenaikanKelas::STATUS_LABELS[$selectedPeriod['keputusan']->status_keputusan] ?? $selectedPeriod['keputusan']->status_keputusan }}
-                    </span>
-                @endif
+                <div class="d-flex flex-wrap align-items-center gap-2" style="gap: 0.45rem;">
+                    @if ($raporIdentitasLink)
+                        @if ($canPrintNilai && $raporNilaiLink)
+                            <a href="{{ $raporNilaiLink }}" target="_blank" rel="noopener"
+                                class="badge badge-success text-white text-decoration-none"
+                                style="font-size: 0.74rem; padding: 0.38rem 0.7rem;"
+                                title="Cetak ulang PDF Nilai Rapor {{ $periodeStat === 'mid' ? 'Mid Semester' : 'Semester' }}">
+                                <i class="fa fa-print mr-1"></i> Rapor {{ $periodeStat === 'mid' ? 'Mid' : 'Semester' }}: {{ $raporStatusLabel }}
+                            </a>
+                        @elseif ($selectedPeriod['is_sd'])
+                            <button type="button"
+                                class="badge {{ $raporBadgeClass }} border-0"
+                                style="font-size: 0.74rem; padding: 0.38rem 0.7rem; cursor: pointer;"
+                                data-rapor-blocked-reason="{{ $raporBlockedReason ?: 'Rapor semester ini belum final.' }}">
+                                <i class="fa fa-lock mr-1"></i> Rapor {{ $periodeStat === 'mid' ? 'Mid' : 'Semester' }}: {{ $raporStatusLabel }}
+                            </button>
+                        @endif
+                    @endif
+
+                    @if ($selectedPeriod['keputusan'])
+                        <span class="badge badge-info" style="font-size: 0.76rem; padding: 0.38rem 0.75rem;">
+                            Keputusan: {{ \App\Models\Admin\Penilaian\KeputusanKenaikanKelas::STATUS_LABELS[$selectedPeriod['keputusan']->status_keputusan] ?? $selectedPeriod['keputusan']->status_keputusan }}
+                        </span>
+                    @endif
+                </div>
             </div>
 
             <div class="siswa-grid-2 mt-3">

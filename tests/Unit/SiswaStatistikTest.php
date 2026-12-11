@@ -27,11 +27,14 @@ use App\Models\Admin\T2q\YaumiyahTahsin;
 use App\Models\User;
 use App\Services\Admin\DataMaster\SiswaService;
 use App\Services\Admin\DataMaster\SiswaStatistikService;
+use App\Services\Admin\Penilaian\PenilaianFinalisasiService;
+use App\Services\Admin\Penilaian\RaporPdfService;
 use App\Services\WaliKelas\WaliKelasAnggotaKelasService;
 use App\Support\Sqid;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Spatie\Permission\Models\Role;
@@ -713,5 +716,245 @@ class SiswaStatistikTest extends TestCase
         $serviceSource = (string) file_get_contents(app_path('Services/Admin/DataMaster/SiswaStatistikService.php'));
         $this->assertStringNotContainsString('alamat_lengkap', $serviceSource);
         $this->assertStringNotContainsString('mataPelajaran:id,kode_mapel', $serviceSource);
+    }
+
+    public function test_statistik_rapor_pdf_routes_controller_authorization_and_422_redirect(): void
+    {
+        $fx = $this->buildSampleStatistikFixtures();
+        $siswaToken = Sqid::encodeFor(Siswa::class, '202601001');
+        $akActiveToken = Sqid::encodeFor(AnggotaKelas::class, 502);
+        $akHistoryToken = Sqid::encodeFor(AnggotaKelas::class, 501);
+
+        $this->assertStringContainsString("/data-master/siswa/{$siswaToken}/statistik/rapor-pdf", route('siswa.statistik.rapor-pdf', $fx['siswa']));
+        $this->assertStringContainsString("/wali-kelas/anggota-kelas/{$akActiveToken}/statistik/rapor-pdf", route('wali-kelas.anggota-kelas.statistik.rapor-pdf', $fx['ak2']));
+
+        $adminCanViewSiswaActions = collect(app()->make(SiswaController::class)->getMiddleware())
+            ->where('middleware', 'can:view,siswa')
+            ->flatMap(static fn (array $m): array => $m['options']['only'] ?? [])
+            ->all();
+        $this->assertContains('statistikRaporPdf', $adminCanViewSiswaActions);
+
+        $waliCanViewAkActions = collect(app()->make(WaliKelasAnggotaKelasController::class)->getMiddleware())
+            ->where('middleware', 'can:view,anggota_kelas')
+            ->flatMap(static fn (array $m): array => $m['options']['only'] ?? [])
+            ->all();
+        $this->assertContains('statistikRaporPdf', $waliCanViewAkActions);
+
+        $adminUser = $this->makeUserWithRole('super admin', 'ADM-01');
+        $waliUser = $this->makeUserWithRole('wali kelas', 'NIPY-W2');
+
+        $statService = $this->createMock(SiswaStatistikService::class);
+        $statService->expects($this->exactly(5))
+            ->method('authorizeAnggotaForRapor')
+            ->willReturn($fx['ak1']);
+
+        $pdfResponse = new Response('%PDF-1.4-mock', 200, ['content-type' => 'application/pdf']);
+        $identitasResponse = new Response('%PDF-1.4-identitas', 200, ['content-type' => 'application/pdf']);
+
+        $raporService = $this->createMock(RaporPdfService::class);
+        $raporService->expects($this->once())
+            ->method('streamIdentitasPdf')
+            ->with($fx['kelas1'], $fx['ak1'])
+            ->willReturn($identitasResponse);
+        $raporService->expects($this->exactly(4))
+            ->method('streamNilaiPdf')
+            ->willReturnOnConsecutiveCalls(
+                $pdfResponse,
+                $pdfResponse,
+                $this->throwException(new HttpException(422, 'Rapor kelas 4 Al-Kautsar periode Mid Semester belum difinalkan.')),
+                $this->throwException(new HttpException(422, 'Rapor kelas 4 Al-Kautsar periode Semester belum difinalkan.'))
+            );
+
+        $waliService = $this->createMock(WaliKelasAnggotaKelasService::class);
+        $waliService->expects($this->exactly(3))
+            ->method('authorizeForStatistik')
+            ->with($waliUser, $fx['ak2'])
+            ->willReturn($fx['siswa']);
+
+        $waliController = new WaliKelasAnggotaKelasController($waliService, $statService, $raporService);
+
+        $waliNilaiReq = Request::create("/wali-kelas/anggota-kelas/x/statistik/rapor-pdf?riwayat_anggota_id={$akHistoryToken}&periode=mid&jenis=nilai", 'GET');
+        $waliNilaiReq->setUserResolver(static fn (): User => $waliUser);
+        $waliNilaiRes = $waliController->statistikRaporPdf($fx['ak2'], $waliNilaiReq);
+        $this->assertInstanceOf(Response::class, $waliNilaiRes);
+        $this->assertSame('%PDF-1.4-mock', $waliNilaiRes->getContent());
+
+        $waliIdentitasReq = Request::create("/wali-kelas/anggota-kelas/x/statistik/rapor-pdf?riwayat_anggota_id={$akHistoryToken}&periode=mid&jenis=identitas", 'GET');
+        $waliIdentitasReq->setUserResolver(static fn (): User => $waliUser);
+        $waliIdentitasRes = $waliController->statistikRaporPdf($fx['ak2'], $waliIdentitasReq);
+        $this->assertInstanceOf(Response::class, $waliIdentitasRes);
+        $this->assertSame('%PDF-1.4-identitas', $waliIdentitasRes->getContent());
+
+        $adminController = new SiswaController($this->createMock(SiswaService::class), $statService, null, $raporService);
+        $adminNilaiReq = Request::create("/data-master/siswa/x/statistik/rapor-pdf?riwayat_anggota_id={$akHistoryToken}&periode=semester&jenis=nilai", 'GET');
+        $adminNilaiReq->setUserResolver(static fn (): User => $adminUser);
+        $adminNilaiRes = $adminController->statistikRaporPdf($fx['siswa'], $adminNilaiReq);
+        $this->assertInstanceOf(Response::class, $adminNilaiRes);
+        $this->assertSame('%PDF-1.4-mock', $adminNilaiRes->getContent());
+
+        // 422 Unfinalized -> graceful redirect back to Statistik tab preserving selected riwayat & periode
+        $waliBlockedRes = $waliController->statistikRaporPdf($fx['ak2'], $waliNilaiReq);
+        $this->assertInstanceOf(RedirectResponse::class, $waliBlockedRes);
+        $this->assertStringContainsString("/wali-kelas/anggota-kelas/{$akActiveToken}", $waliBlockedRes->getTargetUrl());
+        $this->assertStringContainsString('tab=statistik', $waliBlockedRes->getTargetUrl());
+        $this->assertStringContainsString("riwayat_anggota_id={$akHistoryToken}", $waliBlockedRes->getTargetUrl());
+        $this->assertStringContainsString('belum+difinalkan', $waliBlockedRes->getTargetUrl().' '.urlencode((string) $waliBlockedRes->getSession()->get('error')));
+        $this->assertStringContainsString('belum difinalkan', (string) $waliBlockedRes->getSession()->get('error'));
+
+        $adminBlockedRes = $adminController->statistikRaporPdf($fx['siswa'], $adminNilaiReq);
+        $this->assertInstanceOf(RedirectResponse::class, $adminBlockedRes);
+        $this->assertStringContainsString("/data-master/siswa/{$siswaToken}", $adminBlockedRes->getTargetUrl());
+        $this->assertStringContainsString('tab=statistik', $adminBlockedRes->getTargetUrl());
+        $this->assertStringContainsString("riwayat_anggota_id={$akHistoryToken}", $adminBlockedRes->getTargetUrl());
+
+        // Strict NIS ownership & timeline membership guards inside SiswaStatistikService::authorizeAnggotaForRapor
+        $stubHistory = new EloquentCollection([$fx['ak1'], $fx['ak2']]);
+        $testableStatService = new class($stubHistory) extends SiswaStatistikService
+        {
+            public function __construct(public EloquentCollection $fakeHistory)
+            {
+                parent::__construct();
+            }
+
+            protected function resolveVisibleTimelineAnggota(Siswa $siswa, ?User $viewer): EloquentCollection
+            {
+                return $this->fakeHistory;
+            }
+        };
+
+        // Valid historical anggota belonging to same student -> succeeds
+        $resolvedHistoryAk = $testableStatService->authorizeAnggotaForRapor($fx['siswa'], 501, $waliUser, $fx['ak2']);
+        $this->assertSame(501, $resolvedHistoryAk->id);
+
+        // Tampered context AnggotaKelas (different siswa_nis) -> rejected with 403
+        $wrongAk = AnggotaKelas::make(['siswa_nis' => '999999999', 'akademik_master_kelas_id' => 999]);
+        $wrongAk->id = 999;
+
+        try {
+            $testableStatService->authorizeAnggotaForRapor($fx['siswa'], 501, $waliUser, $wrongAk);
+            $this->fail('Expected 403 when context AnggotaKelas siswa_nis does not match Siswa.');
+        } catch (HttpException $e) {
+            $this->assertSame(403, $e->getStatusCode());
+        }
+
+        // Tampered cross-student riwayat_anggota_id (not in student history) -> rejected with 403
+        try {
+            $testableStatService->authorizeAnggotaForRapor($fx['siswa'], 888, $waliUser, $fx['ak2']);
+            $this->fail('Expected 403 when riwayat_anggota_id does not belong to student visible history.');
+        } catch (HttpException $e) {
+            $this->assertSame(403, $e->getStatusCode());
+        }
+
+        // Empty history -> rejected with 404
+        $testableStatService->fakeHistory = new EloquentCollection;
+        try {
+            $testableStatService->authorizeAnggotaForRapor($fx['siswa'], 501, $waliUser, $fx['ak2']);
+            $this->fail('Expected 404 when student has no visible history.');
+        } catch (HttpException $e) {
+            $this->assertSame(404, $e->getStatusCode());
+        }
+    }
+
+    public function test_statistik_panel_renders_rapor_print_dropdown_ready_locked_and_non_sd_states_without_lazy_loading(): void
+    {
+        $fx = $this->buildSampleStatistikFixtures();
+
+        // 1. Verify resolveRaporPrintStatus across Non-SD, SD Finalized, SD Pending, and Null
+        $finalisasiMock = $this->createMock(PenilaianFinalisasiService::class);
+        $finalisasiMock->expects($this->exactly(2))
+            ->method('getClassReadiness')
+            ->willReturnOnConsecutiveCalls(
+                [
+                    'periode' => PeriodeTp::PERIODE_SEMESTER,
+                    'periode_label' => 'Semester',
+                    'is_sd' => true,
+                    'is_ready' => true,
+                    'finalized_count' => 5,
+                    'pending_count' => 0,
+                    'total_components' => 5,
+                ],
+                [
+                    'periode' => PeriodeTp::PERIODE_MID,
+                    'periode_label' => 'Mid Semester',
+                    'is_sd' => true,
+                    'is_ready' => false,
+                    'finalized_count' => 2,
+                    'pending_count' => 3,
+                    'total_components' => 5,
+                ]
+            );
+
+        $statService = new SiswaStatistikService(finalisasiService: $finalisasiMock);
+
+        $readyStatus = $statService->resolveRaporPrintStatus($fx['ak1'], PeriodeTp::PERIODE_SEMESTER);
+        $this->assertTrue($readyStatus['can_print_nilai']);
+        $this->assertTrue($readyStatus['can_print_identitas']);
+        $this->assertSame('Siap Cetak', $readyStatus['status_label']);
+        $this->assertNull($readyStatus['blocked_reason']);
+
+        $pendingStatus = $statService->resolveRaporPrintStatus($fx['ak1'], PeriodeTp::PERIODE_MID);
+        $this->assertFalse($pendingStatus['can_print_nilai']);
+        $this->assertTrue($pendingStatus['can_print_identitas']);
+        $this->assertSame('Belum Final (2/5)', $pendingStatus['status_label']);
+        $this->assertStringContainsString('3 dari 5 komponen', (string) $pendingStatus['blocked_reason']);
+
+        $tkKelas = Kelas::make(['jenjang_kelas' => 'TK', 'nama_kelas' => 'TK A']);
+        $tkAk = AnggotaKelas::make(['siswa_nis' => '202601001']);
+        $tkAk->id = 601;
+        $tkAk->setRelation('kelas', $tkKelas);
+        $tkStatus = $statService->resolveRaporPrintStatus($tkAk, PeriodeTp::PERIODE_SEMESTER);
+        $this->assertFalse($tkStatus['can_print_nilai']);
+        $this->assertTrue($tkStatus['can_print_identitas']);
+        $this->assertSame('Identitas Saja (Non-SD)', $tkStatus['status_label']);
+
+        $nullStatus = $statService->resolveRaporPrintStatus(null, PeriodeTp::PERIODE_SEMESTER);
+        $this->assertFalse($nullStatus['can_print_nilai']);
+        $this->assertFalse($nullStatus['can_print_identitas']);
+
+        // 2. Render Wali Kelas view with READY & LOCKED historical states under preventLazyLoading(true)
+        $readyPayload = $this->buildSampleStatistikPayload($fx, true);
+        $readyPayload['selectedPeriod']['rapor_print_status'] = $readyStatus;
+
+        $lockedPayload = $this->buildSampleStatistikPayload($fx, true);
+        $lockedPayload['selectedPeriod']['rapor_print_status'] = $pendingStatus;
+
+        $waliRaporUrl = route('wali-kelas.anggota-kelas.statistik.rapor-pdf', $fx['ak2']);
+
+        Model::preventLazyLoading(true);
+        try {
+            $readyHtml = view('admin.dataMaster.siswa.show', [
+                'siswa' => $fx['siswa'],
+                'anggotaKelas' => $fx['ak2'],
+                'showAdminLinks' => false,
+                'backUrl' => route('wali-kelas.anggota-kelas.index'),
+                'backLabel' => 'Kembali ke Anggota Kelas',
+                'statistikTabActive' => true,
+                'statistikPayload' => $readyPayload,
+                'statistikEndpointUrl' => route('wali-kelas.anggota-kelas.statistik', $fx['ak2']),
+                'statistikPdfUrl' => route('wali-kelas.anggota-kelas.statistik.pdf', $fx['ak2']),
+                'statistikRaporUrl' => $waliRaporUrl,
+            ])->render();
+
+            $lockedPartialHtml = view('admin.dataMaster.siswa.partials._statistik_panel', [
+                'statistikPayload' => $lockedPayload,
+                'showAdminLinks' => false,
+                'statistikEndpointUrl' => route('wali-kelas.anggota-kelas.statistik', $fx['ak2']),
+                'statistikPdfUrl' => route('wali-kelas.anggota-kelas.statistik.pdf', $fx['ak2']),
+                'statistikRaporUrl' => $waliRaporUrl,
+            ])->render();
+        } finally {
+            Model::preventLazyLoading(false);
+        }
+
+        $this->assertStringContainsString('Cetak Rapor PDF', $readyHtml);
+        $this->assertStringContainsString($waliRaporUrl, $readyHtml);
+        $this->assertStringContainsString('jenis=nilai', $readyHtml);
+        $this->assertStringContainsString('jenis=identitas', $readyHtml);
+        $this->assertStringContainsString('Siap Cetak', $readyHtml);
+        $this->assertStringNotContainsString(route('siswa.statistik.rapor-pdf', $fx['siswa']), $readyHtml);
+
+        $this->assertStringContainsString('Belum Final (2/5)', $lockedPartialHtml);
+        $this->assertStringContainsString('data-rapor-blocked-reason', $lockedPartialHtml);
+        $this->assertStringContainsString('jenis=identitas', $lockedPartialHtml);
     }
 }

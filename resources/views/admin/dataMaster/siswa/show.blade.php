@@ -182,35 +182,52 @@
         }
 
         .siswa-tabs-header {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            justify-content: space-between;
-            gap: 0.75rem;
-            padding: 0.875rem 1.25rem;
+            padding: 0.75rem 1.25rem;
             background-color: #f8fafc;
             border-bottom: 1px solid #e2e8f0;
         }
 
         .siswa-tablist {
             display: flex;
-            flex-wrap: wrap;
-            gap: 0.45rem;
+            flex-wrap: nowrap;
+            align-items: center;
+            gap: 0.35rem;
+            overflow-x: auto;
+            scrollbar-width: none;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .siswa-tablist::-webkit-scrollbar {
+            display: none;
         }
 
         .siswa-tab-btn {
             display: inline-flex;
             align-items: center;
-            gap: 0.45rem;
-            padding: 0.5rem 0.95rem;
-            border-radius: 10px;
+            flex: 0 0 auto;
+            gap: 0.42rem;
+            padding: 0.48rem 0.85rem;
+            border-radius: 9px;
             border: 1px solid transparent;
             background-color: transparent;
             color: #475569;
-            font-size: 0.84rem;
+            font-size: 0.81rem;
             font-weight: 600;
+            white-space: nowrap;
             cursor: pointer;
             transition: all 0.15s ease;
+        }
+
+        .siswa-tabs-meta {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.4rem;
+            padding: 0.5rem 1.25rem;
+            background-color: #ffffff;
+            border-bottom: 1px solid #f1f5f9;
+            font-size: 0.78rem;
+            color: #64748b;
         }
 
         .siswa-tab-btn:hover {
@@ -386,6 +403,27 @@
             word-break: break-word;
         }
 
+        @media (max-width: 1199.98px) {
+            .siswa-tablist {
+                display: grid;
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+                gap: 0.45rem;
+                overflow-x: visible;
+            }
+
+            .siswa-tab-btn {
+                width: 100%;
+                justify-content: center;
+                text-align: center;
+                background-color: #ffffff;
+                border-color: #e2e8f0;
+            }
+
+            .siswa-tab-btn.is-active {
+                border-color: transparent;
+            }
+        }
+
         @media (max-width: 991.98px) {
             .siswa-grid-2,
             .siswa-grid-3 {
@@ -410,6 +448,24 @@
             }
         }
 
+        @media (max-width: 639.98px) {
+            .siswa-tabs-header {
+                padding: 0.65rem 0.85rem;
+            }
+
+            .siswa-tablist {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 0.4rem;
+            }
+
+            .siswa-tab-btn {
+                padding: 0.5rem 0.55rem;
+                font-size: 0.75rem;
+                line-height: 1.25;
+                white-space: normal;
+            }
+        }
+
         @media (max-width: 575.98px) {
             .siswa-hero-left {
                 flex-direction: column;
@@ -428,17 +484,15 @@
         /* Statistik Terpadu Tab Styles */
         .ss-toolbar {
             display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            justify-content: space-between;
-            gap: 0.85rem 1.25rem;
-            padding-bottom: 0.9rem;
+            flex-direction: column;
+            align-items: stretch;
+            gap: 0.85rem;
+            padding-bottom: 0.95rem;
             margin-bottom: 1rem;
             border-bottom: 1px solid #e2e8f0;
         }
 
         .ss-toolbar-heading {
-            flex: 1 1 280px;
             min-width: 0;
         }
 
@@ -458,11 +512,20 @@
         }
 
         .ss-toolbar-controls {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.65rem;
+            width: 100%;
+        }
+
+        .ss-toolbar-filters,
+        .ss-toolbar-actions {
             display: inline-flex;
             flex-wrap: wrap;
             align-items: center;
             gap: 0.5rem;
-            flex: 0 0 auto;
             max-width: 100%;
         }
 
@@ -551,6 +614,77 @@
 
         .ss-pdf-btn:hover {
             opacity: 0.92;
+        }
+
+        .ss-rapor-dropdown {
+            flex: 0 0 auto;
+        }
+
+        .ss-rapor-dropdown .action-dropdown-toggle.ss-rapor-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.45rem;
+            width: auto;
+            height: 36px;
+            padding: 0 0.9rem;
+            font-size: 0.79rem;
+            font-weight: 700;
+            color: #ffffff !important;
+            background: linear-gradient(135deg, #0f766e 0%, #0d9488 100%) !important;
+            border: none;
+            border-radius: 9px;
+            box-shadow: 0 2px 6px rgba(15, 118, 110, 0.25);
+            white-space: nowrap;
+            cursor: pointer;
+        }
+
+        .ss-rapor-dropdown .action-dropdown-toggle.ss-rapor-btn:hover,
+        .ss-rapor-dropdown .action-dropdown-toggle.ss-rapor-btn[aria-expanded="true"] {
+            opacity: 0.94;
+            color: #ffffff !important;
+            background: linear-gradient(135deg, #0d9488 0%, #0f766e 100%) !important;
+            box-shadow: 0 4px 10px rgba(15, 118, 110, 0.3);
+        }
+
+        .ss-rapor-dropdown .action-dropdown-menu.ss-rapor-menu {
+            min-width: 300px;
+            padding: 0.45rem;
+        }
+
+        .ss-rapor-menu-header {
+            padding: 0.35rem 0.65rem 0.45rem;
+            margin-bottom: 0.25rem;
+            border-bottom: 1px solid #f1f5f9;
+            font-size: 0.68rem;
+            font-weight: 800;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            color: #64748b;
+        }
+
+        .ss-rapor-dropdown .action-dropdown-item.ss-rapor-item {
+            justify-content: space-between;
+            gap: 0.75rem;
+            padding: 0.52rem 0.65rem;
+            font-weight: 600;
+        }
+
+        .ss-rapor-item-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            min-width: 0;
+        }
+
+        .ss-rapor-item.is-locked {
+            color: #64748b !important;
+            background-color: #f8fafc;
+        }
+
+        .ss-rapor-item.is-locked:hover {
+            background-color: #fff7ed;
+            color: #9a3412 !important;
         }
 
         .ss-kpi-grid {
@@ -886,9 +1020,21 @@
                 grid-template-columns: 1fr;
             }
 
+            .ss-toolbar-filters,
+            .ss-toolbar-actions {
+                width: 100%;
+            }
+
             .ss-period-select {
                 width: 100% !important;
                 max-width: none;
+            }
+
+            .ss-pdf-btn,
+            .ss-rapor-dropdown,
+            .ss-rapor-dropdown .action-dropdown-toggle.ss-rapor-btn {
+                width: 100%;
+                justify-content: center;
             }
         }
     </style>
@@ -916,6 +1062,11 @@
             ? route('siswa.statistik.pdf', $siswa)
             : (! $showAdminLinks && $anggotaKelas?->getKey() && \Illuminate\Support\Facades\Route::has('wali-kelas.anggota-kelas.statistik.pdf')
                 ? route('wali-kelas.anggota-kelas.statistik.pdf', $anggotaKelas)
+                : null));
+        $statistikRaporUrl = $statistikRaporUrl ?? ($showAdminLinks && $siswa?->getKey() && \Illuminate\Support\Facades\Route::has('siswa.statistik.rapor-pdf')
+            ? route('siswa.statistik.rapor-pdf', $siswa)
+            : (! $showAdminLinks && $anggotaKelas?->getKey() && \Illuminate\Support\Facades\Route::has('wali-kelas.anggota-kelas.statistik.rapor-pdf')
+                ? route('wali-kelas.anggota-kelas.statistik.rapor-pdf', $anggotaKelas)
                 : null));
 
         $keluargaGroups = [
@@ -1131,14 +1282,15 @@
                         @endif
                     </button>
                 </div>
-
-                @if ($siswa->karyawan)
-                    <span class="small text-muted font-weight-600">
-                        <i class="fa fa-user-tie text-warning mr-1"></i>
-                        Wali/Pembimbing: <strong class="text-slate-800">{{ $siswa->karyawan->nama_gelar }}</strong>
-                    </span>
-                @endif
             </div>
+
+            @if ($siswa->karyawan)
+                <div class="siswa-tabs-meta">
+                    <i class="fa fa-user-tie text-warning"></i>
+                    <span>Wali / Pembimbing:</span>
+                    <strong class="text-slate-800">{{ $siswa->karyawan->nama_gelar }}</strong>
+                </div>
+            @endif
 
             <div class="siswa-tabs-body">
                 <!-- TAB 1: AKADEMIK & BIODATA -->
@@ -1319,6 +1471,7 @@
                                 'showAdminLinks' => $showAdminLinks,
                                 'statistikEndpointUrl' => $statistikEndpointUrl,
                                 'statistikPdfUrl' => $statistikPdfUrl,
+                                'statistikRaporUrl' => $statistikRaporUrl,
                             ])
                         @elseif ($statistikEndpointUrl)
                             <div class="text-center py-5 text-muted">
@@ -1842,6 +1995,32 @@
                         const wrap = statRoot.querySelector('.ss-wrap');
                         const riwayat = wrap?.dataset.selectedRiwayat || '';
                         fetchStatistik(riwayat, periodeBtn.dataset.statistikPeriode, true);
+                        return;
+                    }
+
+                    const raporItem = e.target.closest('.ss-rapor-item');
+                    if (raporItem) {
+                        const menu = raporItem.closest('.action-dropdown-menu');
+                        if (menu) {
+                            menu.classList.remove('is-open');
+                            menu.closest('.action-dropdown')?.querySelector('.action-dropdown-toggle')?.setAttribute('aria-expanded', 'false');
+                        }
+                    }
+
+                    const blockedBtn = e.target.closest('[data-rapor-blocked-reason]');
+                    if (blockedBtn) {
+                        e.preventDefault();
+                        const reason = blockedBtn.dataset.raporBlockedReason || 'Rapor semester ini belum siap dicetak.';
+                        if (typeof Swal !== 'undefined') {
+                            Swal.fire({
+                                icon: 'warning',
+                                title: 'Rapor Belum Siap Dicetak',
+                                text: reason,
+                                confirmButtonColor: '#ea580c',
+                            });
+                        } else {
+                            alert(reason);
+                        }
                     }
                 });
             }

@@ -18,6 +18,7 @@ use App\Models\Admin\T2q\RaporT2q;
 use App\Models\Admin\T2q\YaumiyahTahfizh;
 use App\Models\Admin\T2q\YaumiyahTahsin;
 use App\Models\User;
+use App\Services\Admin\Penilaian\PenilaianFinalisasiService;
 use App\Services\Admin\UnitScopeService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -31,11 +32,13 @@ class SiswaStatistikService
     public function __construct(
         protected ?UnitScopeService $unitScopeService = null,
         protected ?SekolahService $sekolahService = null,
-        protected ?TitimangsaService $titimangsaService = null
+        protected ?TitimangsaService $titimangsaService = null,
+        protected ?PenilaianFinalisasiService $finalisasiService = null
     ) {
         $this->unitScopeService ??= app(UnitScopeService::class);
         $this->sekolahService ??= new SekolahService;
         $this->titimangsaService ??= new TitimangsaService;
+        $this->finalisasiService ??= new PenilaianFinalisasiService;
     }
 
     /**
@@ -112,6 +115,10 @@ class SiswaStatistikService
             $keputusanByAnggota
         );
 
+        if ($selectedPeriod !== null) {
+            $selectedPeriod['rapor_print_status'] = $this->resolveRaporPrintStatus($selectedAnggota, $periode, $viewer);
+        }
+
         return [
             'siswa' => $siswa,
             'periode' => $periode,
@@ -141,16 +148,143 @@ class SiswaStatistikService
     }
 
     /**
+     * Mengotorisasi target AnggotaKelas (aktif maupun historis) milik siswa untuk cetak ulang PDF Rapor.
+     */
+    public function authorizeAnggotaForRapor(
+        Siswa $siswa,
+        ?int $requestedAnggotaKelasId = null,
+        ?User $viewer = null,
+        ?AnggotaKelas $contextAnggotaKelas = null
+    ): AnggotaKelas {
+        if ($contextAnggotaKelas !== null && (string) $contextAnggotaKelas->siswa_nis !== (string) $siswa->nis) {
+            abort(403, 'Akses rapor tidak sesuai dengan keanggotaan kelas aktif siswa.');
+        }
+
+        $history = $this->resolveVisibleTimelineAnggota($siswa, $viewer);
+        if ($history->isEmpty()) {
+            abort(404, 'Riwayat penempatan kelas siswa tidak ditemukan atau di luar cakupan akses.');
+        }
+
+        if ($requestedAnggotaKelasId !== null && $requestedAnggotaKelasId > 0) {
+            $matched = $history->firstWhere('id', $requestedAnggotaKelasId);
+            abort_unless(
+                $matched instanceof AnggotaKelas && (string) $matched->siswa_nis === (string) $siswa->nis,
+                403,
+                'Anda tidak memiliki akses untuk mencetak rapor pada riwayat kelas tersebut.'
+            );
+
+            return $matched;
+        }
+
+        $selected = $this->resolveSelectedAnggota($history, null, $contextAnggotaKelas);
+        abort_unless(
+            $selected instanceof AnggotaKelas && (string) $selected->siswa_nis === (string) $siswa->nis,
+            404,
+            'Riwayat kelas siswa tidak ditemukan.'
+        );
+
+        return $selected;
+    }
+
+    /**
+     * Mengecek status kesiapan cetak PDF Rapor (Identitas & Nilai) untuk semester terpilih tanpa N+1.
+     *
+     * @return array{
+     *     is_sd: bool,
+     *     can_print_identitas: bool,
+     *     can_print_nilai: bool,
+     *     status_label: string,
+     *     badge_class: string,
+     *     blocked_reason: ?string,
+     *     finalized_count: int,
+     *     pending_count: int,
+     *     total_components: int
+     * }
+     */
+    public function resolveRaporPrintStatus(
+        ?AnggotaKelas $selectedAnggota,
+        string $periode = PeriodeTp::PERIODE_SEMESTER,
+        ?User $viewer = null
+    ): array {
+        $kelas = $selectedAnggota?->kelas;
+        if (! $selectedAnggota instanceof AnggotaKelas || ! $kelas instanceof Kelas) {
+            return [
+                'is_sd' => false,
+                'can_print_identitas' => false,
+                'can_print_nilai' => false,
+                'status_label' => 'Belum Tersedia',
+                'badge_class' => 'badge-secondary',
+                'blocked_reason' => 'Riwayat kelas siswa belum tersedia untuk mencetak rapor.',
+                'finalized_count' => 0,
+                'pending_count' => 0,
+                'total_components' => 0,
+            ];
+        }
+
+        $isSd = strtoupper(trim((string) $kelas->jenjang_kelas)) === Kkm::TARGET_UNIT;
+        if (! $isSd) {
+            return [
+                'is_sd' => false,
+                'can_print_identitas' => true,
+                'can_print_nilai' => false,
+                'status_label' => 'Identitas Saja (Non-SD)',
+                'badge_class' => 'badge-secondary',
+                'blocked_reason' => 'Cetak PDF Nilai Rapor saat ini tersedia khusus untuk jenjang SD.',
+                'finalized_count' => 0,
+                'pending_count' => 0,
+                'total_components' => 0,
+            ];
+        }
+
+        $readiness = $this->finalisasiService->getClassReadiness($kelas, $periode, $viewer);
+        $isReady = (bool) ($readiness['is_ready'] ?? false);
+        $finalizedCount = (int) ($readiness['finalized_count'] ?? 0);
+        $pendingCount = (int) ($readiness['pending_count'] ?? 0);
+        $totalComponents = (int) ($readiness['total_components'] ?? 0);
+        $periodeLabel = (string) ($readiness['periode_label'] ?? $periode);
+
+        if ($isReady) {
+            return [
+                'is_sd' => true,
+                'can_print_identitas' => true,
+                'can_print_nilai' => true,
+                'status_label' => 'Siap Cetak',
+                'badge_class' => 'badge-success',
+                'blocked_reason' => null,
+                'finalized_count' => $finalizedCount,
+                'pending_count' => 0,
+                'total_components' => $totalComponents,
+            ];
+        }
+
+        $reason = $totalComponents === 0
+            ? "Belum ada komponen penilaian yang dijadwalkan untuk kelas {$kelas->nama_kelas} periode {$periodeLabel}."
+            : "Cetak Nilai Rapor {$kelas->nama_kelas} periode {$periodeLabel} belum difinalkan ({$pendingCount} dari {$totalComponents} komponen masih belum Final).";
+
+        return [
+            'is_sd' => true,
+            'can_print_identitas' => true,
+            'can_print_nilai' => false,
+            'status_label' => "Belum Final ({$finalizedCount}/{$totalComponents})",
+            'badge_class' => 'badge-warning text-dark',
+            'blocked_reason' => $reason,
+            'finalized_count' => $finalizedCount,
+            'pending_count' => $pendingCount,
+            'total_components' => $totalComponents,
+        ];
+    }
+
+    /**
      * Mengambil riwayat AnggotaKelas siswa secara kronologis sesuai aturan akses role.
      *
      * @return EloquentCollection<int, AnggotaKelas>
      */
-    private function resolveVisibleTimelineAnggota(Siswa $siswa, ?User $viewer): EloquentCollection
+    protected function resolveVisibleTimelineAnggota(Siswa $siswa, ?User $viewer): EloquentCollection
     {
         $rows = AnggotaKelas::query()
             ->select(['id', 'siswa_nis', 'akademik_master_kelas_id', 'pendaftaran'])
             ->with([
-                'kelas:id,akademik_master_tahun_ajaran_id,akademik_master_sekolah_id,karyawan_nipy,nama_kelas,jenjang_kelas,tingkatan_kelas',
+                'kelas:id,akademik_master_tahun_ajaran_id,akademik_master_sekolah_id,karyawan_nipy,pendamping_nipy,nama_kelas,jenjang_kelas,tingkatan_kelas,romawi',
                 'kelas.tahunAjaran:id,nama_tahun_ajaran,semester,is_active',
                 'kelas.waliKelas:nipy,nama_lengkap,gelar',
                 'kelas.sekolah:id,kode_unit,jenjang_kelas,nama_sekolah,nama_yayasan,alamat,rt,rw,kelurahan,kecamatan,kabupaten,provinsi,kode_pos,telepon,email,website',

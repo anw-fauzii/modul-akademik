@@ -10,6 +10,7 @@ use App\Models\Admin\DataMaster\Siswa;
 use App\Services\Admin\DataMaster\KartuPelajarService;
 use App\Services\Admin\DataMaster\SiswaService;
 use App\Services\Admin\DataMaster\SiswaStatistikService;
+use App\Services\Admin\Penilaian\RaporPdfService;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,12 +25,13 @@ class SiswaController extends Controller
     public function __construct(
         protected SiswaService $service,
         protected ?SiswaStatistikService $statistikService = null,
-        protected ?KartuPelajarService $kartuPelajarService = null
+        protected ?KartuPelajarService $kartuPelajarService = null,
+        protected ?RaporPdfService $raporPdfService = null
     ) {
         $this->middleware('role:super admin|admin unit');
         $this->authorizeResource(Siswa::class, 'siswa');
         $this->middleware('can:viewAny,'.Siswa::class)->only(['kartuPelajarIndex', 'kartuPelajarBatchPdf']);
-        $this->middleware('can:view,siswa')->only(['statistik', 'statistikPdf', 'kartuPelajarSinglePdf']);
+        $this->middleware('can:view,siswa')->only(['statistik', 'statistikPdf', 'statistikRaporPdf', 'kartuPelajarSinglePdf']);
     }
 
     /**
@@ -80,7 +82,9 @@ class SiswaController extends Controller
                 $request,
                 true,
                 route('siswa.statistik', $siswa),
-                route('siswa.statistik.pdf', $siswa)
+                route('siswa.statistik.pdf', $siswa),
+                null,
+                route('siswa.statistik.rapor-pdf', $siswa)
             ),
         ]);
     }
@@ -95,7 +99,9 @@ class SiswaController extends Controller
             $request,
             true,
             route('siswa.statistik', $siswa),
-            route('siswa.statistik.pdf', $siswa)
+            route('siswa.statistik.pdf', $siswa),
+            null,
+            route('siswa.statistik.rapor-pdf', $siswa)
         );
     }
 
@@ -105,6 +111,20 @@ class SiswaController extends Controller
     public function statistikPdf(Siswa $siswa, Request $request): Response
     {
         return $this->respondStatistikPdf($siswa, $request);
+    }
+
+    /**
+     * Mencetak PDF Rapor (Nilai atau Identitas) pada semester terpilih dari Statistik Terpadu siswa.
+     */
+    public function statistikRaporPdf(Siswa $siswa, Request $request): Response|RedirectResponse
+    {
+        return $this->respondStatistikRaporPdf(
+            $siswa,
+            $request,
+            null,
+            'siswa.show',
+            ['siswa' => $siswa]
+        );
     }
 
     /**

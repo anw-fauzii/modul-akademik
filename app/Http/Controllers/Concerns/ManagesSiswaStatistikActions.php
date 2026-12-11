@@ -3,20 +3,29 @@
 namespace App\Http\Controllers\Concerns;
 
 use App\Models\Admin\DataMaster\AnggotaKelas;
+use App\Models\Admin\DataMaster\Kelas;
 use App\Models\Admin\DataMaster\Siswa;
 use App\Models\Admin\Penilaian\PeriodeTp;
 use App\Services\Admin\DataMaster\SiswaStatistikService;
+use App\Services\Admin\Penilaian\RaporPdfService;
 use App\Support\Sqid;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\View\View;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 trait ManagesSiswaStatistikActions
 {
     protected function resolveStatistikService(): SiswaStatistikService
     {
         return $this->statistikService ??= app(SiswaStatistikService::class);
+    }
+
+    protected function resolveRaporPdfService(): RaporPdfService
+    {
+        return $this->raporPdfService ??= app(RaporPdfService::class);
     }
 
     /**
@@ -67,7 +76,8 @@ trait ManagesSiswaStatistikActions
         bool $showAdminLinks,
         string $statistikEndpointUrl,
         string $statistikPdfUrl,
-        ?AnggotaKelas $contextAnggotaKelas = null
+        ?AnggotaKelas $contextAnggotaKelas = null,
+        ?string $statistikRaporUrl = null
     ): array {
         $preload = $this->shouldPreloadStatistikTab($request);
         $statistikPayload = null;
@@ -88,6 +98,7 @@ trait ManagesSiswaStatistikActions
             'statistikPayload' => $statistikPayload,
             'statistikEndpointUrl' => $statistikEndpointUrl,
             'statistikPdfUrl' => $statistikPdfUrl,
+            'statistikRaporUrl' => $statistikRaporUrl,
         ];
     }
 
@@ -100,7 +111,8 @@ trait ManagesSiswaStatistikActions
         bool $showAdminLinks,
         string $statistikEndpointUrl,
         string $statistikPdfUrl,
-        ?AnggotaKelas $contextAnggotaKelas = null
+        ?AnggotaKelas $contextAnggotaKelas = null,
+        ?string $statistikRaporUrl = null
     ): View {
         [$requestedAnggotaId, $periode] = $this->resolveStatistikRequestParams($request);
         $payload = $this->resolveStatistikService()->buildStatistikPayload(
@@ -116,6 +128,7 @@ trait ManagesSiswaStatistikActions
             'showAdminLinks' => $showAdminLinks,
             'statistikEndpointUrl' => $statistikEndpointUrl,
             'statistikPdfUrl' => $statistikPdfUrl,
+            'statistikRaporUrl' => $statistikRaporUrl,
         ]);
     }
 
@@ -142,5 +155,53 @@ trait ManagesSiswaStatistikActions
         return Pdf::loadView('pdf.siswa.statistik', $payload)
             ->setPaper('a4', 'portrait')
             ->stream($filename);
+    }
+
+    /**
+     * Menghasilkan stream PDF Rapor (Nilai Mid/Semester atau Identitas) untuk periode riwayat semester terpilih.
+     *
+     * @param  array<string, mixed>  $fallbackRouteParams
+     */
+    protected function respondStatistikRaporPdf(
+        Siswa $siswa,
+        Request $request,
+        ?AnggotaKelas $contextAnggotaKelas,
+        string $fallbackRouteName,
+        array $fallbackRouteParams
+    ): Response|RedirectResponse {
+        [$requestedAnggotaId, $periode] = $this->resolveStatistikRequestParams($request);
+        $jenis = strtolower(trim((string) $request->query('jenis', 'nilai')));
+
+        $targetAnggota = $this->resolveStatistikService()->authorizeAnggotaForRapor(
+            $siswa,
+            $requestedAnggotaId,
+            $request->user(),
+            $contextAnggotaKelas
+        );
+
+        $targetKelas = $targetAnggota->kelas;
+        abort_unless($targetKelas instanceof Kelas, 404, 'Kelas riwayat siswa tidak ditemukan.');
+
+        $raporService = $this->resolveRaporPdfService();
+        if ($jenis === 'identitas') {
+            return $raporService->streamIdentitasPdf($targetKelas, $targetAnggota);
+        }
+
+        try {
+            return $raporService->streamNilaiPdf($targetKelas, $periode, $targetAnggota);
+        } catch (HttpException $e) {
+            if ($e->getStatusCode() === 422 && ! $request->expectsJson()) {
+                return redirect()
+                    ->route($fallbackRouteName, [
+                        ...$fallbackRouteParams,
+                        'tab' => 'statistik',
+                        'riwayat_anggota_id' => $targetAnggota->sqid,
+                        'periode' => $periode,
+                    ])
+                    ->with('error', $e->getMessage());
+            }
+
+            throw $e;
+        }
     }
 }

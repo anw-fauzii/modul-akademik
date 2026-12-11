@@ -85,6 +85,8 @@ Route::middleware(['auth', 'sso.check', 'nocache', 'sqid.decode'])->group(functi
         ->name('wali-kelas.dashboard');
     Route::get('/wali-kelas/anggota-kelas', [WaliKelasAnggotaKelasController::class, 'index'])
         ->name('wali-kelas.anggota-kelas.index');
+    Route::get('/wali-kelas/anggota-kelas/{anggota_kelas}/statistik/rapor-pdf', [WaliKelasAnggotaKelasController::class, 'statistikRaporPdf'])
+        ->name('wali-kelas.anggota-kelas.statistik.rapor-pdf');
     Route::get('/wali-kelas/anggota-kelas/{anggota_kelas}/statistik/pdf', [WaliKelasAnggotaKelasController::class, 'statistikPdf'])
         ->name('wali-kelas.anggota-kelas.statistik.pdf');
     Route::get('/wali-kelas/anggota-kelas/{anggota_kelas}/statistik', [WaliKelasAnggotaKelasController::class, 'statistik'])
@@ -328,6 +330,8 @@ Route::middleware(['auth', 'sso.check', 'nocache', 'sqid.decode'])->group(functi
         ->name('siswa.kartu-pelajar.pdf');
     Route::get('/data-master/siswa/{siswa}/kartu-pelajar', [SiswaController::class, 'kartuPelajarSinglePdf'])
         ->name('siswa.kartu-pelajar.single');
+    Route::get('/data-master/siswa/{siswa}/statistik/rapor-pdf', [SiswaController::class, 'statistikRaporPdf'])
+        ->name('siswa.statistik.rapor-pdf');
     Route::get('/data-master/siswa/{siswa}/statistik/pdf', [SiswaController::class, 'statistikPdf'])
         ->name('siswa.statistik.pdf');
     Route::get('/data-master/siswa/{siswa}/statistik', [SiswaController::class, 'statistik'])

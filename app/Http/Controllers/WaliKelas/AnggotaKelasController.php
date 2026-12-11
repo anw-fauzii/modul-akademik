@@ -6,7 +6,9 @@ use App\Http\Controllers\Concerns\ManagesSiswaStatistikActions;
 use App\Http\Controllers\Controller;
 use App\Models\Admin\DataMaster\AnggotaKelas;
 use App\Services\Admin\DataMaster\SiswaStatistikService;
+use App\Services\Admin\Penilaian\RaporPdfService;
 use App\Services\WaliKelas\WaliKelasAnggotaKelasService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\View\View;
@@ -17,11 +19,12 @@ class AnggotaKelasController extends Controller
 
     public function __construct(
         protected WaliKelasAnggotaKelasService $service,
-        protected ?SiswaStatistikService $statistikService = null
+        protected ?SiswaStatistikService $statistikService = null,
+        protected ?RaporPdfService $raporPdfService = null
     ) {
         $this->middleware('role:super admin|wali kelas');
         $this->middleware('can:viewAny,'.AnggotaKelas::class)->only(['index']);
-        $this->middleware('can:view,anggota_kelas')->only(['show', 'statistik', 'statistikPdf']);
+        $this->middleware('can:view,anggota_kelas')->only(['show', 'statistik', 'statistikPdf', 'statistikRaporPdf']);
     }
 
     /**
@@ -55,7 +58,8 @@ class AnggotaKelasController extends Controller
                 false,
                 route('wali-kelas.anggota-kelas.statistik', $anggotaKelas),
                 route('wali-kelas.anggota-kelas.statistik.pdf', $anggotaKelas),
-                $anggotaKelas
+                $anggotaKelas,
+                route('wali-kelas.anggota-kelas.statistik.rapor-pdf', $anggotaKelas)
             ),
         ]);
     }
@@ -73,7 +77,8 @@ class AnggotaKelasController extends Controller
             false,
             route('wali-kelas.anggota-kelas.statistik', $anggotaKelas),
             route('wali-kelas.anggota-kelas.statistik.pdf', $anggotaKelas),
-            $anggotaKelas
+            $anggotaKelas,
+            route('wali-kelas.anggota-kelas.statistik.rapor-pdf', $anggotaKelas)
         );
     }
 
@@ -85,5 +90,21 @@ class AnggotaKelasController extends Controller
         $siswa = $this->service->authorizeForStatistik($request->user(), $anggotaKelas);
 
         return $this->respondStatistikPdf($siswa, $request, $anggotaKelas);
+    }
+
+    /**
+     * Mencetak ulang PDF Rapor (Nilai atau Identitas) riwayat semester untuk siswa binaan aktif.
+     */
+    public function statistikRaporPdf(AnggotaKelas $anggotaKelas, Request $request): Response|RedirectResponse
+    {
+        $siswa = $this->service->authorizeForStatistik($request->user(), $anggotaKelas);
+
+        return $this->respondStatistikRaporPdf(
+            $siswa,
+            $request,
+            $anggotaKelas,
+            'wali-kelas.anggota-kelas.show',
+            ['anggota_kelas' => $anggotaKelas]
+        );
     }
 }
