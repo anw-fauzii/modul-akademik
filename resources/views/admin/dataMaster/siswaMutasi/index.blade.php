@@ -127,6 +127,7 @@
         }
 
         $keluarGabunganTotal = ($statistics['total_keluar'] ?? 0) + ($statistics['total_nonaktif'] ?? 0);
+        $angkatanFilterOptions = $angkatanOptions ?? collect();
     @endphp
 
     <div class="app-main__inner">
@@ -262,7 +263,7 @@
             <div class="card-body pb-2">
                 <form method="GET" action="{{ route('siswa-mutasi.index') }}">
                     <div class="row">
-                        <div class="col-md-3 mb-2">
+                        <div class="col-md-2 mb-2">
                             <label for="filter_tahun_ajaran_id" class="small font-weight-bold text-muted mb-1">Tahun Ajaran</label>
                             <select name="tahun_ajaran_id" id="filter_tahun_ajaran_id" class="form-control form-control-sm">
                                 <option value="">-- Semua Tahun Ajaran --</option>
@@ -283,6 +284,17 @@
                             </select>
                         </div>
                         <div class="col-md-2 mb-2">
+                            <label for="filter_angkatan_id" class="small font-weight-bold text-muted mb-1">Angkatan Siswa</label>
+                            <select name="angkatan_id" id="filter_angkatan_id" class="form-control form-control-sm">
+                                <option value="">-- Semua Angkatan --</option>
+                                @foreach ($angkatanFilterOptions as $ang)
+                                    <option value="{{ $ang->sqid }}" @selected((string) ($filters['angkatan_id'] ?? '') === (string) $ang->id)>
+                                        {{ $ang->display_label }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-md-2 mb-2">
                             <label for="filter_kategori" class="small font-weight-bold text-muted mb-1">Kategori</label>
                             <select name="kategori" id="filter_kategori" class="form-control form-control-sm">
                                 <option value="">-- Semua Kategori --</option>
@@ -299,10 +311,10 @@
                                 <option value="all" @selected($filters['status_log'] === 'all')>Semua Catatan</option>
                             </select>
                         </div>
-                        <div class="col-md-3 mb-2">
+                        <div class="col-md-2 mb-2">
                             <label for="filter_search" class="small font-weight-bold text-muted mb-1">Cari Siswa / SK / Sekolah</label>
                             <input type="text" name="search" id="filter_search" class="form-control form-control-sm"
-                                placeholder="Nama, NIS, nomor surat..." value="{{ $filters['search'] }}">
+                                placeholder="Nama, NIS, surat..." value="{{ $filters['search'] }}">
                         </div>
                     </div>
                     <div class="d-flex flex-wrap align-items-center justify-content-between pt-2 pb-1 border-top mt-1" style="gap: 0.5rem;">
@@ -381,7 +393,13 @@
                                                 <a href="{{ route('siswa.show', $item->siswa) }}" class="font-weight-bold text-primary">
                                                     {{ $item->siswa->nama_lengkap }}
                                                 </a>
-                                                <div class="small text-muted">NIS: {{ $item->siswa_nis }}</div>
+                                                <div class="small text-muted">
+                                                    NIS: {{ $item->siswa_nis }}
+                                                    @php $mutasiSiswaAngkatan = $item->siswa->relationLoaded('angkatan') ? $item->siswa->getRelation('angkatan') : null; @endphp
+                                                    @if ($mutasiSiswaAngkatan)
+                                                        &bull; {{ $mutasiSiswaAngkatan->display_label }}
+                                                    @endif
+                                                </div>
                                                 <span class="badge {{ $item->siswa->status_badge_class }} mt-1">
                                                     Status saat ini: {{ $item->siswa->status }}
                                                 </span>

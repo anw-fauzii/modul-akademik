@@ -5,6 +5,7 @@ namespace App\Services\Admin;
 use App\Models\Admin\DataMaster\AnggotaEkstrakurikuler;
 use App\Models\Admin\DataMaster\AnggotaKelas;
 use App\Models\Admin\DataMaster\AnggotaT2q;
+use App\Models\Admin\DataMaster\Angkatan;
 use App\Models\Admin\DataMaster\Ekstrakurikuler;
 use App\Models\Admin\DataMaster\Karyawan;
 use App\Models\Admin\DataMaster\Kelas;
@@ -624,6 +625,11 @@ class UnitScopeService
 
         if ($model instanceof Kelas) {
             return $this->matchesSekolahOrJenjang($model->akademik_master_sekolah_id, $model->jenjang_kelas, $allowedSekolahIds, $allowedJenjangs);
+        }
+
+        if ($model instanceof Angkatan) {
+            return $model->akademik_master_sekolah_id !== null
+                && in_array((int) $model->akademik_master_sekolah_id, $allowedSekolahIds, true);
         }
 
         if ($model instanceof Titimangsa || $model instanceof JamPelajaran) {

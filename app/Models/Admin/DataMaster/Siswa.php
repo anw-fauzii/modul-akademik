@@ -29,6 +29,7 @@ use Illuminate\Support\Facades\Storage;
     'nis',
     'akademik_master_kelas_id',
     'akademik_master_sekolah_id',
+    'akademik_master_angkatan_id',
     'karyawan_nipy',
     'akademik_master_ekstrakuler_id',
     'akademik_master_jemputan_id',
@@ -195,6 +196,8 @@ class Siswa extends Model
      * @var list<string>
      */
     public const INDEX_RELATIONS = [
+        'angkatan:id,akademik_master_sekolah_id,tahun_masuk,kode_angkatan,nama_angkatan',
+        'angkatan.sekolah:id,kode_unit,jenjang_kelas',
         'kelas:id,nama_kelas,jenjang_kelas',
         'karyawan:nipy,nama_lengkap,gelar',
         'ekstrakurikuler:id,nama_ekstrakurikuler',
@@ -208,6 +211,8 @@ class Siswa extends Model
      * @var list<string>
      */
     public const DETAIL_RELATIONS = [
+        'angkatan:id,akademik_master_sekolah_id,tahun_masuk,kode_angkatan,nama_angkatan',
+        'angkatan.sekolah:id,kode_unit,jenjang_kelas',
         'kelas:id,akademik_master_tahun_ajaran_id,nama_kelas,jenjang_kelas,tingkatan_kelas',
         'kelas.tahunAjaran:id,nama_tahun_ajaran,semester,is_active',
         'karyawan:nipy,nama_lengkap,gelar',
@@ -254,6 +259,7 @@ class Siswa extends Model
         return [
             'akademik_master_kelas_id' => 'integer',
             'akademik_master_sekolah_id' => 'integer',
+            'akademik_master_angkatan_id' => 'integer',
             'akademik_master_ekstrakuler_id' => 'integer',
             'akademik_master_jemputan_id' => 'integer',
             'akademik_pelengkap_berkebutuhan_khusus_id' => 'integer',
@@ -421,6 +427,14 @@ class Siswa extends Model
     public function sekolah(): BelongsTo
     {
         return $this->belongsTo(Sekolah::class, 'akademik_master_sekolah_id');
+    }
+
+    /**
+     * Relasi ke Angkatan masuk siswa pada unit sekolahnya.
+     */
+    public function angkatan(): BelongsTo
+    {
+        return $this->belongsTo(Angkatan::class, 'akademik_master_angkatan_id');
     }
 
     /**

@@ -24,6 +24,7 @@ trait ManagesKartuPelajarActions
         $filters = $request->only([
             'tahun_ajaran_id',
             'kelas_id',
+            'angkatan_id',
             'jenjang',
             'status',
             'search',

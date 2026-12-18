@@ -6,6 +6,7 @@ use App\Models\Admin\DataMaster\AnggotaEkstrakurikuler;
 use App\Models\Admin\DataMaster\AnggotaJemputan;
 use App\Models\Admin\DataMaster\AnggotaKelas;
 use App\Models\Admin\DataMaster\AnggotaT2q;
+use App\Models\Admin\DataMaster\Angkatan;
 use App\Models\Admin\DataMaster\Ekstrakurikuler;
 use App\Models\Admin\DataMaster\Jemputan;
 use App\Models\Admin\DataMaster\Karyawan;
@@ -101,6 +102,7 @@ final class Sqid
         40 => User::class,
         41 => KeputusanKenaikanKelas::class,
         42 => KalenderAkademik::class,
+        43 => Angkatan::class,
     ];
 
     /**
@@ -146,6 +148,7 @@ final class Sqid
         'kelas_tujuan_id' => Kelas::class,
         'sekolah_id' => Sekolah::class,
         'akademik_master_sekolah_id' => Sekolah::class,
+        'angkatan_id' => Angkatan::class,
         'user_id' => User::class,
     ];
 

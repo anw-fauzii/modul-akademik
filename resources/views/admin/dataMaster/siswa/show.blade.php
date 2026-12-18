@@ -1047,6 +1047,7 @@
         $backLabel = $backLabel ?? 'Kembali ke Daftar';
         $anggotaKelas = $anggotaKelas ?? null;
         $displayKelas = $anggotaKelas?->kelas ?? $siswa->kelas;
+        $displayAngkatan = $siswa->relationLoaded('angkatan') ? $siswa->getRelation('angkatan') : null;
         $prestasiList = $prestasiList
             ?? ($siswa->relationLoaded('prestasi') ? $siswa->getRelation('prestasi') : collect());
         $mutasiList = $mutasiList
@@ -1190,6 +1191,19 @@
                                     </span>
                                 @endif
                             @endif
+                            @if ($displayAngkatan)
+                                @if ($showAdminLinks && $displayAngkatan->id && \Illuminate\Support\Facades\Route::has('angkatan.show'))
+                                    <a href="{{ route('angkatan.show', $displayAngkatan) }}" class="siswa-chip" title="Lihat detail angkatan">
+                                        <i class="fa fa-layer-group text-info"></i>
+                                        {{ $displayAngkatan->display_label }}
+                                    </a>
+                                @else
+                                    <span class="siswa-chip">
+                                        <i class="fa fa-layer-group text-info"></i>
+                                        {{ $displayAngkatan->display_label }}
+                                    </span>
+                                @endif
+                            @endif
                             @if ($anggotaKelas?->pendaftaran)
                                 <span class="siswa-chip">
                                     <i class="fa fa-tag text-warning"></i> {{ $anggotaKelas->pendaftaran }}
@@ -1318,6 +1332,26 @@
                                                     {{ $displayKelas->tahunAjaran->nama_tahun_ajaran }} - Sem {{ $displayKelas->tahunAjaran->semester }}
                                                 </div>
                                             @endif
+                                        @else
+                                            -
+                                        @endif
+                                    </div>
+                                </div>
+
+                                <div class="siswa-kv-item">
+                                    <div class="siswa-kv-label">Angkatan Masuk Unit</div>
+                                    <div class="siswa-kv-value">
+                                        @if ($displayAngkatan)
+                                            @if ($showAdminLinks && $displayAngkatan->id && \Illuminate\Support\Facades\Route::has('angkatan.show'))
+                                                <a href="{{ route('angkatan.show', $displayAngkatan) }}" class="text-primary text-decoration-none">
+                                                    {{ $displayAngkatan->display_label }}
+                                                </a>
+                                            @else
+                                                {{ $displayAngkatan->display_label }}
+                                            @endif
+                                            <div class="small text-muted font-weight-normal">
+                                                Tahun Masuk {{ $displayAngkatan->tahun_masuk }}
+                                            </div>
                                         @else
                                             -
                                         @endif

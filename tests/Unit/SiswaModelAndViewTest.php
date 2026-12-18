@@ -93,6 +93,7 @@ class SiswaModelAndViewTest extends TestCase
         $this->assertSame([
             'nis',
             'akademik_master_sekolah_id',
+            'akademik_master_angkatan_id',
             'akademik_master_kelas_id',
             'karyawan_nipy',
             'akademik_master_ekstrakuler_id',
@@ -105,6 +106,8 @@ class SiswaModelAndViewTest extends TestCase
         ], $query->columns);
 
         $eagerLoads = $builder->getEagerLoads();
+        $this->assertArrayHasKey('angkatan', $eagerLoads);
+        $this->assertArrayHasKey('angkatan.sekolah', $eagerLoads);
         $this->assertArrayHasKey('kelas', $eagerLoads);
         $this->assertArrayHasKey('karyawan', $eagerLoads);
         $this->assertArrayHasKey('ekstrakurikuler', $eagerLoads);

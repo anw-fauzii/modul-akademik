@@ -238,7 +238,9 @@
 @section('content')
     @php
         $students = $students ?? collect();
-        $filters = $filters ?? ['tahun_ajaran_id' => '', 'kelas_id' => '', 'jenjang' => '', 'status' => 'Aktif', 'search' => '', 'show_all' => false, 'format' => 'a4_grid', 'side' => 'fold'];
+        $filters = $filters ?? ['tahun_ajaran_id' => '', 'kelas_id' => '', 'angkatan_id' => '', 'jenjang' => '', 'status' => 'Aktif', 'search' => '', 'show_all' => false, 'format' => 'a4_grid', 'side' => 'fold'];
+        $filters['angkatan_id'] ??= '';
+        $angkatanFilterOptions = $angkatanOptions ?? collect();
         $hasExplicitFilter = (bool) ($hasExplicitFilter ?? false);
         $previewCard = $previewCard ?? null;
     @endphp
@@ -281,13 +283,24 @@
                             @endforeach
                         </select>
                     </div>
-                    <div class="col-md-3 mb-2">
+                    <div class="col-md-2 mb-2">
                         <label class="font-weight-bold small">Kelas</label>
                         <select name="kelas_id" class="form-control form-control-sm">
                             <option value="">-- Pilih Kelas --</option>
                             @foreach ($kelasOptions as $k)
                                 <option value="{{ $k->sqid }}" @selected((string) $filters['kelas_id'] === (string) $k->id)>
                                     {{ $k->nama_kelas }} ({{ $k->jenjang_kelas }})
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-md-2 mb-2">
+                        <label class="font-weight-bold small">Angkatan</label>
+                        <select name="angkatan_id" class="form-control form-control-sm">
+                            <option value="">Semua Angkatan</option>
+                            @foreach ($angkatanFilterOptions as $ang)
+                                <option value="{{ $ang->sqid }}" @selected((string) $filters['angkatan_id'] === (string) $ang->id)>
+                                    {{ $ang->display_label }}
                                 </option>
                             @endforeach
                         </select>
@@ -301,11 +314,11 @@
                             @endforeach
                         </select>
                     </div>
-                    <div class="col-md-2 mb-2">
+                    <div class="col-md-1 mb-2">
                         <label class="font-weight-bold small">Status</label>
                         <select name="status" class="form-control form-control-sm no-select2" data-no-select2="true">
                             <option value="Aktif" @selected($filters['status'] === 'Aktif')>Aktif</option>
-                            <option value="all" @selected($filters['status'] === 'all')>Semua Status</option>
+                            <option value="all" @selected($filters['status'] === 'all')>Semua</option>
                             <option value="Lulus" @selected($filters['status'] === 'Lulus')>Lulus</option>
                             <option value="Pindah" @selected($filters['status'] === 'Pindah')>Pindah</option>
                         </select>

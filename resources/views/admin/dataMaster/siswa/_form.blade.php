@@ -121,6 +121,32 @@
 
     <div class="col-md-6">
         <div class="position-relative form-group">
+            <label for="akademik_master_angkatan_id" class="font-weight-bold">Angkatan Masuk Unit</label>
+            @php
+                $formAngkatanOptions = $angkatanOptions ?? collect();
+                $currentAngkatanVal = (string) $val('akademik_master_angkatan_id', '');
+                $autoTahun = (int) ($defaultAngkatanTahunMasuk ?? date('Y'));
+            @endphp
+            <select name="akademik_master_angkatan_id" id="akademik_master_angkatan_id"
+                class="form-control @error('akademik_master_angkatan_id') is-invalid @enderror">
+                <option value="">-- Otomatis ({{ ($hideMutasiHandledFields ?? false) ? 'Sesuai Tahun Ajaran Masuk' : 'Default Tahun '.$autoTahun }}) --</option>
+                @foreach ($formAngkatanOptions as $angkatanItem)
+                    <option value="{{ $angkatanItem->id }}" @selected($currentAngkatanVal === (string) $angkatanItem->id)>
+                        {{ $angkatanItem->display_label }}{{ ! $angkatanItem->status ? ' (Arsip)' : '' }}
+                    </option>
+                @endforeach
+            </select>
+            <small class="form-text text-muted">
+                Otomatis ditetapkan sekali saat masuk dan tetap melekat meski siswa naik kelas di semester/tahun berikutnya.
+            </small>
+            @error('akademik_master_angkatan_id')
+                <div class="invalid-feedback" style="font-style: italic; font-size: 0.75rem;">{{ $message }}</div>
+            @enderror
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="position-relative form-group">
             <label for="karyawan_nipy" class="font-weight-bold">Guru Pembimbing / Wali</label>
             <select name="karyawan_nipy" id="karyawan_nipy"
                 class="form-control @error('karyawan_nipy') is-invalid @enderror">

@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\DataMaster\AnggotaEkstrakurikulerController;
 use App\Http\Controllers\Admin\DataMaster\AnggotaJemputanController;
 use App\Http\Controllers\Admin\DataMaster\AnggotaKelasController;
 use App\Http\Controllers\Admin\DataMaster\AnggotaT2qController;
+use App\Http\Controllers\Admin\DataMaster\AngkatanController;
 use App\Http\Controllers\Admin\DataMaster\BankKomentarController;
 use App\Http\Controllers\Admin\DataMaster\DaftarJilidController;
 use App\Http\Controllers\Admin\DataMaster\EkstrakurikulerController;
@@ -324,6 +325,12 @@ Route::middleware(['auth', 'sso.check', 'nocache', 'sqid.decode'])->group(functi
             Route::put('/t2q/{komentar_t2q}', [BankKomentarController::class, 'updateT2q'])->name('t2q.update');
             Route::delete('/t2q/{komentar_t2q}', [BankKomentarController::class, 'destroyT2q'])->name('t2q.destroy');
         });
+    Route::post('/data-master/angkatan/sync-siswa', [AngkatanController::class, 'syncSiswa'])
+        ->name('angkatan.sync-siswa');
+    Route::post('/data-master/angkatan/{angkatan}/toggle-status', [AngkatanController::class, 'toggleStatus'])
+        ->name('angkatan.toggle-status');
+    Route::resource('/data-master/angkatan', AngkatanController::class)
+        ->parameters(['angkatan' => 'angkatan']);
     Route::get('/data-master/kartu-pelajar', [SiswaController::class, 'kartuPelajarIndex'])
         ->name('siswa.kartu-pelajar.index');
     Route::match(['get', 'post'], '/data-master/kartu-pelajar/pdf', [SiswaController::class, 'kartuPelajarBatchPdf'])

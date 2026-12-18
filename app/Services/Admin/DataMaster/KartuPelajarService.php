@@ -138,18 +138,25 @@ class KartuPelajarService
             : null;
         $selectedKelas = $requestedKelasId !== null ? $kelasOptions->firstWhere('id', $requestedKelasId) : null;
 
+        $angkatanOptions = app(AngkatanService::class)->getScopedOptions($user);
+        $requestedAngkatanId = is_numeric($filters['angkatan_id'] ?? null) && (int) $filters['angkatan_id'] > 0
+            ? (int) $filters['angkatan_id']
+            : null;
+        $selectedAngkatan = $requestedAngkatanId !== null ? $angkatanOptions->firstWhere('id', $requestedAngkatanId) : null;
+
         $jenjangFilter = strtoupper(trim((string) ($filters['jenjang'] ?? '')));
         $statusFilter = trim((string) ($filters['status'] ?? Siswa::STATUS_AKTIF));
         $search = trim((string) ($filters['search'] ?? ''));
         $showAll = filter_var($filters['show_all'] ?? false, FILTER_VALIDATE_BOOLEAN);
 
-        $hasExplicitFilter = $selectedKelas !== null || $jenjangFilter !== '' || $search !== '' || $showAll;
+        $hasExplicitFilter = $selectedKelas !== null || $selectedAngkatan !== null || $jenjangFilter !== '' || $search !== '' || $showAll;
         $students = new EloquentCollection;
 
         if ($hasExplicitFilter) {
             $students = $this->queryWorkspaceStudents($user, [
                 'tahun_ajaran_id' => $requestedTaId,
                 'kelas_id' => $selectedKelas?->id,
+                'angkatan_id' => $selectedAngkatan?->id,
                 'jenjang' => $jenjangFilter,
                 'status' => $statusFilter,
                 'search' => $search,
@@ -182,6 +189,7 @@ class KartuPelajarService
             'activeTahunAjaran' => $activeTa,
             'kelasOptions' => $kelasOptions,
             'selectedKelas' => $selectedKelas,
+            'angkatanOptions' => $angkatanOptions,
             'jenjangOptions' => $jenjangOptions,
             'students' => $students,
             'hasExplicitFilter' => $hasExplicitFilter,
@@ -191,6 +199,7 @@ class KartuPelajarService
             'filters' => [
                 'tahun_ajaran_id' => $requestedTaId ? (string) $requestedTaId : '',
                 'kelas_id' => $selectedKelas ? (string) $selectedKelas->id : '',
+                'angkatan_id' => $selectedAngkatan ? (string) $selectedAngkatan->id : '',
                 'jenjang' => $jenjangFilter,
                 'status' => $statusFilter,
                 'search' => $search,
@@ -377,6 +386,7 @@ class KartuPelajarService
     private function queryWorkspaceStudents(User $user, array $filters): EloquentCollection
     {
         $kelasId = $filters['kelas_id'] ?? null;
+        $angkatanId = $filters['angkatan_id'] ?? null;
         $jenjang = (string) ($filters['jenjang'] ?? '');
         $status = (string) ($filters['status'] ?? '');
         $search = (string) ($filters['search'] ?? '');
@@ -398,6 +408,10 @@ class KartuPelajarService
         } elseif ($jenjang !== '') {
             $variants = array_values(array_unique([$jenjang, strtolower($jenjang), ucfirst(strtolower($jenjang))]));
             $query->whereHas('kelas', static fn (Builder $kq) => $kq->whereIn('jenjang_kelas', $variants));
+        }
+
+        if ($angkatanId !== null) {
+            $query->where('akademik_master_angkatan_id', (int) $angkatanId);
         }
 
         if ($status !== '' && strcasecmp($status, 'all') !== 0) {

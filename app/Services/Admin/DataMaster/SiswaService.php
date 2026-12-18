@@ -2,6 +2,7 @@
 
 namespace App\Services\Admin\DataMaster;
 
+use App\Models\Admin\DataMaster\Angkatan;
 use App\Models\Admin\DataMaster\Ekstrakurikuler;
 use App\Models\Admin\DataMaster\Jemputan;
 use App\Models\Admin\DataMaster\Karyawan;
@@ -20,6 +21,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 
 class SiswaService
 {
@@ -49,6 +51,11 @@ class SiswaService
             ? $rawKelasId
             : '';
 
+        $rawAngkatanId = trim((string) ($input['angkatan_id'] ?? ''));
+        $angkatanId = $rawAngkatanId === self::FILTER_KELAS_UNASSIGNED || (ctype_digit($rawAngkatanId) && (int) $rawAngkatanId > 0)
+            ? $rawAngkatanId
+            : '';
+
         $rawJk = strtoupper(trim((string) ($input['jenis_kelamin'] ?? '')));
         $jenisKelamin = in_array($rawJk, ['L', 'P'], true) ? $rawJk : '';
 
@@ -56,6 +63,7 @@ class SiswaService
             'search' => trim((string) ($input['search'] ?? '')),
             'status' => trim((string) ($input['status'] ?? '')),
             'kelas_id' => $kelasId,
+            'angkatan_id' => $angkatanId,
             'jenjang' => strtoupper(trim((string) ($input['jenjang'] ?? ''))),
             'jenis_kelamin' => $jenisKelamin,
             'show_all' => filter_var($input['show_all'] ?? false, FILTER_VALIDATE_BOOLEAN),
@@ -79,6 +87,7 @@ class SiswaService
         return ($filters['search'] ?? '') !== ''
             || ($filters['status'] ?? '') !== ''
             || ($filters['kelas_id'] ?? '') !== ''
+            || ($filters['angkatan_id'] ?? '') !== ''
             || ($filters['jenjang'] ?? '') !== ''
             || ($filters['jenis_kelamin'] ?? '') !== ''
             || (bool) ($filters['show_all'] ?? false);
@@ -102,6 +111,7 @@ class SiswaService
         $search = trim((string) ($filters['search'] ?? ''));
         $status = trim((string) ($filters['status'] ?? ''));
         $kelasId = trim((string) ($filters['kelas_id'] ?? ''));
+        $angkatanId = trim((string) ($filters['angkatan_id'] ?? ''));
         $jenjang = strtoupper(trim((string) ($filters['jenjang'] ?? '')));
         $jenisKelamin = strtoupper(trim((string) ($filters['jenis_kelamin'] ?? '')));
 
@@ -109,6 +119,7 @@ class SiswaService
             ->select([
                 'nis',
                 'akademik_master_sekolah_id',
+                'akademik_master_angkatan_id',
                 'akademik_master_kelas_id',
                 'karyawan_nipy',
                 'akademik_master_ekstrakuler_id',
@@ -155,6 +166,17 @@ class SiswaService
 
                 if (ctype_digit($kelasId) && (int) $kelasId > 0) {
                     $query->where('akademik_master_kelas_id', (int) $kelasId);
+                }
+            })
+            ->when($angkatanId !== '', function (Builder $query) use ($angkatanId): void {
+                if ($angkatanId === self::FILTER_KELAS_UNASSIGNED) {
+                    $query->whereNull('akademik_master_angkatan_id');
+
+                    return;
+                }
+
+                if (ctype_digit($angkatanId) && (int) $angkatanId > 0) {
+                    $query->where('akademik_master_angkatan_id', (int) $angkatanId);
                 }
             })
             ->when($jenjang !== '', function (Builder $query) use ($jenjang): void {
@@ -363,6 +385,7 @@ class SiswaService
         return [
             'kelasOptions' => $kelasOptions,
             'jenjangOptions' => $jenjangOptions,
+            'angkatanOptions' => $this->resolveAngkatanService()->getScopedOptions($user),
         ];
     }
 
@@ -403,6 +426,8 @@ class SiswaService
         return [
             'sekolahOptions' => $unitScope->getSelectableSchools($user),
             'activeSekolahId' => ($unitContext['activeSekolahId'] ?? null) > 0 ? $unitContext['activeSekolahId'] : null,
+            'angkatanOptions' => $this->resolveAngkatanService()->getScopedOptions($user, false),
+            'defaultAngkatanTahunMasuk' => $this->resolveAngkatanService()->resolveActiveStartYear() ?? (int) date('Y'),
             'kelas' => $unitScope
                 ->scopeBySekolah(
                     Kelas::query()
@@ -506,32 +531,117 @@ class SiswaService
     private function applyUnitScopePayload(array $payload, ?User $user = null, ?Siswa $existing = null): array
     {
         $unitScope = app(UnitScopeService::class);
+        $preferredTahun = isset($payload['__preferred_angkatan_tahun']) && is_numeric($payload['__preferred_angkatan_tahun'])
+            ? (int) $payload['__preferred_angkatan_tahun']
+            : null;
+        unset($payload['__preferred_angkatan_tahun']);
+
+        $kelas = null;
         $kelasId = isset($payload['akademik_master_kelas_id']) && is_numeric($payload['akademik_master_kelas_id']) && (int) $payload['akademik_master_kelas_id'] > 0
             ? (int) $payload['akademik_master_kelas_id']
             : null;
 
         if ($kelasId !== null) {
             $kelas = Kelas::query()
-                ->select(['id', 'akademik_master_sekolah_id', 'jenjang_kelas'])
+                ->select(['id', 'akademik_master_tahun_ajaran_id', 'akademik_master_sekolah_id', 'jenjang_kelas'])
+                ->with(['tahunAjaran:id,nama_tahun_ajaran'])
                 ->find($kelasId);
 
             if ($kelas instanceof Kelas) {
                 $unitScope->authorizeSekolahId($user, $kelas->akademik_master_sekolah_id, $kelas->jenjang_kelas);
                 if ($kelas->akademik_master_sekolah_id !== null) {
                     $payload['akademik_master_sekolah_id'] = (int) $kelas->akademik_master_sekolah_id;
-
-                    return $payload;
                 }
             }
         }
 
-        $submittedSekolahId = $payload['akademik_master_sekolah_id'] ?? $existing?->akademik_master_sekolah_id;
-        $resolvedSekolahId = $unitScope->resolveWritableSekolahId($user, $submittedSekolahId);
-        if ($resolvedSekolahId !== null) {
-            $payload['akademik_master_sekolah_id'] = $resolvedSekolahId;
+        if (! isset($payload['akademik_master_sekolah_id']) || (int) ($payload['akademik_master_sekolah_id'] ?? 0) <= 0) {
+            $submittedSekolahId = $payload['akademik_master_sekolah_id'] ?? $existing?->akademik_master_sekolah_id;
+            $resolvedSekolahId = $unitScope->resolveWritableSekolahId($user, $submittedSekolahId);
+            if ($resolvedSekolahId !== null) {
+                $payload['akademik_master_sekolah_id'] = $resolvedSekolahId;
+            }
+        }
+
+        return $this->assignAngkatanPayload($payload, $user, $existing, $kelas, $preferredTahun);
+    }
+
+    /**
+     * Memvalidasi atau menetapkan otomatis `akademik_master_angkatan_id` per unit sekolah.
+     *
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
+     */
+    private function assignAngkatanPayload(
+        array $payload,
+        ?User $user,
+        ?Siswa $existing,
+        ?Kelas $kelas,
+        ?int $preferredTahun
+    ): array {
+        if (! Schema::hasTable('akademik_master_angkatan')) {
+            unset($payload['akademik_master_angkatan_id']);
+
+            return $payload;
+        }
+
+        $unitScope = app(UnitScopeService::class);
+        $rawAngkatanId = $payload['akademik_master_angkatan_id'] ?? null;
+        $submittedAngkatanId = is_numeric($rawAngkatanId) && (int) $rawAngkatanId > 0
+            ? (int) $rawAngkatanId
+            : null;
+
+        if ($submittedAngkatanId !== null) {
+            $angkatan = Angkatan::query()
+                ->select(['id', 'akademik_master_sekolah_id', 'tahun_masuk'])
+                ->findOrFail($submittedAngkatanId);
+
+            if ($user !== null && ! $unitScope->authorizeModelForAdminUnit($user, $angkatan)) {
+                abort(403, 'Anda tidak memiliki akses menggunakan Angkatan dari unit sekolah lain.');
+            }
+
+            $targetSekolahId = isset($payload['akademik_master_sekolah_id']) && (int) $payload['akademik_master_sekolah_id'] > 0
+                ? (int) $payload['akademik_master_sekolah_id']
+                : null;
+
+            if ($targetSekolahId !== null && $angkatan->akademik_master_sekolah_id !== null && (int) $angkatan->akademik_master_sekolah_id !== $targetSekolahId) {
+                throw ValidationException::withMessages([
+                    'akademik_master_angkatan_id' => 'Angkatan yang dipilih tidak sesuai dengan unit sekolah siswa.',
+                ]);
+            }
+
+            if ($targetSekolahId === null && $angkatan->akademik_master_sekolah_id !== null) {
+                $payload['akademik_master_sekolah_id'] = (int) $angkatan->akademik_master_sekolah_id;
+            }
+
+            $payload['akademik_master_angkatan_id'] = (int) $angkatan->id;
+
+            return $payload;
+        }
+
+        if ($existing === null) {
+            $sekolahId = isset($payload['akademik_master_sekolah_id']) && (int) $payload['akademik_master_sekolah_id'] > 0
+                ? (int) $payload['akademik_master_sekolah_id']
+                : null;
+
+            if ($sekolahId !== null) {
+                $angkatanService = $this->resolveAngkatanService();
+                $tahunMasuk = $preferredTahun
+                    ?? ($kelas instanceof Kelas ? Angkatan::extractStartYear($kelas->tahunAjaran?->nama_tahun_ajaran) : null)
+                    ?? $angkatanService->resolveActiveStartYear()
+                    ?? (int) date('Y');
+
+                $resolved = $angkatanService->resolveOrCreateForUnitAndYear($sekolahId, $tahunMasuk);
+                $payload['akademik_master_angkatan_id'] = (int) $resolved->id;
+            }
         }
 
         return $payload;
+    }
+
+    private function resolveAngkatanService(): AngkatanService
+    {
+        return app(AngkatanService::class);
     }
 
     /**

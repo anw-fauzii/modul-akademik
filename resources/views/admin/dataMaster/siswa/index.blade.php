@@ -129,12 +129,15 @@
             'search' => '',
             'status' => '',
             'kelas_id' => '',
+            'angkatan_id' => '',
             'jenjang' => '',
             'jenis_kelamin' => '',
             'show_all' => false,
         ];
+        $activeFilters['angkatan_id'] ??= '';
         $hasFilter = $hasActiveFilter ?? true;
         $kelasFilterOptions = $kelasOptions ?? collect();
+        $angkatanFilterOptions = $angkatanOptions ?? collect();
         $jenjangFilterOptions = $jenjangOptions ?? [];
     @endphp
 
@@ -298,7 +301,7 @@
             <div class="filter-card-body">
                 <form method="GET" action="{{ route('siswa.index') }}">
                     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
-                        <div class="sm:col-span-2 lg:col-span-3">
+                        <div class="sm:col-span-2 lg:col-span-2">
                             <label for="filter_search" class="filter-label">
                                 Cari Nama / NIS / NISN
                             </label>
@@ -337,7 +340,24 @@
                             </select>
                         </div>
 
-                        <div class="lg:col-span-3">
+                        <div class="lg:col-span-2">
+                            <label for="filter_angkatan_id" class="filter-label">
+                                Angkatan
+                            </label>
+                            <select name="angkatan_id" id="filter_angkatan_id" class="filter-control">
+                                <option value="">-- Semua Angkatan --</option>
+                                <option value="{{ $unassignedFilterKey }}" @selected($activeFilters['angkatan_id'] === $unassignedFilterKey)>
+                                    Belum Punya Angkatan
+                                </option>
+                                @foreach ($angkatanFilterOptions as $angkatanOption)
+                                    <option value="{{ $angkatanOption->sqid }}" @selected((string) $activeFilters['angkatan_id'] === (string) $angkatanOption->id)>
+                                        {{ $angkatanOption->display_label }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <div class="lg:col-span-2">
                             <label for="filter_kelas_id" class="filter-label">
                                 Kelas
                             </label>
@@ -447,6 +467,10 @@
                                                 NIS: <span class="font-weight-bold">{{ $item->nis }}</span>
                                                 @if ($item->nisn)
                                                     • NISN: {{ $item->nisn }}
+                                                @endif
+                                                @php $rowAngkatan = $item->relationLoaded('angkatan') ? $item->getRelation('angkatan') : null; @endphp
+                                                @if ($rowAngkatan)
+                                                    • <span class="text-primary font-weight-semibold">{{ $rowAngkatan->display_label }}</span>
                                                 @endif
                                             </div>
                                         </td>

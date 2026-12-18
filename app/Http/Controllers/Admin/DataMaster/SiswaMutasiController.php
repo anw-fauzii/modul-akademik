@@ -34,6 +34,7 @@ class SiswaMutasiController extends Controller
                 'search',
                 'unit',
                 'tahun_ajaran_id',
+                'angkatan_id',
                 'kategori',
                 'status_log',
                 'show_all',

@@ -79,7 +79,7 @@ class ControllerRoleMiddlewareTest extends TestCase
         }
 
         sort($adminControllers);
-        $this->assertCount(40, $adminControllers);
+        $this->assertCount(41, $adminControllers);
 
         $yayasanOnlyControllers = [
             AnggotaJemputanController::class,

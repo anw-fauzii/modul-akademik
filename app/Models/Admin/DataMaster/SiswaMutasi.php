@@ -92,7 +92,8 @@ class SiswaMutasi extends Model
      * @var list<string>
      */
     public const array INDEX_RELATIONS = [
-        'siswa:nis,nama_lengkap,status,jenis_kelamin,avatar,akademik_master_kelas_id',
+        'siswa:nis,nama_lengkap,status,jenis_kelamin,avatar,akademik_master_kelas_id,akademik_master_angkatan_id',
+        'siswa.angkatan:id,akademik_master_sekolah_id,tahun_masuk,kode_angkatan,nama_angkatan',
         'tahunAjaran:id,nama_tahun_ajaran,semester,is_active',
         'kelasAsal:id,nama_kelas,jenjang_kelas,tingkatan_kelas',
         'kelasTujuan:id,nama_kelas,jenjang_kelas,tingkatan_kelas',

@@ -2,6 +2,7 @@
 
 namespace App\Services\Admin\DataMaster;
 
+use App\Models\Admin\DataMaster\Angkatan;
 use App\Models\Admin\DataMaster\Kelas;
 use App\Models\Admin\DataMaster\Siswa;
 use App\Models\Admin\DataMaster\SiswaMutasi;
@@ -69,6 +70,9 @@ class SiswaMutasiService
         $decodedTahunAjaran = $this->decodeIntegerValue($input['tahun_ajaran_id'] ?? null, TahunAjaran::class);
         $tahunAjaranId = $decodedTahunAjaran !== null ? (string) $decodedTahunAjaran : '';
 
+        $decodedAngkatan = $this->decodeIntegerValue($input['angkatan_id'] ?? null, Angkatan::class);
+        $angkatanId = $decodedAngkatan !== null ? (string) $decodedAngkatan : '';
+
         $kategori = trim((string) ($input['kategori'] ?? ''));
         if (! array_key_exists($kategori, SiswaMutasi::KATEGORI_OPTIONS)) {
             $kategori = '';
@@ -84,6 +88,7 @@ class SiswaMutasiService
         $hasActiveFilter = $search !== ''
             || $unit !== ''
             || $tahunAjaranId !== ''
+            || $angkatanId !== ''
             || $kategori !== ''
             || $statusLog !== 'aktif'
             || $showAll;
@@ -92,6 +97,7 @@ class SiswaMutasiService
             'search' => $search,
             'unit' => $unit,
             'tahun_ajaran_id' => $tahunAjaranId,
+            'angkatan_id' => $angkatanId,
             'kategori' => $kategori,
             'status_log' => $statusLog,
             'show_all' => $showAll,
@@ -236,6 +242,7 @@ class SiswaMutasiService
         return [
             'tahunAjaranOptions' => $tahunAjaranOptions,
             'unitOptions' => $unitList,
+            'angkatanOptions' => app(AngkatanService::class)->getScopedOptions($actor),
         ];
     }
 
@@ -545,6 +552,16 @@ class SiswaMutasiService
             $siswaPayload['jenis_pendaftaran'] = $siswaPayload['jenis_pendaftaran'] ?: 'Pindahan';
             $siswaPayload['akademik_master_kelas_id'] = $kelasTujuanId;
 
+            if (empty($siswaPayload['akademik_master_angkatan_id']) && ! empty($data['akademik_master_tahun_ajaran_id'])) {
+                $taMasuk = TahunAjaran::query()
+                    ->select(['id', 'nama_tahun_ajaran'])
+                    ->find((int) $data['akademik_master_tahun_ajaran_id']);
+                $preferredYear = Angkatan::extractStartYear($taMasuk?->nama_tahun_ajaran);
+                if ($preferredYear !== null) {
+                    $siswaPayload['__preferred_angkatan_tahun'] = $preferredYear;
+                }
+            }
+
             $siswa = $this->siswaService->store($siswaPayload, $avatarFile, $actor);
 
             $unit = null;
@@ -822,6 +839,13 @@ class SiswaMutasiService
 
         if ($filters['tahun_ajaran_id'] !== '') {
             $query->where('akademik_master_tahun_ajaran_id', (int) $filters['tahun_ajaran_id']);
+        }
+
+        if (($filters['angkatan_id'] ?? '') !== '') {
+            $angkatanFilterId = (int) $filters['angkatan_id'];
+            $query->whereHas('siswa', static function (Builder $siswaQuery) use ($angkatanFilterId): void {
+                $siswaQuery->where('akademik_master_angkatan_id', $angkatanFilterId);
+            });
         }
 
         if ($filters['kategori'] !== '') {

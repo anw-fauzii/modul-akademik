@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin\DataMaster;
 
+use App\Models\Admin\DataMaster\Angkatan;
 use App\Models\Admin\DataMaster\Sekolah;
 use App\Models\Admin\DataMaster\Siswa;
 use App\Support\Sqid;
@@ -28,6 +29,18 @@ class SiswaRequest extends FormRequest
                 : Sqid::decodeFor(Sekolah::class, $rawSekolah);
             $this->merge(['akademik_master_sekolah_id' => $decoded]);
         }
+
+        if ($this->has('akademik_master_angkatan_id')) {
+            $rawAngkatan = trim((string) $this->input('akademik_master_angkatan_id', ''));
+            if ($rawAngkatan === '') {
+                $this->merge(['akademik_master_angkatan_id' => null]);
+            } else {
+                $decodedAngkatan = ctype_digit($rawAngkatan) && (int) $rawAngkatan > 0
+                    ? (int) $rawAngkatan
+                    : Sqid::decodeFor(Angkatan::class, $rawAngkatan);
+                $this->merge(['akademik_master_angkatan_id' => $decodedAngkatan]);
+            }
+        }
     }
 
     /**
@@ -52,6 +65,11 @@ class SiswaRequest extends FormRequest
                 'nullable',
                 'integer',
                 'exists:akademik_master_sekolah,id',
+            ],
+            'akademik_master_angkatan_id' => [
+                'nullable',
+                'integer',
+                'exists:akademik_master_angkatan,id',
             ],
             'akademik_master_kelas_id' => [
                 'nullable',

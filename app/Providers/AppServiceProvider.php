@@ -6,6 +6,7 @@ use App\Models\Admin\DataMaster\AnggotaEkstrakurikuler;
 use App\Models\Admin\DataMaster\AnggotaJemputan;
 use App\Models\Admin\DataMaster\AnggotaKelas;
 use App\Models\Admin\DataMaster\AnggotaT2q;
+use App\Models\Admin\DataMaster\Angkatan;
 use App\Models\Admin\DataMaster\DaftarJilid;
 use App\Models\Admin\DataMaster\Ekstrakurikuler;
 use App\Models\Admin\DataMaster\Jemputan;
@@ -77,6 +78,7 @@ class AppServiceProvider extends ServiceProvider
         AnggotaJemputan::class => AdminOnlyPolicy::class,
         AnggotaKelas::class => AnggotaKelasPolicy::class,
         AnggotaT2q::class => UnitScopedPolicy::class,
+        Angkatan::class => UnitScopedPolicy::class,
         DaftarJilid::class => AdminOnlyPolicy::class,
         Ekstrakurikuler::class => EkstrakurikulerPolicy::class,
         Jemputan::class => AdminOnlyPolicy::class,
