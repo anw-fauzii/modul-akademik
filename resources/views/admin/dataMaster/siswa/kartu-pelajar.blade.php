@@ -273,7 +273,7 @@
         <div class="kp-ui-card">
             <form method="GET" action="{{ route('siswa.kartu-pelajar.index') }}">
                 <div class="row">
-                    <div class="col-md-3 mb-2">
+                    <div class="col-sm-6 col-md-4 col-lg-2 mb-2">
                         <label class="font-weight-bold small">Tahun Ajaran</label>
                         <select name="tahun_ajaran_id" class="form-control form-control-sm">
                             @foreach ($tahunAjaranOptions as $ta)
@@ -283,7 +283,7 @@
                             @endforeach
                         </select>
                     </div>
-                    <div class="col-md-2 mb-2">
+                    <div class="col-sm-6 col-md-4 col-lg-2 mb-2">
                         <label class="font-weight-bold small">Kelas</label>
                         <select name="kelas_id" class="form-control form-control-sm">
                             <option value="">-- Pilih Kelas --</option>
@@ -294,7 +294,7 @@
                             @endforeach
                         </select>
                     </div>
-                    <div class="col-md-2 mb-2">
+                    <div class="col-sm-6 col-md-4 col-lg-2 mb-2">
                         <label class="font-weight-bold small">Angkatan</label>
                         <select name="angkatan_id" class="form-control form-control-sm">
                             <option value="">Semua Angkatan</option>
@@ -305,25 +305,25 @@
                             @endforeach
                         </select>
                     </div>
-                    <div class="col-md-2 mb-2">
+                    <div class="col-sm-6 col-md-4 col-lg-2 mb-2">
                         <label class="font-weight-bold small">Jenjang</label>
-                        <select name="jenjang" class="form-control form-control-sm no-select2" data-no-select2="true">
+                        <select name="jenjang" class="form-control form-control-sm">
                             <option value="">Semua Jenjang</option>
                             @foreach ($jenjangOptions as $j)
                                 <option value="{{ $j }}" @selected($filters['jenjang'] === $j)>{{ $j }}</option>
                             @endforeach
                         </select>
                     </div>
-                    <div class="col-md-1 mb-2">
+                    <div class="col-sm-6 col-md-4 col-lg-2 mb-2">
                         <label class="font-weight-bold small">Status</label>
-                        <select name="status" class="form-control form-control-sm no-select2" data-no-select2="true">
+                        <select name="status" class="form-control form-control-sm">
                             <option value="Aktif" @selected($filters['status'] === 'Aktif')>Aktif</option>
                             <option value="all" @selected($filters['status'] === 'all')>Semua</option>
                             <option value="Lulus" @selected($filters['status'] === 'Lulus')>Lulus</option>
                             <option value="Pindah" @selected($filters['status'] === 'Pindah')>Pindah</option>
                         </select>
                     </div>
-                    <div class="col-md-2 mb-2">
+                    <div class="col-sm-6 col-md-4 col-lg-2 mb-2">
                         <label class="font-weight-bold small">Cari Nama / NIS</label>
                         <input type="text" name="search" value="{{ $filters['search'] }}" class="form-control form-control-sm"
                             placeholder="Nama atau NIS...">

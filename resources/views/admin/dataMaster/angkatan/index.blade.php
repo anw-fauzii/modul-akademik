@@ -104,47 +104,67 @@
         </div>
 
         <!-- FILTER BAR -->
-        <div class="main-card card mb-3 shadow-sm border-0" style="border-radius: 12px;">
-            <div class="card-body py-3">
-                <form method="GET" action="{{ route('angkatan.index') }}" class="row align-items-end">
-                    <div class="col-md-4 mb-2 mb-md-0">
-                        <label for="filter_sekolah_id" class="small font-weight-bold text-muted mb-1">Unit Sekolah</label>
-                        <select name="sekolah_id" id="filter_sekolah_id" class="form-control form-control-sm">
-                            <option value="">Semua Unit</option>
-                            @foreach ($sekolahOptions as $sekolahItem)
-                                <option value="{{ $sekolahItem->sqid }}" @selected((string) ($filters['sekolah_id'] ?? '') === (string) $sekolahItem->id)>
-                                    {{ $sekolahItem->display_label }}
-                                </option>
-                            @endforeach
-                        </select>
+        <div class="filter-card">
+            <div class="filter-card-header">
+                <div class="filter-card-title">
+                    <span class="filter-card-icon"><i class="fa fa-sliders-h"></i></span>
+                    <span>Filter &amp; Pencarian Angkatan</span>
+                    @if ($hasActiveFilter)
+                        <span class="badge badge-primary">Filter Aktif</span>
+                    @endif
+                </div>
+                <span class="filter-count-pill">
+                    <i class="fa fa-layer-group text-warning"></i>
+                    Menampilkan {{ number_format($angkatanList->count()) }} angkatan
+                </span>
+            </div>
+            <div class="filter-card-body">
+                <form method="GET" action="{{ route('angkatan.index') }}">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
+                        <div class="lg:col-span-4">
+                            <label for="filter_sekolah_id" class="filter-label">Unit Sekolah</label>
+                            <select name="sekolah_id" id="filter_sekolah_id" class="filter-control">
+                                <option value="">-- Semua Unit --</option>
+                                @foreach ($sekolahOptions as $sekolahItem)
+                                    <option value="{{ $sekolahItem->sqid }}" @selected((string) ($filters['sekolah_id'] ?? '') === (string) $sekolahItem->id)>
+                                        {{ $sekolahItem->display_label }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <div class="lg:col-span-4">
+                            <label for="filter_status" class="filter-label">Status Angkatan</label>
+                            <select name="status" id="filter_status" class="filter-control">
+                                <option value="">-- Semua Status --</option>
+                                <option value="active" @selected(($filters['status'] ?? '') === 'active')>Aktif</option>
+                                <option value="inactive" @selected(($filters['status'] ?? '') === 'inactive')>Arsip / Nonaktif</option>
+                            </select>
+                        </div>
+
+                        <div class="sm:col-span-2 lg:col-span-4">
+                            <label for="filter_search" class="filter-label">Cari Nama / Kode / Tahun</label>
+                            <input type="text" name="search" id="filter_search" class="filter-control"
+                                value="{{ $filters['search'] ?? '' }}" placeholder="Contoh: 2025 atau SDIT-2025">
+                        </div>
                     </div>
 
-                    <div class="col-md-3 mb-2 mb-md-0">
-                        <label for="filter_status" class="small font-weight-bold text-muted mb-1">Status Angkatan</label>
-                        <select name="status" id="filter_status" class="form-control form-control-sm no-select2" data-no-select2="true">
-                            <option value="">Semua Status</option>
-                            <option value="active" @selected(($filters['status'] ?? '') === 'active')>Aktif</option>
-                            <option value="inactive" @selected(($filters['status'] ?? '') === 'inactive')>Arsip / Nonaktif</option>
-                        </select>
-                    </div>
+                    <div class="filter-footer">
+                        <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                            <button type="submit" class="filter-btn filter-btn-primary flex-1 sm:flex-initial">
+                                <i class="fa fa-filter"></i> Terapkan Filter
+                            </button>
+                            @if ($hasActiveFilter)
+                                <a href="{{ route('angkatan.index') }}" class="filter-btn filter-btn-secondary flex-1 sm:flex-initial" title="Reset Filter">
+                                    <i class="fa fa-undo"></i> Reset
+                                </a>
+                            @endif
+                        </div>
 
-                    <div class="col-md-3 mb-2 mb-md-0">
-                        <label for="filter_search" class="small font-weight-bold text-muted mb-1">Cari Nama / Kode / Tahun</label>
-                        <input type="text" name="search" id="filter_search" class="form-control form-control-sm"
-                            value="{{ $filters['search'] ?? '' }}" placeholder="Contoh: 2025 atau SDIT-2025">
-                    </div>
-
-                    <div class="col-md-2 d-flex" style="gap: 0.4rem;">
-                        <button type="submit" class="btn btn-sm text-white font-weight-bold flex-fill"
-                            style="background: linear-gradient(135deg, #ea580c 0%, #d97706 100%) !important; border-radius: 7px;">
-                            <i class="fa fa-filter mr-1"></i> Filter
-                        </button>
-                        @if ($hasActiveFilter)
-                            <a href="{{ route('angkatan.index') }}" class="btn btn-sm btn-light border"
-                                title="Reset Filter" style="border-radius: 7px;">
-                                <i class="fa fa-undo"></i>
-                            </a>
-                        @endif
+                        <span class="small text-muted">
+                            <i class="fa fa-info-circle text-primary mr-1"></i>
+                            Ketik di kotak pencarian dropdown untuk mencari unit atau status dengan cepat.
+                        </span>
                     </div>
                 </form>
             </div>
