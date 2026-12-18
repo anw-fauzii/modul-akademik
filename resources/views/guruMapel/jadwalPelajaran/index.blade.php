@@ -522,8 +522,61 @@
             display: none;
         }
 
+        .gmjp-matrix tbody td[rowspan] {
+            vertical-align: middle;
+        }
+
+        .gmjp-slot.is-merged {
+            min-height: calc(74px * var(--gmjp-span, 1) + 16px * (var(--gmjp-span, 1) - 1));
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            background: linear-gradient(180deg, #fffaf5 0%, #fafafa 100%);
+            border-color: #fed7aa;
+        }
+
+        .gmjp-span-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.08rem 0.4rem;
+            border-radius: 5px;
+            background: #ffedd5;
+            color: #9a3412;
+            font-size: 0.62rem;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+        }
+
+        .gmjp-matrix tbody td[rowspan] {
+            vertical-align: middle;
+        }
+
+        .gmjp-slot.is-merged {
+            min-height: calc(74px * var(--gmjp-span, 1) + 16px * (var(--gmjp-span, 1) - 1));
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            background: linear-gradient(180deg, #fffaf5 0%, #fafafa 100%);
+            border-color: #fed7aa;
+        }
+
+        .gmjp-span-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.08rem 0.4rem;
+            border-radius: 5px;
+            background: #ffedd5;
+            color: #9a3412;
+            font-size: 0.62rem;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+        }
+
         .gmjp-slot-top {
             display: flex;
+            flex-wrap: wrap;
             align-items: center;
             justify-content: space-between;
             gap: 0.35rem;
@@ -767,6 +820,13 @@
         $agendaByDay = $jadwalPelajaran
             ->groupBy(fn ($item) => (int) $item->hari)
             ->map(fn ($items) => $items->sortBy(fn ($item) => (int) ($item->jamPelajaran?->jam_ke ?? 0))->values());
+        $mergedMatrix = $mergedMatrix
+            ?? \App\Services\Admin\Pelajaran\JadwalPelajaranService::buildMergedMatrixCells(
+                $jamSlots,
+                $weeklySlots,
+                array_keys($hariOptions),
+                true
+            );
         $totalJamCount = (int) ($summary['total'] ?? $jadwalPelajaran->count());
         $totalClassCount = (int) ($summary['classes'] ?? $taughtClasses->count());
     @endphp
@@ -973,13 +1033,19 @@
                                         @foreach ($hariOptions as $dayNum => $dayLabel)
                                             @php
                                                 $isToday = $todayDayNum === $dayNum;
-                                                $cellSlots = $weeklySlots[$jam->id][$dayNum] ?? [];
+                                                $mergedCell = $mergedMatrix[$jam->id][$dayNum] ?? null;
+                                                if ($mergedCell && ($mergedCell['skip'] ?? false)) {
+                                                    continue;
+                                                }
+                                                $rowspan = (int) ($mergedCell['rowspan'] ?? 1);
+                                                $isMerged = (bool) ($mergedCell['isMerged'] ?? false);
+                                                $cellSlots = $mergedCell ? ($mergedCell['slots'] ?? []) : ($weeklySlots[$jam->id][$dayNum] ?? []);
                                             @endphp
-                                            <td class="{{ $isToday ? 'is-today' : '' }}">
+                                            <td class="{{ $isToday ? 'is-today' : '' }}" @if ($rowspan > 1) rowspan="{{ $rowspan }}" @endif>
                                                 @if (empty($cellSlots))
                                                     <div class="gmjp-cell-empty">&mdash;</div>
                                                 @else
-                                                    <div class="gmjp-slot-stack">
+                                                    <div class="gmjp-slot-stack" @if ($isMerged) style="height: 100%;" @endif>
                                                         @foreach ($cellSlots as $slot)
                                                             @php
                                                                 $mapelNama = $slot->mataPelajaran?->nama_mata_pelajaran ?: ($slot->keterangan ?: 'Sesi Mengajar');
@@ -988,9 +1054,16 @@
                                                                 $searchHaystack = mb_strtolower(trim($mapelNama.' kelas '.$kelasNama.' '.$ruangText.' '.$dayLabel));
                                                                 $hasTpShortcut = $slot->kelas && $slot->kelas->getKey() && $slot->mataPelajaran && $slot->mataPelajaran->getKey();
                                                             @endphp
-                                                            <div class="gmjp-slot" data-gmjp-item="{{ $searchHaystack }}">
+                                                            <div class="gmjp-slot {{ $isMerged ? 'is-merged' : '' }}"
+                                                                @if ($isMerged) style="--gmjp-span: {{ $rowspan }};" @endif
+                                                                data-gmjp-item="{{ $searchHaystack }}">
                                                                 <div class="gmjp-slot-top">
                                                                     <span class="gmjp-slot-kelas">Kelas {{ $kelasNama }}</span>
+                                                                    @if ($isMerged)
+                                                                        <span class="gmjp-span-badge">
+                                                                            {{ $mergedCell['rentangWaktu'] }} &bull; {{ $rowspan }} JP
+                                                                        </span>
+                                                                    @endif
                                                                     @if ($ruangText !== '')
                                                                         <span class="gmjp-slot-ruang" title="{{ $ruangText }}">
                                                                             {{ $ruangText }}
@@ -1028,6 +1101,7 @@
                                 @php
                                     $isToday = $todayDayNum === $dayNum;
                                     $daySlots = $agendaByDay->get($dayNum, collect());
+                                    $dayBlocks = \App\Services\Admin\Pelajaran\JadwalPelajaranService::mergeConsecutiveAgendaSlots($daySlots, true);
                                 @endphp
                                 <div class="gmjp-day-col {{ $isToday ? 'is-today' : '' }}" data-gmjp-day-card="{{ $dayNum }}">
                                     <div class="gmjp-day-head">
@@ -1041,8 +1115,9 @@
                                     </div>
 
                                     <div class="gmjp-day-list">
-                                        @forelse ($daySlots as $slot)
+                                        @forelse ($dayBlocks as $block)
                                             @php
+                                                $slot = $block['primary'];
                                                 $mapelNama = $slot->mataPelajaran?->nama_mata_pelajaran ?: ($slot->keterangan ?: 'Sesi Mengajar');
                                                 $kelasNama = $slot->kelas?->nama_kelas ?? '-';
                                                 $ruangText = trim((string) ($slot->ruang ?? ''));
@@ -1052,8 +1127,11 @@
                                             <div class="gmjp-slot" data-gmjp-agenda-item="{{ $searchHaystack }}">
                                                 <div class="gmjp-slot-top">
                                                     <span class="gmjp-time-badge">
-                                                        {{ $slot->jamPelajaran?->rentang_waktu ?? '-' }}
+                                                        {{ $block['rentangWaktu'] }}
                                                     </span>
+                                                    @if ($block['isMerged'])
+                                                        <span class="gmjp-span-badge">{{ $block['span'] }} JP</span>
+                                                    @endif
                                                     @if ($ruangText !== '')
                                                         <span class="gmjp-slot-ruang" title="{{ $ruangText }}">
                                                             {{ $ruangText }}
@@ -1063,8 +1141,11 @@
                                                 <div class="gmjp-slot-subject">{{ $mapelNama }}</div>
                                                 <div class="gmjp-slot-note">
                                                     <span class="gmjp-slot-kelas">Kelas {{ $kelasNama }}</span>
-                                                    <span style="margin-left: 0.25rem;">Jam ke-{{ $slot->jamPelajaran?->jam_ke ?? '-' }}</span>
+                                                    <span style="margin-left: 0.25rem;">{{ $block['jamRangeLabel'] }}</span>
                                                 </div>
+                                                @if ($slot->keterangan && $slot->mataPelajaran)
+                                                    <div class="gmjp-slot-note">{{ $slot->keterangan }}</div>
+                                                @endif
                                                 @if ($hasTpShortcut)
                                                     <div class="gmjp-slot-foot">
                                                         <a href="{{ route('guru-mapel.penilaian-tp.index', ['kelas_id' => \App\Support\Sqid::encodeQueryValue('kelas_id', $slot->kelas->id), 'mata_pelajaran_id' => \App\Support\Sqid::encodeQueryValue('mata_pelajaran_id', $slot->mataPelajaran->id)]) }}"

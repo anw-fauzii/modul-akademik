@@ -331,4 +331,94 @@ class WaliKelasJadwalPelajaranTest extends TestCase
         $adminSidebarHtml = view('layouts.sidebar')->render();
         $this->assertStringNotContainsString(route('wali-kelas.jadwal-pelajaran.index'), $adminSidebarHtml);
     }
+
+    public function test_wali_kelas_matrix_and_agenda_merge_consecutive_identical_slots_without_lazy_loading(): void
+    {
+        $f = $this->makeFixtures();
+        $user = $this->makeUserWithRole('Ustadzah Sari', 'sari@primainsani.sch.id', 'NIPY-001', 'wali kelas', $f['wali']);
+        Auth::shouldUse('web');
+        Auth::setUser($user);
+
+        $jam4 = JamPelajaran::make(['jam_ke' => 4, 'unit' => 'SD', 'jam_mulai' => '08:40:00', 'jam_selesai' => '08:45:00']);
+        $jam4->id = 204;
+        $jam5 = JamPelajaran::make(['jam_ke' => 5, 'unit' => 'SD', 'jam_mulai' => '08:45:00', 'jam_selesai' => '09:15:00']);
+        $jam5->id = 205;
+        $jam6 = JamPelajaran::make(['jam_ke' => 6, 'unit' => 'SD', 'jam_mulai' => '09:15:00', 'jam_selesai' => '09:50:00']);
+        $jam6->id = 206;
+
+        $pai = MataPelajaran::make(['singkatan' => 'PAI', 'nama_mata_pelajaran' => 'Pendidikan Agama Islam', 'unit' => 'SD']);
+        $pai->id = 301;
+        $mtk = MataPelajaran::make(['singkatan' => 'MTK', 'nama_mata_pelajaran' => 'Matematika', 'unit' => 'SD']);
+        $mtk->id = 302;
+
+        $makeSlot = static function (int $id, JamPelajaran $jam, int $hari, MataPelajaran $mapel, string $room) use ($f): JadwalPelajaran {
+            $slot = JadwalPelajaran::make([
+                'akademik_master_tahun_ajaran_id' => 1,
+                'akademik_master_kelas_id' => 10,
+                'akademik_pelajaran_jam_pelajaran_id' => $jam->id,
+                'akademik_pelajaran_mata_pelajaran_id' => $mapel->id,
+                'karyawan_nipy' => 'NIPY-001',
+                'hari' => $hari,
+                'ruang' => $room,
+                'status' => true,
+            ]);
+            $slot->id = $id;
+            $slot->setRelation('tahunAjaran', $f['ta']);
+            $slot->setRelation('kelas', $f['kelasPrimary']);
+            $slot->setRelation('jamPelajaran', $jam);
+            $slot->setRelation('mataPelajaran', $mapel);
+            $slot->setRelation('guru', $f['wali']);
+
+            return $slot;
+        };
+
+        $senin4 = $makeSlot(604, $jam4, JadwalPelajaran::HARI_SENIN, $pai, 'R.501');
+        $senin5 = $makeSlot(605, $jam5, JadwalPelajaran::HARI_SENIN, $pai, 'R.501');
+        $senin6 = $makeSlot(606, $jam6, JadwalPelajaran::HARI_SENIN, $mtk, 'R.501');
+        // Selasa: sama mapel & guru, beda ruang -> tetap terpisah
+        $selasa4 = $makeSlot(614, $jam4, JadwalPelajaran::HARI_SELASA, $pai, 'R.501');
+        $selasa5 = $makeSlot(615, $jam5, JadwalPelajaran::HARI_SELASA, $pai, 'Mushola');
+
+        $jamSlots = new EloquentCollection([$jam4, $jam5, $jam6]);
+        $grid = [
+            204 => [JadwalPelajaran::HARI_SENIN => $senin4, JadwalPelajaran::HARI_SELASA => $selasa4],
+            205 => [JadwalPelajaran::HARI_SENIN => $senin5, JadwalPelajaran::HARI_SELASA => $selasa5],
+            206 => [JadwalPelajaran::HARI_SENIN => $senin6],
+        ];
+
+        Model::preventLazyLoading(true);
+        try {
+            $html = view('waliKelas.jadwalPelajaran.index', [
+                'isEligible' => true,
+                'ineligibleReason' => null,
+                'nipy' => 'NIPY-001',
+                'karyawanProfile' => $f['wali'],
+                'activeTahunAjaran' => $f['ta'],
+                'assignedClasses' => new EloquentCollection([$f['kelasPrimary']]),
+                'peranDiKelas' => 'Wali Kelas',
+                'isWaliKelasScope' => true,
+                'routePrefix' => 'wali-kelas.jadwal-pelajaran',
+                'jadwalPelajaran' => new EloquentCollection([$senin4, $senin5, $senin6, $selasa4, $selasa5]),
+                'summary' => ['total' => 5, 'aktif' => 5, 'nonaktif' => 0, 'per_hari' => [1 => 3, 2 => 2, 3 => 0, 4 => 0, 5 => 0]],
+                'filters' => ['tahun_ajaran_id' => '1', 'unit' => '', 'kelas_id' => '10', 'hari' => '', 'status' => 'all', 'search' => ''],
+                'tahunAjaranOptions' => new EloquentCollection([$f['ta']]),
+                'kelasOptions' => new EloquentCollection([$f['kelasPrimary']]),
+                'unitOptions' => JamPelajaran::UNIT_OPTIONS,
+                'hariOptions' => JadwalPelajaran::HARI_OPTIONS,
+                'selectedKelas' => $f['kelasPrimary'],
+                'weeklyMatrix' => [
+                    'jamSlots' => $jamSlots,
+                    'grid' => $grid,
+                ],
+            ])->render();
+        } finally {
+            Model::preventLazyLoading(false);
+        }
+
+        $this->assertStringContainsString('rowspan="2"', $html);
+        $this->assertStringContainsString('08:40 - 09:15 &bull; 2 JP', $html);
+        $this->assertStringContainsString('2 JP (Jam ke-4–5)', $html);
+        $this->assertStringContainsString('Mushola', $html);
+        $this->assertStringNotContainsString('rowspan="3"', $html);
+    }
 }

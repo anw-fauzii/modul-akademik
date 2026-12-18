@@ -310,6 +310,141 @@
                 box-shadow: inset 3px 0 0 #ea580c, 0 6px 14px -6px rgba(15, 23, 42, 0.12);
             }
 
+            .jp-slot-tile.is-merged {
+                height: auto;
+                min-height: calc(104px * var(--jp-span, 1) + 15px * (var(--jp-span, 1) - 1));
+                justify-content: center;
+                gap: 0.32rem;
+                padding: 0.78rem 0.76rem;
+                background: linear-gradient(180deg, #ffffff 0%, #fffbf7 100%);
+            }
+
+            .jp-matrix-table tbody td[rowspan] {
+                vertical-align: middle;
+            }
+
+            .jp-slot-tile.is-merged .jp-slot-meta {
+                margin-top: 0;
+            }
+
+            .jp-slot-tile.is-merged.is-non-mapel {
+                background: linear-gradient(180deg, #fafaf9 0%, #fffbeb 100%);
+            }
+
+            .jp-slot-tile.is-merged.is-inactive {
+                background: #f8fafc;
+            }
+
+            .jp-slot-tile.is-merged .jp-slot-subject {
+                -webkit-line-clamp: 3;
+            }
+
+            .jp-slot-span {
+                display: inline-flex;
+                align-items: center;
+                padding: 0.12rem 0.45rem;
+                border-radius: 999px;
+                font-size: 0.62rem;
+                font-weight: 700;
+                font-variant-numeric: tabular-nums;
+                background: #ffedd5;
+                color: #9a3412;
+                white-space: nowrap;
+            }
+
+            .jp-slot-edit-group {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 0.28rem;
+                margin-top: 0.45rem;
+                padding-top: 0.42rem;
+                border-top: 1px dashed #e2e8f0;
+            }
+
+            .jp-slot-edit-chip {
+                display: inline-flex;
+                align-items: center;
+                gap: 0.22rem;
+                padding: 0.15rem 0.44rem;
+                border-radius: 6px;
+                background: #f8fafc;
+                border: 1px solid #e2e8f0;
+                color: #475569;
+                font-size: 0.63rem;
+                font-weight: 700;
+                text-decoration: none !important;
+                transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+            }
+
+            .jp-slot-edit-chip:hover {
+                background: #fff7ed;
+                border-color: #fdba74;
+                color: #c2410c;
+            }
+
+            .jp-slot-tile.is-merged {
+                height: auto;
+                min-height: calc(104px * var(--jp-span, 1) + 15px * (var(--jp-span, 1) - 1));
+                background: linear-gradient(180deg, #ffffff 0%, #fffbf7 100%);
+            }
+
+            .jp-slot-tile.is-merged.is-non-mapel {
+                background: linear-gradient(180deg, #fafaf9 0%, #fffbeb 100%);
+            }
+
+            .jp-slot-tile.is-merged.is-inactive {
+                background: #f8fafc;
+            }
+
+            .jp-slot-tile.is-merged .jp-slot-subject {
+                -webkit-line-clamp: 3;
+            }
+
+            .jp-slot-span {
+                display: inline-flex;
+                align-items: center;
+                padding: 0.12rem 0.45rem;
+                border-radius: 999px;
+                font-size: 0.62rem;
+                font-weight: 700;
+                font-variant-numeric: tabular-nums;
+                background: #ffedd5;
+                color: #9a3412;
+                white-space: nowrap;
+            }
+
+            .jp-slot-edit-group {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 0.28rem;
+                margin-top: 0.45rem;
+                padding-top: 0.42rem;
+                border-top: 1px dashed #e2e8f0;
+            }
+
+            .jp-slot-edit-chip {
+                display: inline-flex;
+                align-items: center;
+                gap: 0.22rem;
+                padding: 0.15rem 0.44rem;
+                border-radius: 6px;
+                background: #f8fafc;
+                border: 1px solid #e2e8f0;
+                color: #475569;
+                font-size: 0.63rem;
+                font-weight: 700;
+                text-decoration: none !important;
+                transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+            }
+
+            .jp-slot-edit-chip:hover {
+                background: #fff7ed;
+                border-color: #fdba74;
+                color: #c2410c;
+            }
+
             .jp-slot-tile.is-non-mapel {
                 background: #fafaf9;
                 border-color: #e7e5e4;
@@ -776,6 +911,14 @@
                                 </tr>
                             </thead>
                             <tbody>
+                                @php
+                                    $mergedMatrixCells = $weeklyMatrix['mergedCells']
+                                        ?? \App\Services\Admin\Pelajaran\JadwalPelajaranService::buildMergedMatrixCells(
+                                            $weeklyMatrix['jamSlots'],
+                                            $weeklyMatrix['grid'],
+                                            array_keys($hariOptions)
+                                        );
+                                @endphp
                                 @foreach ($weeklyMatrix['jamSlots'] as $jamSlot)
                                     <tr>
                                         <td class="jp-time-col">
@@ -787,7 +930,15 @@
                                         </td>
                                         @foreach ($hariOptions as $hariCode => $hariNama)
                                             @php
-                                                $slotEntry = $weeklyMatrix['grid'][$jamSlot->id][$hariCode] ?? null;
+                                                $mergedCell = $mergedMatrixCells[$jamSlot->id][$hariCode] ?? null;
+                                                if ($mergedCell && ($mergedCell['skip'] ?? false)) {
+                                                    continue;
+                                                }
+                                                $rowspan = (int) ($mergedCell['rowspan'] ?? 1);
+                                                $isMerged = (bool) ($mergedCell['isMerged'] ?? false);
+                                                $mergedSlots = $mergedCell['slots'] ?? [];
+                                                $mergedJamSlots = $mergedCell['jamSlots'] ?? [$jamSlot];
+                                                $slotEntry = $mergedSlots[0] ?? ($weeklyMatrix['grid'][$jamSlot->id][$hariCode] ?? null);
                                                 $slotMapel = $slotEntry && $slotEntry->relationLoaded('mataPelajaran')
                                                     ? $slotEntry->mataPelajaran
                                                     : null;
@@ -795,9 +946,10 @@
                                                     ? $slotEntry->guru
                                                     : null;
                                             @endphp
-                                            <td>
+                                            <td @if ($rowspan > 1) rowspan="{{ $rowspan }}" @endif>
                                                 @if ($slotEntry)
-                                                    <div class="jp-slot-tile {{ $slotEntry->is_non_mapel ? 'is-non-mapel' : '' }} {{ ! $slotEntry->status ? 'is-inactive' : '' }}">
+                                                    <div class="jp-slot-tile {{ $slotEntry->is_non_mapel ? 'is-non-mapel' : '' }} {{ ! $slotEntry->status ? 'is-inactive' : '' }} {{ $isMerged ? 'is-merged' : '' }}"
+                                                        @if ($isMerged) style="--jp-span: {{ $rowspan }};" @endif>
                                                         <div>
                                                             <div class="jp-slot-top">
                                                                 @if ($slotEntry->is_non_mapel)
@@ -808,10 +960,16 @@
                                                                     <span class="jp-slot-code">Mapel</span>
                                                                 @endif
 
-                                                                <a href="{{ route('jadwal-pelajaran.edit', $slotEntry) }}"
-                                                                    class="jp-slot-edit" title="Edit Jadwal">
-                                                                    <i class="fa fa-pen"></i>
-                                                                </a>
+                                                                @if ($isMerged)
+                                                                    <span class="jp-slot-span">
+                                                                        {{ $mergedCell['rentangWaktu'] }} &bull; {{ $rowspan }} JP
+                                                                    </span>
+                                                                @else
+                                                                    <a href="{{ route('jadwal-pelajaran.edit', $slotEntry) }}"
+                                                                        class="jp-slot-edit" title="Edit Jadwal">
+                                                                        <i class="fa fa-pen"></i>
+                                                                    </a>
+                                                                @endif
                                                             </div>
 
                                                             <div class="jp-slot-subject">
@@ -819,19 +977,37 @@
                                                             </div>
                                                         </div>
 
-                                                        @if ($slotGuru || filled($slotEntry->ruang) || ! $slotEntry->status)
-                                                            <div class="jp-slot-meta">
-                                                                @if ($slotGuru)
-                                                                    <span>{{ $slotGuru->nama_gelar }}</span>
-                                                                @endif
-                                                                @if (filled($slotEntry->ruang))
-                                                                    <span style="color: #94a3b8;">{{ $slotEntry->ruang }}</span>
-                                                                @endif
-                                                                @if (! $slotEntry->status)
-                                                                    <span style="color: #64748b; font-weight: 600;">Nonaktif</span>
-                                                                @endif
-                                                            </div>
-                                                        @endif
+                                                        <div>
+                                                            @if ($slotGuru || filled($slotEntry->ruang) || ! $slotEntry->status)
+                                                                <div class="jp-slot-meta">
+                                                                    @if ($slotGuru)
+                                                                        <span>{{ $slotGuru->nama_gelar }}</span>
+                                                                    @endif
+                                                                    @if (filled($slotEntry->ruang))
+                                                                        <span style="color: #94a3b8;">{{ $slotEntry->ruang }}</span>
+                                                                    @endif
+                                                                    @if (! $slotEntry->status)
+                                                                        <span style="color: #64748b; font-weight: 600;">Nonaktif</span>
+                                                                    @endif
+                                                                </div>
+                                                            @endif
+
+                                                            @if ($isMerged)
+                                                                <div class="jp-slot-edit-group">
+                                                                    @foreach ($mergedSlots as $slotIdx => $mergedSlot)
+                                                                        @php
+                                                                            $subJam = $mergedJamSlots[$slotIdx] ?? null;
+                                                                            $subJamLabel = $subJam ? 'Jam '.$subJam->jam_ke : 'Slot '.($slotIdx + 1);
+                                                                            $subJamTitle = $subJam ? "Edit Jam Ke-{$subJam->jam_ke} ({$subJam->rentang_waktu})" : 'Edit Jadwal';
+                                                                        @endphp
+                                                                        <a href="{{ route('jadwal-pelajaran.edit', $mergedSlot) }}"
+                                                                            class="jp-slot-edit-chip" title="{{ $subJamTitle }}">
+                                                                            <i class="fa fa-pen"></i> {{ $subJamLabel }}
+                                                                        </a>
+                                                                    @endforeach
+                                                                </div>
+                                                            @endif
+                                                        </div>
                                                     </div>
                                                 @else
                                                     <a href="{{ route('jadwal-pelajaran.create', \App\Support\Sqid::encodeQueryParams([

@@ -23,6 +23,7 @@ use App\Models\Admin\Penilaian\PenilaianFinalisasi;
 use App\Models\Admin\Penilaian\PeriodeTp;
 use App\Models\Admin\Penilaian\RekapMapel;
 use App\Models\User;
+use App\Services\Admin\Pelajaran\JadwalPelajaranService;
 use App\Services\Admin\Penilaian\PenilaianFinalisasiService;
 use App\Services\GuruMapel\GuruMapelDashboardService;
 use App\Services\GuruMapel\GuruMapelJadwalPelajaranService;
@@ -586,5 +587,119 @@ class GuruMapelSdTest extends TestCase
         // Jadwal mengajar untuk banyak kelas menggunakan grouped <select>
         $this->assertStringContainsString('Semua Kelas (12)', $allJadwalHtml);
         $this->assertStringContainsString('<optgroup label="Tingkat 6">', $allJadwalHtml);
+    }
+
+    public function test_guru_mapel_matrix_and_agenda_merge_consecutive_same_class_and_respect_gaps_and_conflicts(): void
+    {
+        $ta = TahunAjaran::make(['nama_tahun_ajaran' => '2026/2027', 'semester' => '1', 'is_active' => true]);
+        $ta->id = 1;
+
+        $guruKaryawan = Karyawan::make(['nipy' => 'NIPY-GM-01', 'nama_lengkap' => 'Farhan Maulana', 'gelar' => 'S.Or']);
+        $user = $this->makeUserWithRole('Farhan Maulana', 'farhan@primainsani.sch.id', 'NIPY-GM-01', 'guru mapel sd');
+        $user->setRelation('karyawan', $guruKaryawan);
+
+        $kelas5A = Kelas::make(['akademik_master_tahun_ajaran_id' => 1, 'tingkatan_kelas' => '5', 'nama_kelas' => '5A', 'jenjang_kelas' => 'SD']);
+        $kelas5A->id = 10;
+        $kelas5B = Kelas::make(['akademik_master_tahun_ajaran_id' => 1, 'tingkatan_kelas' => '5', 'nama_kelas' => '5B', 'jenjang_kelas' => 'SD']);
+        $kelas5B->id = 11;
+
+        $mapel = MataPelajaran::make(['singkatan' => 'PJOK', 'nama_mata_pelajaran' => 'Pendidikan Jasmani', 'unit' => 'SD', 'status' => true]);
+        $mapel->id = 30;
+
+        $jam1 = JamPelajaran::make(['jam_ke' => 1, 'unit' => 'SD', 'jam_mulai' => '07:30:00', 'jam_selesai' => '08:05:00']);
+        $jam1->id = 1;
+        $jam2 = JamPelajaran::make(['jam_ke' => 2, 'unit' => 'SD', 'jam_mulai' => '08:05:00', 'jam_selesai' => '08:40:00']);
+        $jam2->id = 2;
+        $jam3 = JamPelajaran::make(['jam_ke' => 3, 'unit' => 'SD', 'jam_mulai' => '08:40:00', 'jam_selesai' => '09:15:00']);
+        $jam3->id = 3;
+        // Jam ke-4 sengaja tidak ada di $jamSlots untuk mensimulasikan jam kosong di antara Jam 3 dan Jam 5
+        $jam5 = JamPelajaran::make(['jam_ke' => 5, 'unit' => 'SD', 'jam_mulai' => '09:50:00', 'jam_selesai' => '10:25:00']);
+        $jam5->id = 5;
+
+        $makeSlot = static function (int $id, JamPelajaran $jam, Kelas $kelas, int $hari) use ($mapel): JadwalPelajaran {
+            $slot = JadwalPelajaran::make([
+                'akademik_master_tahun_ajaran_id' => 1,
+                'akademik_master_kelas_id' => $kelas->id,
+                'akademik_pelajaran_jam_pelajaran_id' => $jam->id,
+                'akademik_pelajaran_mata_pelajaran_id' => 30,
+                'karyawan_nipy' => 'NIPY-GM-01',
+                'hari' => $hari,
+                'ruang' => 'Lapangan',
+                'status' => true,
+            ]);
+            $slot->id = $id;
+            $slot->setRelation('kelas', $kelas);
+            $slot->setRelation('jamPelajaran', $jam);
+            $slot->setRelation('mataPelajaran', $mapel);
+
+            return $slot;
+        };
+
+        // Senin: Jam 1 + Jam 2 kelas 5A (gabung 2 JP), Jam 3 kelas 5B (tidak gabung karena beda kelas)
+        $senin1 = $makeSlot(701, $jam1, $kelas5A, 1);
+        $senin2 = $makeSlot(702, $jam2, $kelas5A, 1);
+        $senin3 = $makeSlot(703, $jam3, $kelas5B, 1);
+
+        // Selasa: Jam 3 & Jam 5 sama-sama kelas 5A, tetapi melewati Jam 4 yang tidak ada (tidak boleh gabung)
+        $selasa3 = $makeSlot(704, $jam3, $kelas5A, 2);
+        $selasa5 = $makeSlot(705, $jam5, $kelas5A, 2);
+
+        // Rabu: Jam 1 bentrok 2 kelas [5A, 5B], Jam 2 kelas 5A -> tidak boleh gabung
+        $rabu1A = $makeSlot(706, $jam1, $kelas5A, 3);
+        $rabu1B = $makeSlot(707, $jam1, $kelas5B, 3);
+        $rabu2A = $makeSlot(708, $jam2, $kelas5A, 3);
+
+        $jamSlots = new EloquentCollection([$jam1, $jam2, $jam3, $jam5]);
+        $weeklySlots = [
+            1 => [1 => [$senin1], 3 => [$rabu1A, $rabu1B]],
+            2 => [1 => [$senin2], 3 => [$rabu2A]],
+            3 => [1 => [$senin3], 2 => [$selasa3]],
+            5 => [2 => [$selasa5]],
+        ];
+
+        $mergedMatrix = JadwalPelajaranService::buildMergedMatrixCells(
+            $jamSlots,
+            $weeklySlots,
+            array_keys(JadwalPelajaran::HARI_OPTIONS),
+            true
+        );
+
+        $this->assertTrue($mergedMatrix[1][1]['isMerged']);
+        $this->assertSame(2, $mergedMatrix[1][1]['rowspan']);
+        $this->assertSame('07:30 - 08:40', $mergedMatrix[1][1]['rentangWaktu']);
+        $this->assertTrue($mergedMatrix[2][1]['skip']);
+        $this->assertFalse($mergedMatrix[3][1]['isMerged']);
+        $this->assertFalse($mergedMatrix[3][2]['isMerged']);
+        $this->assertFalse($mergedMatrix[5][2]['skip']);
+        $this->assertFalse($mergedMatrix[1][3]['isMerged']);
+        $this->assertCount(2, $mergedMatrix[1][3]['slots']);
+
+        Auth::shouldReceive('user')->andReturn($user);
+        Model::preventLazyLoading(true);
+
+        try {
+            $html = view('guruMapel.jadwalPelajaran.index', [
+                'isEligible' => true,
+                'nipy' => 'NIPY-GM-01',
+                'karyawanProfile' => $guruKaryawan,
+                'activeTahunAjaran' => $ta,
+                'taughtClasses' => new EloquentCollection([$kelas5A, $kelas5B]),
+                'jadwalPelajaran' => new EloquentCollection([$senin1, $senin2, $senin3, $selasa3, $selasa5, $rabu1A, $rabu1B, $rabu2A]),
+                'weeklySlots' => $weeklySlots,
+                'mergedMatrix' => $mergedMatrix,
+                'jamSlots' => $jamSlots,
+                'hariOptions' => JadwalPelajaran::HARI_OPTIONS,
+                'summary' => ['total' => 8, 'classes' => 2, 'per_hari' => [1 => 3, 2 => 2, 3 => 3, 4 => 0, 5 => 0]],
+                'filters' => ['kelas_id' => '', 'hari' => '', 'search' => ''],
+            ])->render();
+        } finally {
+            Model::preventLazyLoading(false);
+        }
+
+        $this->assertStringContainsString('rowspan="2"', $html);
+        $this->assertStringContainsString('07:30 - 08:40 &bull; 2 JP', $html);
+        $this->assertStringContainsString('Jam ke-1–2', $html);
+        $this->assertStringNotContainsString('rowspan="3"', $html);
+        $this->assertStringNotContainsString('08:40 - 10:25', $html);
     }
 }

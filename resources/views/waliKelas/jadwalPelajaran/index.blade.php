@@ -316,8 +316,38 @@
                 opacity: 0.18;
             }
 
+            .wkjp-matrix td[rowspan] {
+                vertical-align: middle;
+            }
+
+            .wkjp-slot.is-merged {
+                min-height: calc(68px * var(--wkjp-span, 1) + 12px * (var(--wkjp-span, 1) - 1));
+                justify-content: center;
+                background: linear-gradient(180deg, #fffaf5 0%, #ffffff 100%);
+                border-color: #fed7aa;
+            }
+
+            .wkjp-slot.is-merged.is-non-mapel {
+                background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+                border-color: #fde68a;
+            }
+
+            .wkjp-span-badge {
+                display: inline-flex;
+                align-items: center;
+                padding: 0.08rem 0.38rem;
+                border-radius: 5px;
+                font-size: 0.61rem;
+                font-weight: 700;
+                font-variant-numeric: tabular-nums;
+                background: #ffedd5;
+                color: #9a3412;
+                white-space: nowrap;
+            }
+
             .wkjp-slot-top {
                 display: flex;
+                flex-wrap: wrap;
                 align-items: center;
                 justify-content: space-between;
                 gap: 0.3rem;
@@ -547,6 +577,14 @@
                             </tr>
                         </thead>
                         <tbody>
+                            @php
+                                $mergedMatrixCells = $weeklyMatrix['mergedCells']
+                                    ?? \App\Services\Admin\Pelajaran\JadwalPelajaranService::buildMergedMatrixCells(
+                                        $weeklyMatrix['jamSlots'],
+                                        $weeklyMatrix['grid'],
+                                        array_keys($hariOptions)
+                                    );
+                            @endphp
                             @foreach ($weeklyMatrix['jamSlots'] as $jamSlot)
                                 <tr>
                                     <td class="wkjp-time-col">
@@ -555,7 +593,13 @@
                                     </td>
                                     @foreach ($hariOptions as $hariCode => $hariNama)
                                         @php
-                                            $slotEntry = $weeklyMatrix['grid'][$jamSlot->id][$hariCode] ?? null;
+                                            $mergedCell = $mergedMatrixCells[$jamSlot->id][$hariCode] ?? null;
+                                            if ($mergedCell && ($mergedCell['skip'] ?? false)) {
+                                                continue;
+                                            }
+                                            $rowspan = (int) ($mergedCell['rowspan'] ?? 1);
+                                            $isMerged = (bool) ($mergedCell['isMerged'] ?? false);
+                                            $slotEntry = ($mergedCell['slots'][0] ?? null) ?? ($weeklyMatrix['grid'][$jamSlot->id][$hariCode] ?? null);
                                             $slotMapel = $slotEntry && $slotEntry->relationLoaded('mataPelajaran')
                                                 ? $slotEntry->mataPelajaran
                                                 : null;
@@ -566,15 +610,21 @@
                                                 ? mb_strtolower(trim("{$slotEntry->judul_tampil} {$slotMapel?->singkatan} {$slotGuru?->nama_gelar} {$slotEntry->ruang}"))
                                                 : '';
                                         @endphp
-                                        <td>
+                                        <td @if ($rowspan > 1) rowspan="{{ $rowspan }}" @endif>
                                             @if ($slotEntry)
-                                                <div class="wkjp-slot {{ $slotEntry->is_non_mapel ? 'is-non-mapel' : '' }} {{ ! $slotEntry->status ? 'is-inactive' : '' }}"
+                                                <div class="wkjp-slot {{ $slotEntry->is_non_mapel ? 'is-non-mapel' : '' }} {{ ! $slotEntry->status ? 'is-inactive' : '' }} {{ $isMerged ? 'is-merged' : '' }}"
+                                                    @if ($isMerged) style="--wkjp-span: {{ $rowspan }};" @endif
                                                     data-wkjp-item
                                                     data-wkjp-text="{{ $searchText }}">
                                                     <div class="wkjp-slot-top">
                                                         <span class="wkjp-code">
                                                             {{ $slotEntry->is_non_mapel ? 'Non-Mapel' : ($slotMapel?->singkatan ?: 'Mapel') }}
                                                         </span>
+                                                        @if ($isMerged)
+                                                            <span class="wkjp-span-badge">
+                                                                {{ $mergedCell['rentangWaktu'] }} &bull; {{ $rowspan }} JP
+                                                            </span>
+                                                        @endif
                                                         @if (filled($slotEntry->ruang))
                                                             <span class="wkjp-room">{{ $slotEntry->ruang }}</span>
                                                         @endif
@@ -600,6 +650,7 @@
                     @foreach ($hariOptions as $hariCode => $hariNama)
                         @php
                             $daySlots = $byHari->get($hariCode, collect());
+                            $mergedDayBlocks = \App\Services\Admin\Pelajaran\JadwalPelajaranService::mergeConsecutiveAgendaSlots($daySlots);
                         @endphp
                         <div class="wkjp-day-col {{ $todayIsoDay === (int) $hariCode ? 'is-today' : '' }}">
                             <div class="wkjp-day-head">
@@ -607,9 +658,9 @@
                                 <span class="badge badge-light border" style="font-size: 0.66rem;">{{ $daySlots->count() }}</span>
                             </div>
                             <div class="wkjp-day-list">
-                                @forelse ($daySlots as $slot)
+                                @forelse ($mergedDayBlocks as $block)
                                     @php
-                                        $jam = $slot->relationLoaded('jamPelajaran') ? $slot->jamPelajaran : null;
+                                        $slot = $block['primary'];
                                         $mapel = $slot->relationLoaded('mataPelajaran') ? $slot->mataPelajaran : null;
                                         $guru = $slot->relationLoaded('guru') ? $slot->guru : null;
                                         $searchText = mb_strtolower(trim("{$slot->judul_tampil} {$mapel?->singkatan} {$guru?->nama_gelar} {$slot->ruang} {$hariNama}"));
@@ -618,7 +669,10 @@
                                         data-wkjp-agenda-item
                                         data-wkjp-text="{{ $searchText }}">
                                         <div class="wkjp-slot-top">
-                                            <span class="wkjp-code">{{ $jam?->rentang_waktu ?? '-' }}</span>
+                                            <span class="wkjp-code">{{ $block['rentangWaktu'] }}</span>
+                                            @if ($block['isMerged'])
+                                                <span class="wkjp-span-badge">{{ $block['span'] }} JP ({{ $block['jamRangeLabel'] }})</span>
+                                            @endif
                                             @if (filled($slot->ruang))
                                                 <span class="wkjp-room">{{ $slot->ruang }}</span>
                                             @endif

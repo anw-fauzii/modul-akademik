@@ -482,4 +482,116 @@ class JadwalPelajaranModelAndViewTest extends TestCase
         $this->assertStringContainsString('R. 1A', $editHtml);
         $this->assertStringContainsString(route('jadwal-pelajaran.index'), view('layouts.sidebar')->render());
     }
+
+    public function test_build_merged_matrix_cells_and_admin_view_merge_identical_consecutive_slots_cleanly(): void
+    {
+        view()->share('errors', new ViewErrorBag);
+
+        $ta = TahunAjaran::make(['nama_tahun_ajaran' => '2026/2027', 'semester' => '1', 'is_active' => true]);
+        $ta->id = 1;
+
+        $kelas = Kelas::make([
+            'akademik_master_tahun_ajaran_id' => 1,
+            'nama_kelas' => '1A',
+            'jenjang_kelas' => 'SD',
+            'tingkatan_kelas' => '1',
+        ]);
+        $kelas->id = 2;
+
+        $jam4 = JamPelajaran::make(['jam_ke' => 4, 'unit' => 'SD', 'jam_mulai' => '08:40:00', 'jam_selesai' => '08:45:00']);
+        $jam4->id = 40;
+        $jam5 = JamPelajaran::make(['jam_ke' => 5, 'unit' => 'SD', 'jam_mulai' => '08:45:00', 'jam_selesai' => '09:15:00']);
+        $jam5->id = 41;
+        $jam6 = JamPelajaran::make(['jam_ke' => 6, 'unit' => 'SD', 'jam_mulai' => '09:15:00', 'jam_selesai' => '09:50:00']);
+        $jam6->id = 42;
+        $jamGap = JamPelajaran::make(['jam_ke' => 7, 'unit' => 'SD', 'jam_mulai' => '10:05:00', 'jam_selesai' => '10:40:00']);
+        $jamGap->id = 43;
+
+        $mapelPai = MataPelajaran::make(['singkatan' => 'PAI', 'nama_mata_pelajaran' => 'Pendidikan Agama Islam', 'unit' => 'SD', 'status' => true]);
+        $mapelPai->id = 10;
+        $mapelMtk = MataPelajaran::make(['singkatan' => 'MTK', 'nama_mata_pelajaran' => 'Matematika', 'unit' => 'SD', 'status' => true]);
+        $mapelMtk->id = 11;
+
+        $guru1 = Karyawan::make(['nipy' => 'NIPY-PAI-1', 'nama_lengkap' => 'Akbar Al Firdaus', 'gelar' => 'M.Pd.']);
+        $guru2 = Karyawan::make(['nipy' => 'NIPY-PAI-2', 'nama_lengkap' => 'Budi Santoso', 'gelar' => 'S.Pd.']);
+
+        $makeSlot = static function (int $id, JamPelajaran $jam, int $hari, MataPelajaran $mapel, Karyawan $guru, string $room = 'R. 1A') use ($ta, $kelas): JadwalPelajaran {
+            $slot = JadwalPelajaran::make([
+                'akademik_master_tahun_ajaran_id' => 1,
+                'akademik_master_kelas_id' => 2,
+                'akademik_pelajaran_jam_pelajaran_id' => $jam->id,
+                'akademik_pelajaran_mata_pelajaran_id' => $mapel->id,
+                'karyawan_nipy' => $guru->nipy,
+                'hari' => $hari,
+                'ruang' => $room,
+                'status' => true,
+            ]);
+            $slot->id = $id;
+            $slot->setRelation('tahunAjaran', $ta);
+            $slot->setRelation('kelas', $kelas);
+            $slot->setRelation('jamPelajaran', $jam);
+            $slot->setRelation('mataPelajaran', $mapel);
+            $slot->setRelation('guru', $guru);
+
+            return $slot;
+        };
+
+        // Senin: Jam 4 + Jam 5 PAI identik (harus gabung), Jam 6 berbeda, Jam 7 jeda istirahat 15 menit (tidak gabung)
+        $seninJam4 = $makeSlot(204, $jam4, 1, $mapelPai, $guru1);
+        $seninJam5 = $makeSlot(205, $jam5, 1, $mapelPai, $guru1);
+        $seninJam6 = $makeSlot(206, $jam6, 1, $mapelMtk, $guru1);
+        $seninJam7 = $makeSlot(207, $jamGap, 1, $mapelMtk, $guru1);
+
+        // Selasa: Jam 4 + Jam 5 PAI tetapi beda guru (tidak boleh gabung)
+        $selasaJam4 = $makeSlot(214, $jam4, 2, $mapelPai, $guru1);
+        $selasaJam5 = $makeSlot(215, $jam5, 2, $mapelPai, $guru2);
+
+        $jamSlots = new Collection([$jam4, $jam5, $jam6, $jamGap]);
+        $grid = [
+            40 => [1 => $seninJam4, 2 => $selasaJam4],
+            41 => [1 => $seninJam5, 2 => $selasaJam5],
+            42 => [1 => $seninJam6],
+            43 => [1 => $seninJam7],
+        ];
+
+        $mergedCells = JadwalPelajaranService::buildMergedMatrixCells($jamSlots, $grid, array_keys(JadwalPelajaran::HARI_OPTIONS));
+
+        $this->assertTrue($mergedCells[40][1]['isMerged']);
+        $this->assertSame(2, $mergedCells[40][1]['rowspan']);
+        $this->assertSame('08:40 - 09:15', $mergedCells[40][1]['rentangWaktu']);
+        $this->assertTrue($mergedCells[41][1]['skip']);
+        $this->assertFalse($mergedCells[42][1]['isMerged']);
+        $this->assertSame(1, $mergedCells[42][1]['rowspan']);
+        $this->assertFalse($mergedCells[43][1]['isMerged']);
+        $this->assertFalse($mergedCells[40][2]['isMerged']);
+        $this->assertFalse($mergedCells[41][2]['skip']);
+
+        Model::preventLazyLoading(true);
+        try {
+            $html = view('admin.pelajaran.jadwalPelajaran.index', [
+                'jadwalPelajaran' => new Collection([$seninJam4, $seninJam5, $seninJam6, $seninJam7, $selasaJam4, $selasaJam5]),
+                'summary' => ['total' => 6, 'aktif' => 6, 'nonaktif' => 0, 'per_hari' => [1 => 4, 2 => 2, 3 => 0, 4 => 0, 5 => 0]],
+                'filters' => ['tahun_ajaran_id' => '1', 'unit' => '', 'kelas_id' => '2', 'hari' => '', 'status' => 'all', 'search' => ''],
+                'tahunAjaranOptions' => new Collection([$ta]),
+                'kelasOptions' => new Collection([$kelas]),
+                'unitOptions' => JamPelajaran::UNIT_OPTIONS,
+                'hariOptions' => JadwalPelajaran::HARI_OPTIONS,
+                'selectedKelas' => $kelas,
+                'weeklyMatrix' => [
+                    'jamSlots' => $jamSlots,
+                    'grid' => $grid,
+                    'mergedCells' => $mergedCells,
+                ],
+            ])->render();
+        } finally {
+            Model::preventLazyLoading(false);
+        }
+
+        $this->assertStringContainsString('rowspan="2"', $html);
+        $this->assertStringContainsString('08:40 - 09:15 &bull; 2 JP', $html);
+        $this->assertStringContainsString(route('jadwal-pelajaran.edit', sqidFor('jadwal-pelajaran.edit', 204)), $html);
+        $this->assertStringContainsString(route('jadwal-pelajaran.edit', sqidFor('jadwal-pelajaran.edit', 205)), $html);
+        $this->assertStringContainsString('Jam 4', $html);
+        $this->assertStringContainsString('Jam 5', $html);
+    }
 }

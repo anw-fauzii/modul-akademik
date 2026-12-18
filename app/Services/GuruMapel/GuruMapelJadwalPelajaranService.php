@@ -51,6 +51,7 @@ class GuruMapelJadwalPelajaranService
                 'taughtClasses' => new EloquentCollection,
                 'jadwalPelajaran' => new EloquentCollection,
                 'weeklySlots' => [],
+                'mergedMatrix' => [],
                 'jamSlots' => new EloquentCollection,
                 'hariOptions' => JadwalPelajaran::HARI_OPTIONS,
                 'summary' => [
@@ -151,6 +152,12 @@ class GuruMapelJadwalPelajaranService
             'taughtClasses' => $taughtClasses,
             'jadwalPelajaran' => new EloquentCollection($filteredSlots->all()),
             'weeklySlots' => $weeklySlots,
+            'mergedMatrix' => JadwalPelajaranService::buildMergedMatrixCells(
+                $jamSlots,
+                $weeklySlots,
+                array_keys(JadwalPelajaran::HARI_OPTIONS),
+                true
+            ),
             'jamSlots' => $jamSlots,
             'hariOptions' => JadwalPelajaran::HARI_OPTIONS,
             'summary' => [

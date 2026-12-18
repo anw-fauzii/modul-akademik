@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\Admin\UnitScopeService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Collection as SupportCollection;
 use Illuminate\Validation\Validator;
 
 class JadwalPelajaranService
@@ -544,7 +545,18 @@ class JadwalPelajaranService
      * Membangun matriks mingguan (Senin-Jumat per Jam Ke) di memori tanpa query tambahan per sel.
      *
      * @param  Collection<int, JadwalPelajaran>  $jadwalPelajaran
-     * @return array{jamSlots: Collection<int, JamPelajaran>, grid: array<int, array<int, JadwalPelajaran>>}
+     * @return array{
+     *     jamSlots: Collection<int, JamPelajaran>,
+     *     grid: array<int, array<int, JadwalPelajaran>>,
+     *     mergedCells: array<int, array<int, array{
+     *         skip: bool,
+     *         rowspan: int,
+     *         slots: list<JadwalPelajaran>,
+     *         jamSlots: list<JamPelajaran>,
+     *         rentangWaktu: string,
+     *         isMerged: bool
+     *     }>>
+     * }
      */
     private function buildWeeklyMatrix(Kelas $selectedKelas, Collection $jadwalPelajaran): array
     {
@@ -579,7 +591,307 @@ class JadwalPelajaranService
         return [
             'jamSlots' => $jamSlots,
             'grid' => $grid,
+            'mergedCells' => self::buildMergedMatrixCells($jamSlots, $grid, array_keys(JadwalPelajaran::HARI_OPTIONS)),
         ];
+    }
+
+    /**
+     * Menghitung sel matriks mingguan dengan penggabungan visual (rowspan) bagi slot berurutan yang identik.
+     *
+     * @param  iterable<int, JamPelajaran>  $jamSlots
+     * @param  array<int, array<int, JadwalPelajaran|list<JadwalPelajaran>|null>>  $grid
+     * @param  list<int>  $hariKeys
+     * @return array<int, array<int, array{
+     *     skip: bool,
+     *     rowspan: int,
+     *     slots: list<JadwalPelajaran>,
+     *     jamSlots: list<JamPelajaran>,
+     *     rentangWaktu: string,
+     *     isMerged: bool
+     * }>>
+     */
+    public static function buildMergedMatrixCells(
+        iterable $jamSlots,
+        array $grid,
+        array $hariKeys,
+        bool $includeClass = false
+    ): array {
+        /** @var list<JamPelajaran> $orderedJams */
+        $orderedJams = [];
+        foreach ($jamSlots as $jamSlot) {
+            if ($jamSlot instanceof JamPelajaran) {
+                $orderedJams[] = $jamSlot;
+            }
+        }
+
+        $cells = [];
+        $totalRows = count($orderedJams);
+
+        foreach ($hariKeys as $hariCode) {
+            for ($rowIndex = 0; $rowIndex < $totalRows; $rowIndex++) {
+                $currentJam = $orderedJams[$rowIndex];
+                $currentJamId = (int) $currentJam->id;
+
+                if (isset($cells[$currentJamId][$hariCode]) && $cells[$currentJamId][$hariCode]['skip']) {
+                    continue;
+                }
+
+                $cellSlots = self::normalizeCellSlots($grid[$currentJamId][$hariCode] ?? null);
+                if (count($cellSlots) !== 1) {
+                    $cells[$currentJamId][$hariCode] = [
+                        'skip' => false,
+                        'rowspan' => 1,
+                        'slots' => $cellSlots,
+                        'jamSlots' => [$currentJam],
+                        'rentangWaktu' => $currentJam->rentang_waktu,
+                        'isMerged' => false,
+                    ];
+
+                    continue;
+                }
+
+                $anchorSlot = $cellSlots[0];
+                $mergedSlots = [$anchorSlot];
+                $mergedJamSlots = [$currentJam];
+
+                for ($nextIndex = $rowIndex + 1; $nextIndex < $totalRows; $nextIndex++) {
+                    $previousJam = $orderedJams[$nextIndex - 1];
+                    $nextJam = $orderedJams[$nextIndex];
+
+                    if (! self::areJamSlotsConsecutive($previousJam, $nextJam)) {
+                        break;
+                    }
+
+                    $nextJamId = (int) $nextJam->id;
+                    $nextSlots = self::normalizeCellSlots($grid[$nextJamId][$hariCode] ?? null);
+                    if (count($nextSlots) !== 1) {
+                        break;
+                    }
+
+                    if (! self::areScheduleSlotsEquivalent($anchorSlot, $nextSlots[0], $includeClass)) {
+                        break;
+                    }
+
+                    $mergedSlots[] = $nextSlots[0];
+                    $mergedJamSlots[] = $nextJam;
+
+                    $cells[$nextJamId][$hariCode] = [
+                        'skip' => true,
+                        'rowspan' => 0,
+                        'slots' => [],
+                        'jamSlots' => [],
+                        'rentangWaktu' => '',
+                        'isMerged' => false,
+                    ];
+                }
+
+                $spanCount = count($mergedSlots);
+                $cells[$currentJamId][$hariCode] = [
+                    'skip' => false,
+                    'rowspan' => $spanCount,
+                    'slots' => $mergedSlots,
+                    'jamSlots' => $mergedJamSlots,
+                    'rentangWaktu' => self::formatMergedTimeRange($mergedJamSlots[0], $mergedJamSlots[$spanCount - 1]),
+                    'isMerged' => $spanCount > 1,
+                ];
+            }
+        }
+
+        return $cells;
+    }
+
+    /**
+     * Mengelompokkan daftar slot jadwal dalam satu hari menjadi blok berurutan yang identik (agenda & mobile view).
+     *
+     * @param  iterable<int, JadwalPelajaran>  $daySlots
+     * @return SupportCollection<int, array{
+     *     primary: JadwalPelajaran,
+     *     slots: list<JadwalPelajaran>,
+     *     jamSlots: list<JamPelajaran>,
+     *     span: int,
+     *     rentangWaktu: string,
+     *     jamRangeLabel: string,
+     *     isMerged: bool
+     * }>
+     */
+    public static function mergeConsecutiveAgendaSlots(iterable $daySlots, bool $includeClass = false): SupportCollection
+    {
+        $sortedSlots = (new SupportCollection($daySlots))
+            ->filter(static fn (mixed $slot): bool => $slot instanceof JadwalPelajaran)
+            ->sortBy(static function (JadwalPelajaran $slot): array {
+                $jam = $slot->relationLoaded('jamPelajaran') ? $slot->jamPelajaran : null;
+
+                return [
+                    $jam ? (int) $jam->jam_ke : PHP_INT_MAX,
+                    (string) ($jam?->jam_mulai ?? '99:99:99'),
+                    (int) ($slot->id ?? 0),
+                ];
+            })
+            ->values();
+
+        if ($sortedSlots->isEmpty()) {
+            return new SupportCollection;
+        }
+
+        $groups = [];
+        foreach ($sortedSlots as $slot) {
+            $slotJam = $slot->relationLoaded('jamPelajaran') ? $slot->jamPelajaran : null;
+            $lastGroupIndex = count($groups) - 1;
+
+            if ($lastGroupIndex >= 0) {
+                $lastSlots = $groups[$lastGroupIndex]['slots'];
+                $lastSlot = $lastSlots[count($lastSlots) - 1];
+                $lastJam = $lastSlot->relationLoaded('jamPelajaran') ? $lastSlot->jamPelajaran : null;
+
+                if (
+                    $lastJam instanceof JamPelajaran
+                    && $slotJam instanceof JamPelajaran
+                    && self::areJamSlotsConsecutive($lastJam, $slotJam)
+                    && self::areScheduleSlotsEquivalent($lastSlot, $slot, $includeClass)
+                ) {
+                    $groups[$lastGroupIndex]['slots'][] = $slot;
+                    $groups[$lastGroupIndex]['jamSlots'][] = $slotJam;
+                    $span = count($groups[$lastGroupIndex]['slots']);
+                    $groups[$lastGroupIndex]['span'] = $span;
+                    $groups[$lastGroupIndex]['rentangWaktu'] = self::formatMergedTimeRange(
+                        $groups[$lastGroupIndex]['jamSlots'][0],
+                        $slotJam
+                    );
+                    $groups[$lastGroupIndex]['jamRangeLabel'] = self::formatJamRangeLabel($groups[$lastGroupIndex]['jamSlots']);
+                    $groups[$lastGroupIndex]['isMerged'] = $span > 1;
+
+                    continue;
+                }
+            }
+
+            $jamList = $slotJam instanceof JamPelajaran ? [$slotJam] : [];
+            $groups[] = [
+                'primary' => $slot,
+                'slots' => [$slot],
+                'jamSlots' => $jamList,
+                'span' => 1,
+                'rentangWaktu' => $slotJam?->rentang_waktu ?? '-',
+                'jamRangeLabel' => self::formatJamRangeLabel($jamList),
+                'isMerged' => false,
+            ];
+        }
+
+        return new SupportCollection($groups);
+    }
+
+    public static function areJamSlotsConsecutive(?JamPelajaran $prev, ?JamPelajaran $next): bool
+    {
+        if (! $prev instanceof JamPelajaran || ! $next instanceof JamPelajaran) {
+            return false;
+        }
+
+        if ((int) $next->jam_ke !== (int) $prev->jam_ke + 1) {
+            return false;
+        }
+
+        $prevUnit = strtoupper(trim((string) ($prev->unit ?? '')));
+        $nextUnit = strtoupper(trim((string) ($next->unit ?? '')));
+        if ($prevUnit !== '' && $nextUnit !== '' && $prevUnit !== $nextUnit) {
+            return false;
+        }
+
+        $prevEnd = JamPelajaran::formatTimeShort($prev->jam_selesai);
+        $nextStart = JamPelajaran::formatTimeShort($next->jam_mulai);
+        if ($prevEnd !== '-' && $nextStart !== '-' && $prevEnd !== $nextStart) {
+            return false;
+        }
+
+        return true;
+    }
+
+    public static function areScheduleSlotsEquivalent(
+        JadwalPelajaran $first,
+        JadwalPelajaran $second,
+        bool $includeClass = false
+    ): bool {
+        if ((int) ($first->hari ?? 0) !== (int) ($second->hari ?? 0)) {
+            return false;
+        }
+
+        if ($includeClass && (int) ($first->akademik_master_kelas_id ?? 0) !== (int) ($second->akademik_master_kelas_id ?? 0)) {
+            return false;
+        }
+
+        if ((bool) $first->status !== (bool) $second->status) {
+            return false;
+        }
+
+        if ((int) ($first->akademik_pelajaran_mata_pelajaran_id ?? 0) !== (int) ($second->akademik_pelajaran_mata_pelajaran_id ?? 0)) {
+            return false;
+        }
+
+        if (trim((string) ($first->karyawan_nipy ?? '')) !== trim((string) ($second->karyawan_nipy ?? ''))) {
+            return false;
+        }
+
+        if (mb_strtolower(trim((string) ($first->ruang ?? ''))) !== mb_strtolower(trim((string) ($second->ruang ?? '')))) {
+            return false;
+        }
+
+        return mb_strtolower(trim((string) ($first->keterangan ?? ''))) === mb_strtolower(trim((string) ($second->keterangan ?? '')));
+    }
+
+    public static function formatMergedTimeRange(?JamPelajaran $start, ?JamPelajaran $end): string
+    {
+        if (! $start instanceof JamPelajaran) {
+            return '-';
+        }
+
+        if (! $end instanceof JamPelajaran || $start === $end) {
+            return $start->rentang_waktu;
+        }
+
+        $mulai = JamPelajaran::formatTimeShort($start->jam_mulai);
+        $selesai = JamPelajaran::formatTimeShort($end->jam_selesai);
+
+        if ($mulai === '-' && $selesai === '-') {
+            return '-';
+        }
+
+        return "{$mulai} - {$selesai}";
+    }
+
+    /**
+     * @param  list<JamPelajaran>  $jamSlots
+     */
+    public static function formatJamRangeLabel(array $jamSlots): string
+    {
+        if ($jamSlots === []) {
+            return 'Jam ke--';
+        }
+
+        if (count($jamSlots) === 1) {
+            return 'Jam ke-'.($jamSlots[0]->jam_ke ?? '-');
+        }
+
+        $first = $jamSlots[0]->jam_ke ?? '-';
+        $last = $jamSlots[count($jamSlots) - 1]->jam_ke ?? '-';
+
+        return "Jam ke-{$first}–{$last}";
+    }
+
+    /**
+     * @return list<JadwalPelajaran>
+     */
+    private static function normalizeCellSlots(mixed $entry): array
+    {
+        if ($entry instanceof JadwalPelajaran) {
+            return [$entry];
+        }
+
+        if (! is_array($entry)) {
+            return [];
+        }
+
+        return array_values(array_filter(
+            $entry,
+            static fn (mixed $item): bool => $item instanceof JadwalPelajaran
+        ));
     }
 
     /**
