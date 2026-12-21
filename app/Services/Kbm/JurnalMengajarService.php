@@ -5,6 +5,7 @@ namespace App\Services\Kbm;
 use App\Models\Admin\DataMaster\AnggotaKelas;
 use App\Models\Admin\DataMaster\Karyawan;
 use App\Models\Admin\DataMaster\Kelas;
+use App\Models\Admin\DataMaster\Sekolah;
 use App\Models\Admin\DataMaster\TahunAjaran;
 use App\Models\Admin\Kbm\JurnalMengajar;
 use App\Models\Admin\Kbm\JurnalMengajarPresensi;
@@ -31,6 +32,16 @@ class JurnalMengajarService
     public const string PORTAL_WALI_KELAS = 'wali_kelas';
 
     public const string PORTAL_GURU_MAPEL = 'guru_mapel';
+
+    public const string TAB_AKTIVITAS = 'aktivitas';
+
+    public const string TAB_REKAP = 'rekap';
+
+    public const string PERIODE_HARIAN = 'harian';
+
+    public const string PERIODE_BULANAN = 'bulanan';
+
+    public const string PERIODE_SEMESTER = 'semester';
 
     /**
      * Status presensi harian yang otomatis berarti siswa tidak mengikuti KBM di hari tersebut.
@@ -79,18 +90,37 @@ class JurnalMengajarService
     }
 
     /**
-     * Memuat seluruh data halaman utama Jurnal Mengajar KBM SD untuk Admin, Wali Kelas, maupun Guru Mapel.
+     * Memuat seluruh data halaman utama Jurnal Mengajar KBM SD (Tab Aktivitas Harian & Tab Rekap Semester).
      *
      * @param  array<string, mixed>  $filters
      * @return array<string, mixed>
      */
-    public function getIndexData(User $user, string $portalMode, array $filters = []): array
+    public function getIndexData(User $user, string $portalMode, array $filters = [], bool $forceRekap = false): array
     {
         $context = $this->resolvePortalContext($user, $portalMode, $filters);
+        $rawTab = strtolower(trim((string) ($filters['tab'] ?? self::TAB_AKTIVITAS)));
+        $activeTab = $forceRekap
+            ? self::TAB_REKAP
+            : (in_array($rawTab, [self::TAB_AKTIVITAS, self::TAB_REKAP], true) ? $rawTab : self::TAB_AKTIVITAS);
+
         $selectedDate = $this->resolveFilterDate($filters['tanggal'] ?? null);
         $selectedDateString = $selectedDate->toDateString();
         $dateFilterActive = trim((string) ($filters['tanggal'] ?? '')) !== '';
         $bulanFilter = $this->resolveFilterMonth($filters['bulan'] ?? null);
+
+        $rawPeriodeMode = strtolower(trim((string) ($filters['periode_mode'] ?? '')));
+        $periodeMode = match (true) {
+            in_array($rawPeriodeMode, [self::PERIODE_HARIAN, self::PERIODE_BULANAN, self::PERIODE_SEMESTER], true) => $rawPeriodeMode,
+            $bulanFilter !== null => self::PERIODE_BULANAN,
+            $dateFilterActive && $activeTab !== self::TAB_REKAP => self::PERIODE_HARIAN,
+            default => self::PERIODE_SEMESTER,
+        };
+
+        $monthOptions = $this->buildAcademicMonthOptions($context['selectedTahunAjaran'] ?? null);
+        if ($periodeMode === self::PERIODE_BULANAN && ($bulanFilter === null || $bulanFilter === '') && $monthOptions !== []) {
+            $bulanFilter = array_key_first($monthOptions);
+        }
+
         $statusKbm = trim((string) ($filters['status_kbm'] ?? ''));
         $pengajarFilter = trim((string) ($filters['pengajar_nipy'] ?? ''));
         $hanyaTerlambat = filter_var($filters['hanya_terlambat'] ?? false, FILTER_VALIDATE_BOOLEAN);
@@ -100,14 +130,20 @@ class JurnalMengajarService
             ...$context,
             'portalMode' => $portalMode,
             'routePrefix' => $this->routePrefixForPortal($portalMode),
+            'activeTab' => $activeTab,
+            'periodeMode' => $periodeMode,
+            'periodLabel' => $this->resolvePeriodLabel($periodeMode, $selectedDate, $bulanFilter, $monthOptions, $context['selectedTahunAjaran'] ?? null),
+            'monthOptions' => $monthOptions,
             'selectedDate' => $selectedDate,
             'selectedDateString' => $selectedDateString,
             'isToday' => $selectedDate->isToday(),
             'dateFilterActive' => $dateFilterActive,
             'filters' => [
+                'tab' => $activeTab,
+                'periode_mode' => $periodeMode,
                 'tahun_ajaran_id' => $context['selectedTahunAjaran'] ? (string) $context['selectedTahunAjaran']->id : '',
                 'kelas_id' => $context['selectedKelas'] ? (string) $context['selectedKelas']->id : '',
-                'tanggal' => $dateFilterActive ? $selectedDateString : $selectedDateString,
+                'tanggal' => $selectedDateString,
                 'bulan' => $bulanFilter ?? '',
                 'status_kbm' => $statusKbm,
                 'pengajar_nipy' => $pengajarFilter,
@@ -118,6 +154,7 @@ class JurnalMengajarService
             'agendaBlocks' => new SupportCollection,
             'jurnalList' => new EloquentCollection,
             'summary' => $this->emptySummary(),
+            'rekapSemester' => $this->emptySemesterRekap(),
             'guruOptions' => new EloquentCollection,
             'unfilledSdClassesCount' => 0,
         ];
@@ -133,17 +170,12 @@ class JurnalMengajarService
         /** @var ?Kelas $selectedKelas */
         $selectedKelas = $context['selectedKelas'];
 
-        // 1. Bangun blok jadwal gabungan untuk tanggal terpilih (hanya hari efektif Senin–Jumat)
-        $agendaBlocks = $this->buildScheduleBlocksForDate(
-            $user,
-            $portalMode,
-            $selectedTa,
-            $selectedDate,
-            $scopedClasses,
-            $selectedKelas
-        );
+        // 1. Bangun blok jadwal gabungan untuk tanggal terpilih (hanya saat tab aktivitas & hari Senin–Jumat)
+        $agendaBlocks = $activeTab === self::TAB_AKTIVITAS
+            ? $this->buildScheduleBlocksForDate($user, $portalMode, $selectedTa, $selectedDate, $scopedClasses, $selectedKelas)
+            : new SupportCollection;
 
-        // 2. Query riwayat jurnal KBM sesuai cakupan portal & filter aktif (zero N+1)
+        // 2. Query riwayat jurnal KBM sesuai cakupan portal & periode/filter aktif (zero N+1)
         $query = JurnalMengajar::query()
             ->withMasterRelations()
             ->forUnitSd()
@@ -151,17 +183,15 @@ class JurnalMengajarService
 
         $this->applyPortalScopeToQuery($query, $user, $portalMode, $scopedClasses, $selectedKelas);
 
-        if ($dateFilterActive) {
+        if ($periodeMode === self::PERIODE_HARIAN) {
             $query->whereDate('tanggal', $selectedDateString);
-        } elseif ($bulanFilter !== null) {
+        } elseif ($periodeMode === self::PERIODE_BULANAN && $bulanFilter !== null) {
             $monthStart = Carbon::createFromFormat('Y-m', $bulanFilter)->startOfMonth()->toDateString();
             $monthEnd = Carbon::createFromFormat('Y-m', $bulanFilter)->endOfMonth()->toDateString();
             $query->whereBetween('tanggal', [$monthStart, $monthEnd]);
         }
 
-        if ($selectedKelas !== null && $portalMode === self::PORTAL_ADMIN) {
-            $query->where('akademik_master_kelas_id', $selectedKelas->id);
-        } elseif ($selectedKelas !== null && $portalMode === self::PORTAL_GURU_MAPEL) {
+        if ($selectedKelas !== null && in_array($portalMode, [self::PORTAL_ADMIN, self::PORTAL_GURU_MAPEL], true)) {
             $query->where('akademik_master_kelas_id', $selectedKelas->id);
         }
 
@@ -215,6 +245,19 @@ class JurnalMengajarService
             $unfilledSdClassesCount = max(0, $scopedClasses->count() - count($filledClassIds));
         }
 
+        // 4. Hitung Rekap Semester on-demand (hanya saat tab Rekap aktif atau saat Export)
+        $rekapSemester = $activeTab === self::TAB_REKAP
+            ? $this->buildSemesterRekapData(
+                $jurnalList,
+                $selectedTa,
+                $scopedClasses,
+                $selectedKelas,
+                $portalMode,
+                $user,
+                $basePayload['filters']
+            )
+            : $this->emptySemesterRekap();
+
         $guruOptions = $portalMode === self::PORTAL_ADMIN
             ? $this->getSdTeacherOptions()
             : new EloquentCollection;
@@ -224,8 +267,341 @@ class JurnalMengajarService
             'agendaBlocks' => $agendaBlocks,
             'jurnalList' => $jurnalList,
             'summary' => $this->buildSummary($jurnalList, $agendaBlocks, $unfilledSdClassesCount),
+            'rekapSemester' => $rekapSemester,
             'guruOptions' => $guruOptions,
             'unfilledSdClassesCount' => $unfilledSdClassesCount,
+        ];
+    }
+
+    /**
+     * Mempersiapkan payload lengkap untuk Export Excel (.xlsx) dan PDF Rekap Semester Jurnal KBM.
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array<string, mixed>
+     */
+    public function getRekapExportData(User $user, string $portalMode, array $filters = []): array
+    {
+        $payload = $this->getIndexData($user, $portalMode, $filters, forceRekap: true);
+
+        $selectedKelas = $payload['selectedKelas'] ?? null;
+        /** @var EloquentCollection<int, Kelas> $kelasOptions */
+        $kelasOptions = $payload['kelasOptions'] ?? new EloquentCollection;
+
+        $sekolahId = $selectedKelas?->akademik_master_sekolah_id
+            ?? $kelasOptions->first()?->akademik_master_sekolah_id;
+
+        $sekolah = null;
+        if ($sekolahId !== null && (int) $sekolahId > 0) {
+            $sekolah = Sekolah::query()
+                ->select(['id', 'nama_yayasan', 'nama_sekolah', 'kode_unit', 'jenjang_kelas', 'alamat_lengkap', 'telepon', 'email', 'website'])
+                ->find((int) $sekolahId);
+        } else {
+            $sekolah = Sekolah::query()
+                ->select(['id', 'nama_yayasan', 'nama_sekolah', 'kode_unit', 'jenjang_kelas', 'alamat_lengkap', 'telepon', 'email', 'website'])
+                ->whereRaw('UPPER(jenjang_kelas) = ?', [JurnalMengajar::TARGET_UNIT])
+                ->first();
+        }
+
+        return [
+            ...$payload,
+            'sekolah' => $sekolah,
+            'kelas' => $selectedKelas,
+            'logoDataUri' => $this->resolveLogoDataUri(),
+            'printedAt' => Carbon::now()->locale('id')->translatedFormat('d F Y H:i'),
+            'printedBy' => $user->name,
+        ];
+    }
+
+    /**
+     * Mengagregasi data Rekap Semester (Rekap Guru, Progres TP vs Master TP, dan Kejadian Siswa) tanpa N+1.
+     *
+     * @param  EloquentCollection<int, JurnalMengajar>  $jurnalList
+     * @param  EloquentCollection<int, TujuanPembelajaran>  $masterTps
+     * @param  array<int, array{kelas: Kelas, mapel: MataPelajaran}>  $scheduledPairs
+     * @return array{
+     *     teacherRows: SupportCollection<int, array<string, mixed>>,
+     *     mapelTpRows: SupportCollection<int, array<string, mixed>>,
+     *     studentEventRows: SupportCollection<int, array<string, mixed>>,
+     *     totals: array<string, int|float|null>
+     * }
+     */
+    public static function aggregateSemesterRekap(
+        EloquentCollection $jurnalList,
+        EloquentCollection $masterTps,
+        array $scheduledPairs = []
+    ): array {
+        // 1. Index Master TP per "tingkatan_kelas:mapel_id"
+        $masterTpByGroup = [];
+        foreach ($masterTps as $tp) {
+            $key = trim((string) $tp->tingkatan_kelas).':'.(int) $tp->akademik_pelajaran_mata_pelajaran_id;
+            $masterTpByGroup[$key][] = $tp;
+        }
+
+        $teacherMap = [];
+        $mapelGroupMap = [];
+        $studentMap = [];
+        $totalJpAll = 0;
+
+        // Seed pasangan kelas-mapel yang terjadwal di semester aktif agar mapel dengan 0 jurnal tetap terpantau progres TP-nya
+        foreach ($scheduledPairs as $pair) {
+            $pKelas = $pair['kelas'];
+            $pMapel = $pair['mapel'];
+            $pairKey = (int) $pKelas->id.':mapel:'.(int) $pMapel->id;
+
+            if (! isset($mapelGroupMap[$pairKey])) {
+                $mapelGroupMap[$pairKey] = [
+                    'kelas_id' => (int) $pKelas->id,
+                    'kelas_nama' => (string) $pKelas->nama_kelas,
+                    'tingkatan_kelas' => (string) $pKelas->tingkatan_kelas,
+                    'mapel_id' => (int) $pMapel->id,
+                    'mapel_singkatan' => (string) ($pMapel->singkatan ?: '-'),
+                    'mapel_nama' => (string) $pMapel->nama_mata_pelajaran,
+                    'is_non_mapel' => false,
+                    'total_pertemuan' => 0,
+                    'total_jp' => 0,
+                    'covered_tp_ids' => [],
+                ];
+            }
+        }
+
+        foreach ($jurnalList as $jurnal) {
+            $jp = max(1, (int) ($jurnal->jumlah_jp ?? 1));
+            $totalJpAll += $jp;
+
+            $kelas = $jurnal->relationLoaded('kelas') ? $jurnal->kelas : null;
+            $kelasNama = (string) ($kelas?->nama_kelas ?? '-');
+            $tingkat = (string) ($kelas?->tingkatan_kelas ?? '');
+
+            // A. Rekap per Pengajar & Keterlambatan Guru
+            $pengajarNipy = trim((string) ($jurnal->pengajar_nipy ?? ''));
+            $pengajarKey = $pengajarNipy !== '' ? $pengajarNipy : '__unknown__';
+            $pengajarModel = $jurnal->relationLoaded('pengajar') ? $jurnal->pengajar : null;
+            $pengajarNama = $pengajarModel?->nama_gelar ?: ($pengajarNipy !== '' ? $pengajarNipy : 'Guru Belum Tercatat');
+
+            if (! isset($teacherMap[$pengajarKey])) {
+                $teacherMap[$pengajarKey] = [
+                    'nipy' => $pengajarNipy !== '' ? $pengajarNipy : '-',
+                    'nama_guru' => $pengajarNama,
+                    'total_sesi' => 0,
+                    'total_jp' => 0,
+                    'terlaksana' => 0,
+                    'inval' => 0,
+                    'tugas_mandiri' => 0,
+                    'dibatalkan' => 0,
+                    'tepat_waktu' => 0,
+                    'terlambat_count' => 0,
+                    'total_telat_menit' => 0,
+                    'kelas_set' => [],
+                    'keterangan_telat_list' => [],
+                ];
+            }
+
+            $teacherMap[$pengajarKey]['total_sesi']++;
+            $teacherMap[$pengajarKey]['total_jp'] += $jp;
+            if ($kelasNama !== '-') {
+                $teacherMap[$pengajarKey]['kelas_set'][$kelasNama] = true;
+            }
+
+            match ((string) $jurnal->status_kbm) {
+                JurnalMengajar::STATUS_TERLAKSANA => $teacherMap[$pengajarKey]['terlaksana']++,
+                JurnalMengajar::STATUS_INVAL => $teacherMap[$pengajarKey]['inval']++,
+                JurnalMengajar::STATUS_TUGAS_MANDIRI => $teacherMap[$pengajarKey]['tugas_mandiri']++,
+                JurnalMengajar::STATUS_DIBATALKAN => $teacherMap[$pengajarKey]['dibatalkan']++,
+                default => null,
+            };
+
+            if ($jurnal->is_guru_terlambat) {
+                $menitTelat = max(0, (int) $jurnal->keterlambatan_guru_menit);
+                $teacherMap[$pengajarKey]['terlambat_count']++;
+                $teacherMap[$pengajarKey]['total_telat_menit'] += $menitTelat;
+                $ketTelat = trim((string) ($jurnal->keterangan_keterlambatan_guru ?? ''));
+                $tglShort = $jurnal->tanggal instanceof Carbon ? $jurnal->tanggal->copy()->locale('id')->translatedFormat('d M') : '-';
+                $detailLine = "{$tglShort} ({$kelasNama}, {$menitTelat}m)".($ketTelat !== '' ? ": {$ketTelat}" : '');
+                $teacherMap[$pengajarKey]['keterangan_telat_list'][] = $detailLine;
+            } else {
+                $teacherMap[$pengajarKey]['tepat_waktu']++;
+            }
+
+            // B. Rekap Progres Mapel & TP
+            $mapelId = $jurnal->akademik_pelajaran_mata_pelajaran_id;
+            $mapelModel = $jurnal->relationLoaded('mataPelajaran') ? $jurnal->mataPelajaran : null;
+            $isNonMapel = $mapelId === null;
+            $nonMapelSlug = mb_strtolower(trim((string) ($jurnal->kegiatan_label ?? 'Non-Mapel')));
+            $mapKey = $isNonMapel
+                ? (int) $jurnal->akademik_master_kelas_id.':nonmapel:'.$nonMapelSlug
+                : (int) $jurnal->akademik_master_kelas_id.':mapel:'.(int) $mapelId;
+
+            if (! isset($mapelGroupMap[$mapKey])) {
+                $mapelGroupMap[$mapKey] = [
+                    'kelas_id' => (int) $jurnal->akademik_master_kelas_id,
+                    'kelas_nama' => $kelasNama,
+                    'tingkatan_kelas' => $tingkat,
+                    'mapel_id' => $mapelId ? (int) $mapelId : null,
+                    'mapel_singkatan' => $isNonMapel ? 'Non-Mapel' : (string) ($mapelModel?->singkatan ?: '-'),
+                    'mapel_nama' => $isNonMapel ? $jurnal->judul_tampil : (string) ($mapelModel?->nama_mata_pelajaran ?? $jurnal->judul_tampil),
+                    'is_non_mapel' => $isNonMapel,
+                    'total_pertemuan' => 0,
+                    'total_jp' => 0,
+                    'covered_tp_ids' => [],
+                ];
+            }
+
+            $mapelGroupMap[$mapKey]['total_pertemuan']++;
+            $mapelGroupMap[$mapKey]['total_jp'] += $jp;
+
+            if (! $isNonMapel && $jurnal->relationLoaded('tujuanPembelajaran')) {
+                foreach ($jurnal->tujuanPembelajaran as $tp) {
+                    $mapelGroupMap[$mapKey]['covered_tp_ids'][(int) $tp->id] = (string) $tp->kode_tp;
+                }
+            }
+
+            // C. Rekap Kejadian Siswa Saat KBM
+            if ($jurnal->relationLoaded('presensiSesi')) {
+                foreach ($jurnal->presensiSesi as $ps) {
+                    $anggotaId = (int) $ps->anggota_kelas_id;
+                    $anggota = $ps->relationLoaded('anggotaKelas') ? $ps->anggotaKelas : null;
+                    $siswa = ($anggota && $anggota->relationLoaded('siswa')) ? $anggota->siswa : null;
+
+                    if (! isset($studentMap[$anggotaId])) {
+                        $studentMap[$anggotaId] = [
+                            'anggota_kelas_id' => $anggotaId,
+                            'nis' => (string) ($anggota?->siswa_nis ?? '-'),
+                            'nama_lengkap' => (string) ($siswa?->nama_lengkap ?? 'Siswa #'.$anggotaId),
+                            'kelas_nama' => $kelasNama,
+                            'sakit_sesi' => 0,
+                            'izin_pulang' => 0,
+                            'izin_kegiatan' => 0,
+                            'alpa_sesi' => 0,
+                            'total_kejadian' => 0,
+                            'latest_tanggal' => '',
+                            'latest_sort_key' => '',
+                            'latest_detail' => '',
+                        ];
+                    }
+
+                    match ((string) $ps->status_sesi) {
+                        JurnalMengajarPresensi::STATUS_SAKIT_SESI => $studentMap[$anggotaId]['sakit_sesi']++,
+                        JurnalMengajarPresensi::STATUS_IZIN_PULANG => $studentMap[$anggotaId]['izin_pulang']++,
+                        JurnalMengajarPresensi::STATUS_IZIN_KEGIATAN => $studentMap[$anggotaId]['izin_kegiatan']++,
+                        JurnalMengajarPresensi::STATUS_ALPA_SESI => $studentMap[$anggotaId]['alpa_sesi']++,
+                        default => null,
+                    };
+
+                    $studentMap[$anggotaId]['total_kejadian']++;
+
+                    $tglIso = $jurnal->tanggal instanceof Carbon ? $jurnal->tanggal->toDateString() : '';
+                    $sortKey = $tglIso.'-'.str_pad((string) $jurnal->jam_mulai_ke, 3, '0', STR_PAD_LEFT);
+                    if ($sortKey >= $studentMap[$anggotaId]['latest_sort_key']) {
+                        $studentMap[$anggotaId]['latest_sort_key'] = $sortKey;
+                        $studentMap[$anggotaId]['latest_tanggal'] = $jurnal->tanggal_formatted;
+                        $ket = trim((string) ($ps->keterangan ?? ''));
+                        $studentMap[$anggotaId]['latest_detail'] = $ps->status_sesi_label.' ('.$jurnal->judul_tampil.')'.($ket !== '' ? ": {$ket}" : '');
+                    }
+                }
+            }
+        }
+
+        // Finalisasi Teacher Rows
+        $teacherRows = (new SupportCollection(array_values($teacherMap)))
+            ->map(static function (array $row): array {
+                $kelasList = array_keys($row['kelas_set']);
+                sort($kelasList, SORT_NATURAL | SORT_FLAG_CASE);
+                unset($row['kelas_set']);
+                $row['kelas_list'] = $kelasList;
+
+                return $row;
+            })
+            ->sort(static function (array $a, array $b): int {
+                $jpCmp = $b['total_jp'] <=> $a['total_jp'];
+
+                return $jpCmp !== 0 ? $jpCmp : strnatcasecmp($a['nama_guru'], $b['nama_guru']);
+            })
+            ->values();
+
+        // Finalisasi Mapel + TP Rows
+        $sumMasterTp = 0;
+        $sumCoveredTp = 0;
+
+        $mapelTpRows = (new SupportCollection(array_values($mapelGroupMap)))
+            ->map(static function (array $row) use ($masterTpByGroup, &$sumMasterTp, &$sumCoveredTp): array {
+                if ($row['is_non_mapel'] || $row['mapel_id'] === null) {
+                    $row['master_tp_count'] = 0;
+                    $row['covered_tp_count'] = 0;
+                    $row['progress_tp_pct'] = null;
+                    $row['covered_tp_codes'] = [];
+                    $row['uncovered_tp_codes'] = [];
+                    unset($row['covered_tp_ids']);
+
+                    return $row;
+                }
+
+                $tpGroupKey = $row['tingkatan_kelas'].':'.$row['mapel_id'];
+                /** @var list<TujuanPembelajaran> $masterList */
+                $masterList = $masterTpByGroup[$tpGroupKey] ?? [];
+                $coveredIdsMap = $row['covered_tp_ids'];
+
+                $coveredCodes = [];
+                $uncoveredCodes = [];
+                foreach ($masterList as $masterTp) {
+                    if (isset($coveredIdsMap[(int) $masterTp->id])) {
+                        $coveredCodes[] = (string) $masterTp->kode_tp;
+                    } else {
+                        $uncoveredCodes[] = (string) $masterTp->kode_tp;
+                    }
+                }
+
+                $masterCount = count($masterList);
+                $coveredCount = count($coveredCodes);
+                $sumMasterTp += $masterCount;
+                $sumCoveredTp += $coveredCount;
+
+                $row['master_tp_count'] = $masterCount;
+                $row['covered_tp_count'] = $coveredCount;
+                $row['progress_tp_pct'] = $masterCount > 0 ? round(($coveredCount / $masterCount) * 100, 1) : null;
+                $row['covered_tp_codes'] = $coveredCodes;
+                $row['uncovered_tp_codes'] = $uncoveredCodes;
+                unset($row['covered_tp_ids']);
+
+                return $row;
+            })
+            ->sort(static function (array $a, array $b): int {
+                $kelasCmp = strnatcasecmp($a['kelas_nama'], $b['kelas_nama']);
+                if ($kelasCmp !== 0) {
+                    return $kelasCmp;
+                }
+
+                if ($a['is_non_mapel'] !== $b['is_non_mapel']) {
+                    return $a['is_non_mapel'] ? 1 : -1;
+                }
+
+                return strnatcasecmp($a['mapel_nama'], $b['mapel_nama']);
+            })
+            ->values();
+
+        // Finalisasi Student Event Rows
+        $studentEventRows = (new SupportCollection(array_values($studentMap)))
+            ->sort(static function (array $a, array $b): int {
+                $totCmp = $b['total_kejadian'] <=> $a['total_kejadian'];
+                if ($totCmp !== 0) {
+                    return $totCmp;
+                }
+                $pulangCmp = $b['izin_pulang'] <=> $a['izin_pulang'];
+
+                return $pulangCmp !== 0 ? $pulangCmp : strnatcasecmp($a['nama_lengkap'], $b['nama_lengkap']);
+            })
+            ->values();
+
+        return [
+            'teacherRows' => $teacherRows,
+            'mapelTpRows' => $mapelTpRows,
+            'studentEventRows' => $studentEventRows,
+            'totals' => [
+                'sesi' => $jurnalList->count(),
+                'jp' => $totalJpAll,
+                'master_tp' => $sumMasterTp,
+                'covered_tp' => $sumCoveredTp,
+                'progress_pct' => $sumMasterTp > 0 ? round(($sumCoveredTp / $sumMasterTp) * 100, 1) : null,
+            ],
         ];
     }
 
@@ -1404,6 +1780,172 @@ class JurnalMengajarService
         ];
     }
 
+    /**
+     * @return array{
+     *     teacherRows: SupportCollection<int, array<string, mixed>>,
+     *     mapelTpRows: SupportCollection<int, array<string, mixed>>,
+     *     studentEventRows: SupportCollection<int, array<string, mixed>>,
+     *     totals: array<string, int|float|null>
+     * }
+     */
+    private function emptySemesterRekap(): array
+    {
+        return [
+            'teacherRows' => new SupportCollection,
+            'mapelTpRows' => new SupportCollection,
+            'studentEventRows' => new SupportCollection,
+            'totals' => [
+                'sesi' => 0,
+                'jp' => 0,
+                'master_tp' => 0,
+                'covered_tp' => 0,
+                'progress_pct' => null,
+            ],
+        ];
+    }
+
+    /**
+     * Memuat Master TP SD & pasangan kelas-mapel terjadwal dalam 2 batched query lalu mengagregasi rekap semester.
+     *
+     * @param  EloquentCollection<int, JurnalMengajar>  $jurnalList
+     * @param  EloquentCollection<int, Kelas>  $scopedClasses
+     * @param  array<string, mixed>  $activeFilters
+     * @return array<string, mixed>
+     */
+    private function buildSemesterRekapData(
+        EloquentCollection $jurnalList,
+        TahunAjaran $selectedTa,
+        EloquentCollection $scopedClasses,
+        ?Kelas $selectedKelas,
+        string $portalMode,
+        User $user,
+        array $activeFilters
+    ): array {
+        $targetClasses = $selectedKelas instanceof Kelas
+            ? new EloquentCollection([$selectedKelas])
+            : $scopedClasses;
+
+        $kelasIds = $targetClasses->pluck('id')->map(static fn ($id): int => (int) $id)->values()->all();
+        $tingkatans = $targetClasses->pluck('tingkatan_kelas')
+            ->merge($jurnalList->map(static fn (JurnalMengajar $j): string => (string) ($j->kelas?->tingkatan_kelas ?? '')))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        $masterTps = $tingkatans !== []
+            ? TujuanPembelajaran::query()
+                ->select(['id', 'akademik_pelajaran_mata_pelajaran_id', 'tingkatan_kelas', 'kode_tp', 'urutan'])
+                ->where('akademik_master_tahun_ajaran_id', $selectedTa->id)
+                ->whereIn('tingkatan_kelas', $tingkatans)
+                ->where('status', true)
+                ->orderBy('tingkatan_kelas')
+                ->orderBy('urutan')
+                ->orderBy('kode_tp')
+                ->get()
+            : new EloquentCollection;
+
+        // Bila tidak sedang difilter khusus status/keterlambatan/pencarian, muat pasangan kelas-mapel aktif dari JadwalPelajaran
+        $scheduledPairs = [];
+        $hasNarrowingFilter = ($activeFilters['status_kbm'] ?? '') !== ''
+            || ($activeFilters['hanya_terlambat'] ?? '') === '1'
+            || ($activeFilters['search'] ?? '') !== ''
+            || ($activeFilters['pengajar_nipy'] ?? '') !== '';
+
+        if (! $hasNarrowingFilter && $kelasIds !== []) {
+            $userNipy = trim((string) ($user->no_induk ?? ''));
+            $scheduledRows = JadwalPelajaran::query()
+                ->select(['akademik_master_kelas_id', 'akademik_pelajaran_mata_pelajaran_id'])
+                ->with([
+                    'kelas:id,nama_kelas,tingkatan_kelas',
+                    'mataPelajaran:id,singkatan,nama_mata_pelajaran',
+                ])
+                ->where('akademik_master_tahun_ajaran_id', $selectedTa->id)
+                ->whereIn('akademik_master_kelas_id', $kelasIds)
+                ->whereNotNull('akademik_pelajaran_mata_pelajaran_id')
+                ->where('status', true)
+                ->when(
+                    $portalMode === self::PORTAL_GURU_MAPEL && $userNipy !== '',
+                    static fn (Builder $q) => $q->where('karyawan_nipy', $userNipy)
+                )
+                ->groupBy('akademik_master_kelas_id', 'akademik_pelajaran_mata_pelajaran_id')
+                ->get();
+
+            foreach ($scheduledRows as $sr) {
+                if ($sr->kelas instanceof Kelas && $sr->mataPelajaran instanceof MataPelajaran) {
+                    $scheduledPairs[] = [
+                        'kelas' => $sr->kelas,
+                        'mapel' => $sr->mataPelajaran,
+                    ];
+                }
+            }
+        }
+
+        return self::aggregateSemesterRekap($jurnalList, $masterTps, $scheduledPairs);
+    }
+
+    /**
+     * Menyusun opsi bulan dalam semester aktif berdasarkan `TahunAjaran::academicMonthKeys()`.
+     *
+     * @return array<string, string>
+     */
+    private function buildAcademicMonthOptions(?TahunAjaran $ta): array
+    {
+        $monthKeys = $ta instanceof TahunAjaran ? $ta->academicMonthKeys() : [];
+        if ($monthKeys === []) {
+            $monthKeys = [Carbon::now()->format('Y-m')];
+        }
+
+        $options = [];
+        foreach ($monthKeys as $ym) {
+            try {
+                $options[$ym] = Carbon::createFromFormat('Y-m', $ym)->locale('id')->translatedFormat('F Y');
+            } catch (\Throwable) {
+                $options[$ym] = $ym;
+            }
+        }
+
+        return $options;
+    }
+
+    /**
+     * @param  array<string, string>  $monthOptions
+     */
+    private function resolvePeriodLabel(
+        string $periodeMode,
+        Carbon $selectedDate,
+        ?string $bulanFilter,
+        array $monthOptions,
+        ?TahunAjaran $ta
+    ): string {
+        if ($periodeMode === self::PERIODE_HARIAN) {
+            return 'Harian — '.$selectedDate->copy()->locale('id')->translatedFormat('d F Y');
+        }
+
+        if ($periodeMode === self::PERIODE_BULANAN && $bulanFilter !== null) {
+            return 'Bulan '.($monthOptions[$bulanFilter] ?? $bulanFilter);
+        }
+
+        return $ta instanceof TahunAjaran
+            ? '1 Semester Penuh — '.$ta->full_label
+            : '1 Semester Penuh';
+    }
+
+    private function resolveLogoDataUri(): ?string
+    {
+        $path = public_path('storage/logo/samping.png');
+        if (! is_file($path) || ! is_readable($path)) {
+            return null;
+        }
+
+        $binary = @file_get_contents($path);
+        if ($binary === false || $binary === '') {
+            return null;
+        }
+
+        return 'data:image/png;base64,'.base64_encode($binary);
+    }
+
     private function routePrefixForPortal(string $portalMode): string
     {
         return match ($portalMode) {
@@ -1453,4 +1995,3 @@ class JurnalMengajarService
         return $trimmed === '' ? null : $trimmed;
     }
 }
-

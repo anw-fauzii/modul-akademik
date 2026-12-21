@@ -99,6 +99,10 @@ Route::middleware(['auth', 'sso.check', 'nocache', 'sqid.decode'])->group(functi
         ->name('wali-kelas.anggota-kelas.show');
     Route::get('/wali-kelas/jadwal-pelajaran', [WaliKelasJadwalPelajaranController::class, 'index'])
         ->name('wali-kelas.jadwal-pelajaran.index');
+    Route::get('/wali-kelas/jurnal-mengajar/export-excel', [WaliKelasJurnalMengajarController::class, 'exportExcel'])
+        ->name('wali-kelas.jurnal-mengajar.export-excel');
+    Route::get('/wali-kelas/jurnal-mengajar/export-pdf', [WaliKelasJurnalMengajarController::class, 'exportPdf'])
+        ->name('wali-kelas.jurnal-mengajar.export-pdf');
     Route::resource('/wali-kelas/jurnal-mengajar', WaliKelasJurnalMengajarController::class)
         ->names('wali-kelas.jurnal-mengajar')
         ->parameters(['jurnal-mengajar' => 'jurnal_mengajar']);
@@ -206,6 +210,10 @@ Route::middleware(['auth', 'sso.check', 'nocache', 'sqid.decode'])->group(functi
         ->name('guru-mapel.dashboard');
     Route::get('/guru-mapel/jadwal-pelajaran', [GuruMapelJadwalPelajaranController::class, 'index'])
         ->name('guru-mapel.jadwal-pelajaran.index');
+    Route::get('/guru-mapel/jurnal-mengajar/export-excel', [GuruMapelJurnalMengajarController::class, 'exportExcel'])
+        ->name('guru-mapel.jurnal-mengajar.export-excel');
+    Route::get('/guru-mapel/jurnal-mengajar/export-pdf', [GuruMapelJurnalMengajarController::class, 'exportPdf'])
+        ->name('guru-mapel.jurnal-mengajar.export-pdf');
     Route::resource('/guru-mapel/jurnal-mengajar', GuruMapelJurnalMengajarController::class)
         ->names('guru-mapel.jurnal-mengajar')
         ->parameters(['jurnal-mengajar' => 'jurnal_mengajar']);
@@ -420,6 +428,10 @@ Route::middleware(['auth', 'sso.check', 'nocache', 'sqid.decode'])->group(functi
         ->parameters(['jadwal-pelajaran' => 'jadwal_pelajaran']);
 
     // Jurnal Mengajar KBM (SD)
+    Route::get('/kbm/jurnal-mengajar/export-excel', [AdminJurnalMengajarController::class, 'exportExcel'])
+        ->name('jurnal-mengajar.export-excel');
+    Route::get('/kbm/jurnal-mengajar/export-pdf', [AdminJurnalMengajarController::class, 'exportPdf'])
+        ->name('jurnal-mengajar.export-pdf');
     Route::resource('/kbm/jurnal-mengajar', AdminJurnalMengajarController::class)
         ->parameters(['jurnal-mengajar' => 'jurnal_mengajar']);
 

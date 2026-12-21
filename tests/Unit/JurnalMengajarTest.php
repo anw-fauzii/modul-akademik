@@ -2,11 +2,13 @@
 
 namespace Tests\Unit;
 
+use App\Exports\Admin\Kbm\JurnalRekapExport;
 use App\Http\Middleware\DecodeSqidParameters;
 use App\Http\Requests\Kbm\JurnalMengajarRequest;
 use App\Models\Admin\DataMaster\AnggotaKelas;
 use App\Models\Admin\DataMaster\Karyawan;
 use App\Models\Admin\DataMaster\Kelas;
+use App\Models\Admin\DataMaster\Sekolah;
 use App\Models\Admin\DataMaster\Siswa;
 use App\Models\Admin\DataMaster\TahunAjaran;
 use App\Models\Admin\Kbm\JurnalMengajar;
@@ -110,7 +112,7 @@ class JurnalMengajarTest extends TestCase
         $routes = collect(Route::getRoutes()->getRoutesByName());
 
         foreach (['jurnal-mengajar', 'wali-kelas.jurnal-mengajar', 'guru-mapel.jurnal-mengajar'] as $prefix) {
-            foreach (['index', 'create', 'store', 'show', 'edit', 'update', 'destroy'] as $action) {
+            foreach (['index', 'create', 'store', 'show', 'edit', 'update', 'destroy', 'export-excel', 'export-pdf'] as $action) {
                 $this->assertTrue($routes->has("{$prefix}.{$action}"), "Route {$prefix}.{$action} wajib terdaftar.");
             }
         }
@@ -573,5 +575,285 @@ class JurnalMengajarTest extends TestCase
 
         $this->assertStringContainsString(route('wali-kelas.jurnal-mengajar.index'), $waliSidebarHtml);
         $this->assertStringContainsString(route('guru-mapel.jurnal-mengajar.index'), $guruMapelSidebarHtml);
+    }
+
+    public function test_rekap_semester_aggregation_tab_view_pdf_and_excel_export_work_without_lazy_loading(): void
+    {
+        view()->share('errors', new ViewErrorBag);
+
+        $ta = TahunAjaran::make(['nama_tahun_ajaran' => '2026/2027', 'semester' => '1', 'is_active' => true]);
+        $ta->id = 1;
+
+        $sekolah = Sekolah::make([
+            'nama_yayasan' => 'Yayasan Prima Insani',
+            'nama_sekolah' => 'SD Garut Islamic School Prima Insani',
+            'kode_unit' => 'SD',
+            'jenjang_kelas' => 'SD',
+        ]);
+        $sekolah->id = 1;
+
+        $kelas = Kelas::make([
+            'akademik_master_tahun_ajaran_id' => 1,
+            'akademik_master_sekolah_id' => 1,
+            'karyawan_nipy' => 'NIPY-WALI-1',
+            'tingkatan_kelas' => '5',
+            'nama_kelas' => '5 Al-Fatihah',
+            'jenjang_kelas' => 'SD',
+        ]);
+        $kelas->id = 10;
+
+        $pai = MataPelajaran::make(['singkatan' => 'PAI', 'nama_mata_pelajaran' => 'Pendidikan Agama Islam', 'unit' => 'SD', 'status' => true]);
+        $pai->id = 30;
+        $mtk = MataPelajaran::make(['singkatan' => 'MTK', 'nama_mata_pelajaran' => 'Matematika', 'unit' => 'SD', 'status' => true]);
+        $mtk->id = 31;
+
+        $guruMapel = Karyawan::make(['nipy' => 'NIPY-GM-1', 'nama_lengkap' => 'Akbar Al Firdaus', 'gelar' => 'M.Pd.']);
+        $waliKaryawan = Karyawan::make(['nipy' => 'NIPY-WALI-1', 'nama_lengkap' => 'Sari Wulandari', 'gelar' => 'S.Pd']);
+        $waliUser = $this->makeUserWithRole('2', 'Sari Wulandari', 'wali kelas', 'NIPY-WALI-1');
+        $waliUser->setRelation('karyawan', $waliKaryawan);
+
+        $tp1 = TujuanPembelajaran::make([
+            'akademik_master_tahun_ajaran_id' => 1,
+            'akademik_pelajaran_mata_pelajaran_id' => 30,
+            'tingkatan_kelas' => '5',
+            'kode_tp' => 'PAI.5.1',
+            'tujuan_pembelajaran' => 'Sikap jujur',
+        ]);
+        $tp1->id = 70;
+
+        $tp2 = TujuanPembelajaran::make([
+            'akademik_master_tahun_ajaran_id' => 1,
+            'akademik_pelajaran_mata_pelajaran_id' => 30,
+            'tingkatan_kelas' => '5',
+            'kode_tp' => 'PAI.5.2',
+            'tujuan_pembelajaran' => 'Sikap amanah',
+        ]);
+        $tp2->id = 71;
+
+        $tpMtk1 = TujuanPembelajaran::make([
+            'akademik_master_tahun_ajaran_id' => 1,
+            'akademik_pelajaran_mata_pelajaran_id' => 31,
+            'tingkatan_kelas' => '5',
+            'kode_tp' => 'MTK.5.1',
+            'tujuan_pembelajaran' => 'Operasi pecahan',
+        ]);
+        $tpMtk1->id = 72;
+
+        $siswa1 = Siswa::make(['nis' => '202601', 'nama_lengkap' => 'Ani Kartika', 'jenis_kelamin' => 'P']);
+        $anggota1 = AnggotaKelas::make(['siswa_nis' => '202601', 'akademik_master_kelas_id' => 10]);
+        $anggota1->id = 901;
+        $anggota1->setRelation('siswa', $siswa1);
+
+        $presensiPulang = JurnalMengajarPresensi::make([
+            'jurnal_mengajar_id' => 801,
+            'anggota_kelas_id' => 901,
+            'status_harian_awal' => 'hadir',
+            'status_sesi' => JurnalMengajarPresensi::STATUS_IZIN_PULANG,
+            'keterangan' => 'Dijemput orang tua pkl 09.00',
+        ]);
+        $presensiPulang->id = 1;
+        $presensiPulang->setRelation('anggotaKelas', $anggota1);
+
+        $jurnal1 = JurnalMengajar::make([
+            'akademik_master_tahun_ajaran_id' => 1,
+            'akademik_master_kelas_id' => 10,
+            'akademik_pelajaran_mata_pelajaran_id' => 30,
+            'guru_jadwal_nipy' => 'NIPY-GM-1',
+            'pengajar_nipy' => 'NIPY-GM-1',
+            'tanggal' => '2026-12-21',
+            'hari' => 1,
+            'jam_mulai_ke' => 4,
+            'jam_selesai_ke' => 5,
+            'jam_mulai_waktu' => '08:40:00',
+            'jam_selesai_waktu' => '09:15:00',
+            'jumlah_jp' => 2,
+            'status_kbm' => JurnalMengajar::STATUS_TERLAKSANA,
+            'is_guru_terlambat' => true,
+            'jam_masuk_guru' => '08:49:00',
+            'keterlambatan_guru_menit' => 9,
+            'keterangan_keterlambatan_guru' => 'Koordinasi pembina',
+            'ringkasan_materi' => 'Adab jujur',
+        ]);
+        $jurnal1->id = 801;
+        $jurnal1->setRelation('tahunAjaran', $ta);
+        $jurnal1->setRelation('kelas', $kelas);
+        $jurnal1->setRelation('mataPelajaran', $pai);
+        $jurnal1->setRelation('guruJadwal', $guruMapel);
+        $jurnal1->setRelation('pengajar', $guruMapel);
+        $jurnal1->setRelation('tujuanPembelajaran', new EloquentCollection([$tp1]));
+        $jurnal1->setRelation('presensiSesi', new EloquentCollection([$presensiPulang]));
+
+        $jurnal2 = JurnalMengajar::make([
+            'akademik_master_tahun_ajaran_id' => 1,
+            'akademik_master_kelas_id' => 10,
+            'akademik_pelajaran_mata_pelajaran_id' => 30,
+            'guru_jadwal_nipy' => 'NIPY-GM-1',
+            'pengajar_nipy' => 'NIPY-WALI-1',
+            'tanggal' => '2026-12-22',
+            'hari' => 2,
+            'jam_mulai_ke' => 1,
+            'jam_selesai_ke' => 1,
+            'jam_mulai_waktu' => '07:15:00',
+            'jam_selesai_waktu' => '07:30:00',
+            'jumlah_jp' => 1,
+            'status_kbm' => JurnalMengajar::STATUS_INVAL,
+            'is_guru_terlambat' => false,
+            'ringkasan_materi' => 'Review jujur oleh wali kelas',
+        ]);
+        $jurnal2->id = 802;
+        $jurnal2->setRelation('tahunAjaran', $ta);
+        $jurnal2->setRelation('kelas', $kelas);
+        $jurnal2->setRelation('mataPelajaran', $pai);
+        $jurnal2->setRelation('guruJadwal', $guruMapel);
+        $jurnal2->setRelation('pengajar', $waliKaryawan);
+        $jurnal2->setRelation('tujuanPembelajaran', new EloquentCollection);
+        $jurnal2->setRelation('presensiSesi', new EloquentCollection);
+
+        $jurnalList = new EloquentCollection([$jurnal1, $jurnal2]);
+        $masterTps = new EloquentCollection([$tp1, $tp2, $tpMtk1]);
+        $scheduledPairs = [
+            ['kelas' => $kelas, 'mapel' => $pai],
+            ['kelas' => $kelas, 'mapel' => $mtk],
+        ];
+
+        Model::preventLazyLoading(true);
+        try {
+            $rekap = JurnalMengajarService::aggregateSemesterRekap($jurnalList, $masterTps, $scheduledPairs);
+
+            // 1. Cek agregasi Guru, Mapel & Progres TP, dan Kejadian Siswa
+            $this->assertCount(2, $rekap['teacherRows']);
+            $gmRow = $rekap['teacherRows']->firstWhere('nipy', 'NIPY-GM-1');
+            $this->assertSame(1, $gmRow['total_sesi']);
+            $this->assertSame(2, $gmRow['total_jp']);
+            $this->assertSame(1, $gmRow['terlambat_count']);
+            $this->assertSame(9, $gmRow['total_telat_menit']);
+
+            $waliRow = $rekap['teacherRows']->firstWhere('nipy', 'NIPY-WALI-1');
+            $this->assertSame(1, $waliRow['inval']);
+
+            $paiRow = $rekap['mapelTpRows']->firstWhere('mapel_id', 30);
+            $this->assertSame(2, $paiRow['total_pertemuan']);
+            $this->assertSame(3, $paiRow['total_jp']);
+            $this->assertSame(1, $paiRow['covered_tp_count']);
+            $this->assertSame(2, $paiRow['master_tp_count']);
+            $this->assertSame(50.0, $paiRow['progress_tp_pct']);
+            $this->assertSame(['PAI.5.1'], $paiRow['covered_tp_codes']);
+            $this->assertSame(['PAI.5.2'], $paiRow['uncovered_tp_codes']);
+
+            $mtkRow = $rekap['mapelTpRows']->firstWhere('mapel_id', 31);
+            $this->assertSame(0, $mtkRow['total_pertemuan']);
+            $this->assertSame(0.0, $mtkRow['progress_tp_pct']);
+
+            $this->assertCount(1, $rekap['studentEventRows']);
+            $this->assertSame(1, $rekap['studentEventRows']->first()['izin_pulang']);
+
+            $payload = [
+                'isEligible' => true,
+                'ineligibleReason' => null,
+                'nipy' => 'NIPY-WALI-1',
+                'activeTahunAjaran' => $ta,
+                'tahunAjaranOptions' => new EloquentCollection([$ta]),
+                'selectedTahunAjaran' => $ta,
+                'kelasOptions' => new EloquentCollection([$kelas]),
+                'selectedKelas' => $kelas,
+                'peranDiKelas' => 'Wali Kelas',
+                'portalMode' => JurnalMengajarService::PORTAL_WALI_KELAS,
+                'routePrefix' => 'wali-kelas.jurnal-mengajar',
+                'activeTab' => JurnalMengajarService::TAB_REKAP,
+                'periodeMode' => JurnalMengajarService::PERIODE_SEMESTER,
+                'periodLabel' => '1 Semester Penuh — 2026/2027 (Semester 1)',
+                'monthOptions' => ['2026-07' => 'Juli 2026', '2026-12' => 'Desember 2026'],
+                'selectedDate' => Carbon::create(2026, 12, 22),
+                'selectedDateString' => '2026-12-22',
+                'isToday' => true,
+                'dateFilterActive' => false,
+                'filters' => [
+                    'tab' => 'rekap',
+                    'periode_mode' => 'semester',
+                    'tahun_ajaran_id' => '1',
+                    'kelas_id' => '10',
+                    'tanggal' => '2026-12-22',
+                    'bulan' => '',
+                    'status_kbm' => '',
+                    'pengajar_nipy' => '',
+                    'hanya_terlambat' => '',
+                    'search' => '',
+                ],
+                'statusOptions' => JurnalMengajar::STATUS_OPTIONS,
+                'agendaBlocks' => collect(),
+                'jurnalList' => $jurnalList,
+                'summary' => [
+                    'total_jurnal' => 2,
+                    'terlaksana' => 1,
+                    'inval' => 1,
+                    'tugas_mandiri' => 0,
+                    'guru_terlambat' => 1,
+                    'total_telat_menit' => 9,
+                    'kejadian_siswa' => 1,
+                    'sakit_sesi' => 0,
+                    'izin_pulang' => 1,
+                    'izin_kegiatan' => 0,
+                    'alpa_sesi' => 0,
+                    'agenda_total' => 0,
+                    'agenda_terisi' => 0,
+                    'agenda_belum' => 0,
+                    'kelas_belum_jurnal' => 0,
+                ],
+                'rekapSemester' => $rekap,
+                'guruOptions' => new EloquentCollection([$waliKaryawan, $guruMapel]),
+                'unfilledSdClassesCount' => 0,
+                'sekolah' => $sekolah,
+                'kelas' => $kelas,
+                'logoDataUri' => null,
+                'printedAt' => '22 Desember 2026 06:50',
+                'printedBy' => 'Sari Wulandari',
+            ];
+
+            $scopeMock = $this->createMock(WaliKelasScopeService::class);
+            $scopeMock->method('authorizeKelasIdForUser')->willReturn(['isEligible' => true, 'selectedKelas' => $kelas]);
+            $this->app->instance(WaliKelasScopeService::class, $scopeMock);
+
+            $registrar = app(PermissionRegistrar::class);
+            $permProp = new \ReflectionProperty($registrar, 'permissions');
+            $permProp->setAccessible(true);
+            $permProp->setValue($registrar, new EloquentCollection);
+
+            Auth::shouldUse('web');
+            Auth::setUser($waliUser);
+
+            // 2. Render Tab Rekap Semester view
+            $rekapViewHtml = view('kbm.jurnalMengajar.index', $payload)->render();
+            $this->assertStringContainsString('id="jmRekapPanel"', $rekapViewHtml);
+            $this->assertStringContainsString('Rekap Pelaksanaan &amp; Keterlambatan Guru', $rekapViewHtml);
+            $this->assertStringContainsString('1 / 2 TP (50%)', $rekapViewHtml);
+            $this->assertStringContainsString('PAI.5.1', $rekapViewHtml);
+            $this->assertStringContainsString('PAI.5.2', $rekapViewHtml);
+            $this->assertStringContainsString('MTK.5.1', $rekapViewHtml);
+            $this->assertStringContainsString('Ani Kartika', $rekapViewHtml);
+            $this->assertStringContainsString(route('wali-kelas.jurnal-mengajar.export-excel'), $rekapViewHtml);
+            $this->assertStringContainsString(route('wali-kelas.jurnal-mengajar.export-pdf'), $rekapViewHtml);
+
+            // 3. Render PDF view Rekap Semester
+            $pdfHtml = view('pdf.kbm.jurnal-rekap', $payload)->render();
+            $this->assertStringContainsString('Rekap Semester Jurnal Mengajar KBM (Jenjang SD)', $pdfHtml);
+            $this->assertStringContainsString('SD Garut Islamic School Prima Insani', $pdfHtml);
+            $this->assertStringContainsString('1/2', $pdfHtml);
+            $this->assertStringContainsString('Ani Kartika', $pdfHtml);
+
+            // 4. Instansiasi multi-sheet Excel Export
+            $export = new JurnalRekapExport($payload);
+            $sheets = $export->sheets();
+            $this->assertCount(4, $sheets);
+            $this->assertSame('Rekap Guru', $sheets[0]->title());
+            $this->assertSame('Progres Mapel & TP', $sheets[1]->title());
+            $this->assertSame('Kejadian Siswa KBM', $sheets[2]->title());
+            $this->assertSame('Log Detail Jurnal', $sheets[3]->title());
+            $this->assertGreaterThan(5, count($sheets[0]->array()));
+            $this->assertGreaterThan(5, count($sheets[1]->array()));
+            $this->assertGreaterThan(5, count($sheets[2]->array()));
+            $this->assertGreaterThan(5, count($sheets[3]->array()));
+        } finally {
+            Model::preventLazyLoading(false);
+        }
     }
 }

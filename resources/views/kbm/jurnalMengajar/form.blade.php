@@ -1,86 +1,225 @@
-@extends('layouts.app')
+@extends('layouts.appui')
 
-@section('title', ($isEdit ? 'Edit' : 'Isi').' Jurnal Mengajar KBM (SD)')
+@section('title')
+    <title>{{ $isEdit ? 'Edit' : 'Isi' }} Jurnal Mengajar KBM (SD) - PION</title>
+@endsection
+
+@pushOnce('css')
+    <style>
+        .jmf-wrap {
+            margin: 0 auto;
+        }
+
+        .jmf-header {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            margin-bottom: 1.1rem;
+        }
+
+        .jmf-title {
+            margin: 0;
+            font-size: 1.18rem;
+            font-weight: 800;
+            color: #0f172a;
+        }
+
+        .jmf-sub {
+            font-size: 0.78rem;
+            color: #64748b;
+            margin-top: 0.15rem;
+        }
+
+        .jmf-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            box-shadow: 0 2px 10px -4px rgba(15, 23, 42, 0.05);
+            margin-bottom: 1rem;
+            overflow: hidden;
+        }
+
+        .jmf-card-head {
+            padding: 0.85rem 1.15rem;
+            border-bottom: 1px solid #f1f5f9;
+            background: #fafbfc;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+        }
+
+        .jmf-card-title {
+            margin: 0;
+            font-size: 0.9rem;
+            font-weight: 800;
+            color: #0f172a;
+            display: flex;
+            align-items: center;
+            gap: 0.45rem;
+        }
+
+        .jmf-card-body {
+            padding: 1.05rem 1.15rem;
+        }
+
+        .jmf-grid {
+            display: grid;
+            grid-template-columns: repeat(1, minmax(0, 1fr));
+            gap: 0.85rem;
+        }
+
+        @media (min-width: 768px) {
+            .jmf-grid-2 {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+
+            .jmf-grid-3 {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+            }
+
+            .jmf-grid-4 {
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+            }
+        }
+
+        .jmf-label {
+            display: block;
+            font-size: 0.76rem;
+            font-weight: 700;
+            color: #334155;
+            margin-bottom: 0.3rem;
+        }
+
+        .jmf-help {
+            display: block;
+            font-size: 0.7rem;
+            color: #64748b;
+            margin-top: 0.22rem;
+        }
+
+        .jmf-radio-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.65rem;
+            margin-bottom: 0.85rem;
+        }
+
+        .jmf-radio-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            padding: 0.45rem 0.85rem;
+            border-radius: 10px;
+            border: 1px solid #cbd5e1;
+            background: #f8fafc;
+            font-size: 0.8rem;
+            font-weight: 700;
+            cursor: pointer;
+            margin: 0;
+        }
+
+        .jmf-radio-pill input {
+            accent-color: #ea580c;
+            width: 15px;
+            height: 15px;
+            margin: 0;
+        }
+
+        .jmf-tp-list {
+            max-height: 220px;
+            overflow-y: auto;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 0.55rem;
+            background: #fcfcfd;
+        }
+
+        .jmf-tp-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 0.5rem;
+            padding: 0.42rem 0.5rem;
+            border-radius: 8px;
+            cursor: pointer;
+            margin-bottom: 0.25rem;
+            transition: background 0.12s ease;
+        }
+
+        .jmf-tp-item:hover {
+            background: #fff7ed;
+        }
+
+        .jmf-tp-item input {
+            accent-color: #ea580c;
+            margin-top: 0.2rem;
+            flex-shrink: 0;
+        }
+
+        .jmf-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+            padding: 0.22rem 0.65rem;
+            border-radius: 999px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            background: #f1f5f9;
+            color: #334155;
+        }
+
+        .jmf-pill-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.4rem;
+        }
+
+        .jmf-student-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.8rem;
+        }
+
+        .jmf-student-table th,
+        .jmf-student-table td {
+            padding: 0.55rem 0.65rem;
+            border: 1px solid #e2e8f0;
+            vertical-align: middle;
+        }
+
+        .jmf-student-table thead th {
+            background: #f8fafc;
+            font-size: 0.71rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            color: #475569;
+        }
+
+        .jmf-student-row.is-locked {
+            background: #f8fafc;
+            opacity: 0.72;
+        }
+
+        .jmf-student-row.is-changed {
+            background: #fffaf5;
+        }
+
+        .jmf-actions-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 0.6rem;
+            margin-bottom: 1.5rem;
+        }
+    </style>
+@endPushOnce
 
 @section('content')
-    @push('css')
-        <style>
-            .jmf-card {
-                background: #ffffff;
-                border: 1px solid #e2e8f0;
-                border-radius: 14px;
-                box-shadow: 0 2px 10px -4px rgba(15, 23, 42, 0.05);
-                margin-bottom: 1rem;
-                overflow: hidden;
-            }
-
-            .jmf-card-head {
-                padding: 0.8rem 1.05rem;
-                border-bottom: 1px solid #f1f5f9;
-                background: #fafbfc;
-                display: flex;
-                flex-wrap: wrap;
-                align-items: center;
-                justify-content: space-between;
-                gap: 0.5rem;
-            }
-
-            .jmf-card-title {
-                margin: 0;
-                font-size: 0.88rem;
-                font-weight: 800;
-                color: #0f172a;
-                display: flex;
-                align-items: center;
-                gap: 0.45rem;
-            }
-
-            .jmf-tp-list {
-                max-height: 220px;
-                overflow-y: auto;
-                border: 1px solid #e2e8f0;
-                border-radius: 10px;
-                padding: 0.55rem;
-                background: #fcfcfd;
-            }
-
-            .jmf-tp-item {
-                display: flex;
-                align-items: flex-start;
-                gap: 0.45rem;
-                padding: 0.4rem 0.45rem;
-                border-radius: 8px;
-                cursor: pointer;
-                transition: background 0.12s ease;
-            }
-
-            .jmf-tp-item:hover {
-                background: #fff7ed;
-            }
-
-            .jmf-student-row.is-locked {
-                background: #f8fafc;
-                opacity: 0.72;
-            }
-
-            .jmf-student-row.is-changed {
-                background: #fffaf5;
-            }
-
-            .jmf-pill {
-                display: inline-flex;
-                align-items: center;
-                gap: 0.3rem;
-                padding: 0.2rem 0.6rem;
-                border-radius: 999px;
-                font-size: 0.72rem;
-                font-weight: 700;
-                background: #f1f5f9;
-                color: #334155;
-            }
-        </style>
-    @endpush
-
     @php
         $isEdit = (bool) ($isEdit ?? false);
         $routePrefix = $routePrefix ?? 'jurnal-mengajar';
@@ -118,16 +257,14 @@
         $lockedRows = $attRows->where('daily_locked', true);
     @endphp
 
-    <div class="app-main__inner">
-        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div class="jmf-wrap">
+        <div class="jmf-header">
             <div>
-                <h4 class="font-weight-bold text-dark mb-1">
-                    {{ $isEdit ? 'Edit Jurnal Mengajar KBM' : 'Isi Jurnal Mengajar KBM (SD)' }}
-                </h4>
-                <div class="small text-muted">
+                <h4 class="jmf-title">{{ $isEdit ? 'Edit Jurnal Mengajar KBM' : 'Isi Jurnal Mengajar KBM (SD)' }}</h4>
+                <div class="jmf-sub">
                     {{ $selectedTa?->full_label ?? '-' }}
                     @if ($selectedKelas)
-                        &bull; Kelas <strong>{{ $selectedKelas->nama_kelas }}</strong> (Tingkat {{ $selectedKelas->tingkatan_kelas }})
+                        &bull; Kelas <strong style="color: #0f172a;">{{ $selectedKelas->nama_kelas }}</strong> (Tingkat {{ $selectedKelas->tingkatan_kelas }})
                     @endif
                 </div>
             </div>
@@ -135,15 +272,15 @@
             <a href="{{ route($routePrefix.'.index', \App\Support\Sqid::encodeQueryParams(array_filter([
                 'kelas_id' => $portalMode === \App\Services\Kbm\JurnalMengajarService::PORTAL_WALI_KELAS ? $selectedKelas?->id : null,
                 'tanggal' => $curDate,
-            ]))) }}" class="btn btn-sm btn-light border font-weight-semibold px-3" style="border-radius: 9px;">
+            ]))) }}" class="btn btn-sm btn-light font-weight-bold" style="border-radius: 9px;">
                 <i class="fa fa-arrow-left mr-1"></i> Kembali
             </a>
         </div>
 
         @if ($errors->any())
-            <div class="alert alert-danger border-0 shadow-sm" style="border-radius: 12px;">
-                <div class="font-weight-bold mb-1"><i class="fa fa-exclamation-triangle mr-1"></i> Periksa kembali isian berikut:</div>
-                <ul class="mb-0 pl-3 small">
+            <div class="p-3 mb-3 rounded" style="background: #fef2f2; border: 1px solid #fecaca; color: #991b1b;">
+                <div class="small font-weight-bold mb-1"><i class="fa fa-exclamation-triangle mr-1"></i> Periksa kembali isian berikut:</div>
+                <ul class="mb-0 pl-4 small">
                     @foreach ($errors->all() as $err)
                         <li>{{ $err }}</li>
                     @endforeach
@@ -171,10 +308,10 @@
                         {{ max(1, ($curJamSelesaiKe - $curJamMulaiKe) + 1) }} JP
                     </span>
                 </div>
-                <div class="card-body">
-                    <div class="row">
-                        <div class="col-md-4 mb-3">
-                            <label class="small font-weight-bold text-dark" for="jmf_kelas">Kelas SD</label>
+                <div class="jmf-card-body">
+                    <div class="jmf-grid jmf-grid-3 mb-3">
+                        <div>
+                            <label class="jmf-label" for="jmf_kelas">Kelas SD</label>
                             <select name="akademik_master_kelas_id" id="jmf_kelas"
                                 class="form-control form-control-sm" {{ $isEdit ? 'disabled' : '' }} required>
                                 @foreach ($kelasOptions as $kOpt)
@@ -189,27 +326,29 @@
                             @if ($isEdit)
                                 <input type="hidden" name="akademik_master_kelas_id" value="{{ $curKelasId }}">
                             @else
-                                <small class="text-muted">Mengubah kelas akan memuat daftar siswa &amp; presensi harian kelas tersebut.</small>
+                                <span class="jmf-help">Mengubah kelas memuat daftar siswa &amp; presensi harian kelas tersebut.</span>
                             @endif
                         </div>
 
-                        <div class="col-md-3 mb-3">
-                            <label class="small font-weight-bold text-dark" for="jmf_tanggal">Tanggal KBM</label>
+                        <div>
+                            <label class="jmf-label" for="jmf_tanggal">Tanggal KBM</label>
                             <input type="date" name="tanggal" id="jmf_tanggal" class="form-control form-control-sm"
                                 value="{{ $curDate }}" required>
                         </div>
 
-                        <div class="col-md-5 mb-3">
-                            <label class="small font-weight-bold text-dark" for="jmf_status">Status Pelaksanaan KBM</label>
+                        <div>
+                            <label class="jmf-label" for="jmf_status">Status Pelaksanaan KBM</label>
                             <select name="status_kbm" id="jmf_status" class="form-control form-control-sm" required>
                                 @foreach ($statusOptions as $stKey => $stLabel)
                                     <option value="{{ $stKey }}" @selected($curStatusKbm === $stKey)>{{ $stLabel }}</option>
                                 @endforeach
                             </select>
                         </div>
+                    </div>
 
-                        <div class="col-md-3 mb-3">
-                            <label class="small font-weight-bold text-dark" for="jmf_jam_mulai">Jam Ke (Mulai)</label>
+                    <div class="jmf-grid jmf-grid-3 mb-3">
+                        <div>
+                            <label class="jmf-label" for="jmf_jam_mulai">Jam Ke (Mulai)</label>
                             <select name="jam_mulai_ke" id="jmf_jam_mulai" class="form-control form-control-sm" required>
                                 @forelse ($jamSlots as $js)
                                     <option value="{{ $js->jam_ke }}"
@@ -225,8 +364,8 @@
                             </select>
                         </div>
 
-                        <div class="col-md-3 mb-3">
-                            <label class="small font-weight-bold text-dark" for="jmf_jam_selesai">Jam Ke (Selesai)</label>
+                        <div>
+                            <label class="jmf-label" for="jmf_jam_selesai">Jam Ke (Selesai)</label>
                             <select name="jam_selesai_ke" id="jmf_jam_selesai" class="form-control form-control-sm" required>
                                 @forelse ($jamSlots as $js)
                                     <option value="{{ $js->jam_ke }}" @selected($curJamSelesaiKe === (int) $js->jam_ke)>
@@ -240,8 +379,8 @@
                             </select>
                         </div>
 
-                        <div class="col-md-6 mb-3">
-                            <label class="small font-weight-bold text-dark" for="jmf_mapel">Mata Pelajaran (SD)</label>
+                        <div>
+                            <label class="jmf-label" for="jmf_mapel">Mata Pelajaran (SD)</label>
                             <select name="akademik_pelajaran_mata_pelajaran_id" id="jmf_mapel" class="form-control form-control-sm">
                                 <option value="">Non-Mapel / Kegiatan Khusus</option>
                                 @foreach ($mapelOptions as $mpOpt)
@@ -251,15 +390,17 @@
                                 @endforeach
                             </select>
                         </div>
+                    </div>
 
-                        <div class="col-md-6 mb-3" id="jmfKegiatanGroup" style="{{ $curMapelId === '' ? '' : 'display: none;' }}">
-                            <label class="small font-weight-bold text-dark" for="jmf_kegiatan">Nama Kegiatan Non-Mapel</label>
+                    <div class="jmf-grid jmf-grid-2">
+                        <div id="jmfKegiatanGroup" style="{{ $curMapelId === '' ? '' : 'display: none;' }}">
+                            <label class="jmf-label" for="jmf_kegiatan">Nama Kegiatan Non-Mapel</label>
                             <input type="text" name="kegiatan_label" id="jmf_kegiatan" class="form-control form-control-sm"
                                 placeholder="Misal: Pembiasaan Pagi, Penguatan Literasi" value="{{ $curKegiatanLabel }}">
                         </div>
 
-                        <div class="col-md-6 mb-3" id="jmfGuruJadwalGroup" style="{{ ($curStatusKbm === \App\Models\Admin\Kbm\JurnalMengajar::STATUS_INVAL || $isAdminPortal) ? '' : 'display: none;' }}">
-                            <label class="small font-weight-bold text-dark" for="jmf_guru_jadwal">Guru Jadwal Asli (Yang Digantikan)</label>
+                        <div id="jmfGuruJadwalGroup" style="{{ ($curStatusKbm === \App\Models\Admin\Kbm\JurnalMengajar::STATUS_INVAL || $isAdminPortal) ? '' : 'display: none;' }}">
+                            <label class="jmf-label" for="jmf_guru_jadwal">Guru Jadwal Asli (Yang Digantikan)</label>
                             <select name="guru_jadwal_nipy" id="jmf_guru_jadwal" class="form-control form-control-sm">
                                 <option value="">-- Opsional / Sesuai Jadwal --</option>
                                 @foreach ($guruOptions as $gOpt)
@@ -270,8 +411,8 @@
                             </select>
                         </div>
 
-                        <div class="col-md-6 mb-3">
-                            <label class="small font-weight-bold text-dark" for="jmf_pengajar">
+                        <div>
+                            <label class="jmf-label" for="jmf_pengajar">
                                 <span id="jmfPengajarLabel">{{ $curStatusKbm === \App\Models\Admin\Kbm\JurnalMengajar::STATUS_INVAL ? 'Guru Pengganti (Inval) yang Mengajar' : 'Guru Pengajar / Pengisi Jurnal' }}</span>
                             </label>
                             <select name="pengajar_nipy" id="jmf_pengajar" class="form-control form-control-sm">
@@ -293,40 +434,36 @@
                     <h2 class="jmf-card-title">
                         <i class="fa fa-user-clock text-danger"></i> Keterlambatan Guru Masuk Kelas
                     </h2>
-                    <span class="small text-muted">Khusus untuk guru (opsional bila ada keterlambatan)</span>
+                    <span style="font-size: 0.74rem; color: #64748b;">Khusus untuk guru (opsional bila ada keterlambatan)</span>
                 </div>
-                <div class="card-body">
-                    <div class="d-flex flex-wrap align-items-center mb-3" style="gap: 1rem;">
-                        <div class="custom-control custom-radio">
+                <div class="jmf-card-body">
+                    <div class="jmf-radio-group">
+                        <label class="jmf-radio-pill" for="jmf_telat_0" style="color: #047857;">
                             <input type="radio" id="jmf_telat_0" name="is_guru_terlambat" value="0"
-                                class="custom-control-input js-jmf-telat-radio" @checked(! $curIsTerlambat)>
-                            <label class="custom-control-label font-weight-bold text-success" for="jmf_telat_0">
-                                Tepat Waktu
-                            </label>
-                        </div>
-                        <div class="custom-control custom-radio">
+                                class="js-jmf-telat-radio" @checked(! $curIsTerlambat)>
+                            <span>Tepat Waktu</span>
+                        </label>
+                        <label class="jmf-radio-pill" for="jmf_telat_1" style="color: #dc2626;">
                             <input type="radio" id="jmf_telat_1" name="is_guru_terlambat" value="1"
-                                class="custom-control-input js-jmf-telat-radio" @checked($curIsTerlambat)>
-                            <label class="custom-control-label font-weight-bold text-danger" for="jmf_telat_1">
-                                Guru Terlambat Masuk Kelas
-                            </label>
-                        </div>
+                                class="js-jmf-telat-radio" @checked($curIsTerlambat)>
+                            <span>Guru Terlambat Masuk Kelas</span>
+                        </label>
                     </div>
 
-                    <div class="row" id="jmfTelatDetail" style="{{ $curIsTerlambat ? '' : 'display: none;' }}">
-                        <div class="col-md-3 mb-2">
-                            <label class="small font-weight-bold text-dark" for="jmf_jam_masuk_guru">Jam Masuk Aktual Guru</label>
+                    <div class="jmf-grid jmf-grid-3" id="jmfTelatDetail" style="{{ $curIsTerlambat ? '' : 'display: none;' }}">
+                        <div>
+                            <label class="jmf-label" for="jmf_jam_masuk_guru">Jam Masuk Aktual Guru</label>
                             <input type="time" name="jam_masuk_guru" id="jmf_jam_masuk_guru"
                                 class="form-control form-control-sm" value="{{ $curJamMasukGuru }}">
-                            <small class="text-muted">Menit terlambat dihitung otomatis dari jam mulai.</small>
+                            <span class="jmf-help">Menit terlambat dihitung otomatis dari jam mulai.</span>
                         </div>
-                        <div class="col-md-3 mb-2">
-                            <label class="small font-weight-bold text-dark" for="jmf_telat_menit">Durasi Terlambat (Menit)</label>
+                        <div>
+                            <label class="jmf-label" for="jmf_telat_menit">Durasi Terlambat (Menit)</label>
                             <input type="number" name="keterlambatan_guru_menit" id="jmf_telat_menit"
                                 class="form-control form-control-sm" min="0" max="480" value="{{ $curTelatMenit }}">
                         </div>
-                        <div class="col-md-6 mb-2">
-                            <label class="small font-weight-bold text-dark" for="jmf_ket_telat">Keterangan Keterlambatan (jika ada)</label>
+                        <div>
+                            <label class="jmf-label" for="jmf_ket_telat">Keterangan Keterlambatan (jika ada)</label>
                             <input type="text" name="keterangan_keterlambatan_guru" id="jmf_ket_telat"
                                 class="form-control form-control-sm" maxlength="500"
                                 placeholder="Misal: Mengurus siswa di ruang piket terlebih dahulu"
@@ -340,56 +477,56 @@
             <div class="jmf-card">
                 <div class="jmf-card-head">
                     <h2 class="jmf-card-title">
-                        <i class="fa fa-bullseye text-primary"></i> Materi &amp; Tujuan Pembelajaran (TP)
+                        <i class="fa fa-bullseye" style="color: #2563eb;"></i> Materi &amp; Tujuan Pembelajaran (TP)
                     </h2>
                 </div>
-                <div class="card-body">
+                <div class="jmf-card-body">
                     <div class="mb-3">
-                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
-                            <label class="small font-weight-bold text-dark mb-0">Pilih Tujuan Pembelajaran yang Dibahas (Opsional)</label>
-                            <input type="text" id="jmfTpSearch" class="form-control form-control-sm" style="max-width: 220px;"
+                        <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.45rem;">
+                            <label class="jmf-label" style="margin: 0;">Pilih Tujuan Pembelajaran yang Dibahas (Opsional)</label>
+                            <input type="text" id="jmfTpSearch" class="form-control form-control-sm" style="max-width: 240px;"
                                 placeholder="Cari kode / kalimat TP...">
                         </div>
 
                         <div class="jmf-tp-list" id="jmfTpContainer">
                             @foreach ($tpOptions as $tp)
-                                <label class="jmf-tp-item mb-1"
+                                <label class="jmf-tp-item"
                                     data-tp-mapel="{{ $tp->akademik_pelajaran_mata_pelajaran_id }}"
                                     data-tp-tingkat="{{ $tp->tingkatan_kelas }}"
                                     data-tp-text="{{ mb_strtolower($tp->kode_tp.' '.$tp->lingkup_materi.' '.$tp->tujuan_pembelajaran) }}">
                                     <input type="checkbox" name="tujuan_pembelajaran_ids[]" value="{{ $tp->id }}"
-                                        class="mt-1" @checked(in_array((int) $tp->id, $curTpIds, true))>
-                                    <div class="small">
-                                        <strong class="text-primary">{{ $tp->kode_tp }}</strong>
+                                        @checked(in_array((int) $tp->id, $curTpIds, true))>
+                                    <div style="font-size: 0.78rem; line-height: 1.4;">
+                                        <strong style="color: #2563eb;">{{ $tp->kode_tp }}</strong>
                                         @if (filled($tp->lingkup_materi))
-                                            <span class="text-muted">&bull; {{ $tp->lingkup_materi }}</span>
+                                            <span style="color: #64748b;">&bull; {{ $tp->lingkup_materi }}</span>
                                         @endif
-                                        <div class="text-dark">{{ $tp->tujuan_pembelajaran }}</div>
+                                        <div style="color: #0f172a;">{{ $tp->tujuan_pembelajaran }}</div>
                                     </div>
                                 </label>
                             @endforeach
-                            <div id="jmfTpEmpty" class="text-center text-muted small py-3" style="display: none;">
+                            <div id="jmfTpEmpty" class="text-center small py-3" style="color: #64748b; display: none;">
                                 Tidak ada Tujuan Pembelajaran aktif yang cocok dengan mapel &amp; tingkat kelas ini.
                             </div>
                         </div>
                     </div>
 
                     <div class="mb-3">
-                        <label class="small font-weight-bold text-dark" for="jmf_materi">
+                        <label class="jmf-label" for="jmf_materi">
                             Ringkasan Materi / Aktivitas Pembelajaran <span class="text-danger">*</span>
                         </label>
                         <textarea name="ringkasan_materi" id="jmf_materi" rows="3" class="form-control form-control-sm"
                             placeholder="Tuliskan pokok bahasan / kegiatan kelas pada jam pelajaran ini..." required>{{ $curMateri }}</textarea>
                     </div>
 
-                    <div class="row">
-                        <div class="col-md-6 mb-2">
-                            <label class="small font-weight-bold text-dark" for="jmf_tugas">Tugas / PR (Opsional)</label>
+                    <div class="jmf-grid jmf-grid-2">
+                        <div>
+                            <label class="jmf-label" for="jmf_tugas">Tugas / PR (Opsional)</label>
                             <textarea name="tugas_pr" id="jmf_tugas" rows="2" class="form-control form-control-sm"
                                 placeholder="Misal: Latihan halaman 45 dikumpulkan pertemuan berikutnya">{{ $curTugasPr }}</textarea>
                         </div>
-                        <div class="col-md-6 mb-2">
-                            <label class="small font-weight-bold text-dark" for="jmf_catatan">Catatan Kelas / Tindak Lanjut (Opsional)</label>
+                        <div>
+                            <label class="jmf-label" for="jmf_catatan">Catatan Kelas / Tindak Lanjut (Opsional)</label>
                             <textarea name="catatan_kbm" id="jmf_catatan" rows="2" class="form-control form-control-sm"
                                 placeholder="Catatan dinamika kelas atau hal yang perlu dilanjutkan...">{{ $curCatatan }}</textarea>
                         </div>
@@ -402,13 +539,13 @@
                 <div class="jmf-card-head">
                     <div>
                         <h2 class="jmf-card-title">
-                            <i class="fa fa-user-check text-success"></i> Kehadiran Siswa Saat Jam KBM
+                            <i class="fa fa-user-check" style="color: #059669;"></i> Kehadiran Siswa Saat Jam KBM
                         </h2>
-                        <div class="small text-muted">
+                        <div style="font-size: 0.74rem; color: #64748b; margin-top: 0.12rem;">
                             Menarik presensi harian secara otomatis. Cukup ubah siswa yang <strong>Izin Pulang</strong>, <strong>Sakit saat jam pelajaran</strong>, <strong>Dispensasi</strong>, atau <strong>Alpa sesi</strong>.
                         </div>
                     </div>
-                    <div class="d-flex flex-wrap" style="gap: 0.35rem;">
+                    <div class="jmf-pill-group">
                         <span class="jmf-pill">Total: {{ $attSummary['total'] }}</span>
                         <span class="jmf-pill" style="background: #ecfdf5; color: #047857;">Hadir Harian: {{ $attSummary['hadir_harian'] }}</span>
                         <span class="jmf-pill" style="background: #fff7ed; color: #c2410c;">
@@ -420,22 +557,22 @@
                     </div>
                 </div>
 
-                <div class="card-body">
+                <div class="jmf-card-body">
                     @if (! $hasDailyPresensi)
-                        <div class="alert alert-info py-2 px-3 small mb-3" style="border-radius: 10px;">
+                        <div class="p-2 mb-3 rounded small" style="background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af;">
                             <i class="fa fa-info-circle mr-1"></i>
                             Presensi harian tanggal <strong>{{ \Carbon\Carbon::parse($curDate)->format('d/m/Y') }}</strong> belum diisi oleh Wali Kelas/Admin. Siswa sementara dianggap masuk kecuali Anda tandai di bawah.
                         </div>
                     @endif
 
                     @if ($lockedRows->isNotEmpty())
-                        <div class="mb-3 p-2 rounded" style="background: #f8fafc; border: 1px solid #e2e8f0;">
-                            <div class="small font-weight-bold text-muted mb-1">
+                        <div class="mb-3 p-3 rounded" style="background: #f8fafc; border: 1px solid #e2e8f0;">
+                            <div class="small font-weight-bold mb-2" style="color: #475569;">
                                 Tidak Hadir dari Presensi Harian ({{ $lockedRows->count() }} siswa — tidak perlu diabsen ulang):
                             </div>
-                            <div class="d-flex flex-wrap" style="gap: 0.35rem;">
+                            <div class="jmf-pill-group">
                                 @foreach ($lockedRows as $lRow)
-                                    <span class="badge badge-secondary px-2 py-1" style="font-size: 0.71rem;">
+                                    <span class="badge badge-secondary" style="font-size: 0.71rem;">
                                         {{ $lRow['nama_lengkap'] }} ({{ $lRow['daily_status_label'] }})
                                     </span>
                                 @endforeach
@@ -443,35 +580,33 @@
                         </div>
                     @endif
 
-                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                    <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.65rem; margin-bottom: 0.75rem;">
                         <input type="text" id="jmfStudentSearch" class="form-control form-control-sm" style="max-width: 260px;"
                             placeholder="Cari nama / NIS siswa...">
-                        <div class="custom-control custom-checkbox">
-                            <input type="checkbox" class="custom-control-input" id="jmfOnlyChanged">
-                            <label class="custom-control-label small font-weight-semibold text-dark" for="jmfOnlyChanged">
-                                Tampilkan hanya yang berubah / ada catatan sesi sebelumnya
-                            </label>
-                        </div>
+                        <label style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.76rem; font-weight: 600; color: #334155; cursor: pointer; margin: 0;">
+                            <input type="checkbox" id="jmfOnlyChanged" style="accent-color: #ea580c; width: 14px; height: 14px;">
+                            <span>Tampilkan hanya yang berubah / ada catatan sesi sebelumnya</span>
+                        </label>
                     </div>
 
                     @if ($attRows->isEmpty())
-                        <div class="text-center text-muted small py-3">
+                        <div class="text-center small py-3" style="color: #64748b;">
                             Belum ada siswa terdaftar di kelas ini.
                         </div>
                     @else
                         <div class="table-responsive">
-                            <table class="table table-sm table-bordered mb-0" style="font-size: 0.8rem;">
-                                <thead class="thead-light">
+                            <table class="jmf-student-table">
+                                <thead>
                                     <tr>
-                                        <th style="width: 36px;" class="text-center">#</th>
+                                        <th style="width: 40px; text-align: center;">#</th>
                                         <th>Siswa</th>
                                         <th style="width: 170px;">Presensi Harian</th>
-                                        <th style="width: 220px;">Kondisi Saat Jam KBM Ini</th>
+                                        <th style="width: 230px;">Kondisi Saat Jam KBM Ini</th>
                                         <th>Keterangan Sesi</th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    @foreach ($attRows as $idx => $sRow)
+                                    @foreach ($attRows as $sRow)
                                         @php
                                             $aId = $sRow['anggota_id'];
                                             $rowStatus = (string) ($oldPresensi[$aId]['status_sesi'] ?? $sRow['selected_status_sesi'] ?? '');
@@ -482,14 +617,14 @@
                                             data-student-search="{{ mb_strtolower($sRow['nama_lengkap'].' '.$sRow['nis']) }}"
                                             data-has-prior="{{ $hasPrior ? '1' : '0' }}"
                                             data-daily-locked="{{ $sRow['daily_locked'] ? '1' : '0' }}">
-                                            <td class="text-center align-middle">{{ $loop->iteration }}</td>
-                                            <td class="align-middle">
-                                                <div class="font-weight-bold text-dark">{{ $sRow['nama_lengkap'] }}</div>
-                                                <div class="text-muted" style="font-size: 0.69rem;">NIS: {{ $sRow['nis'] }}</div>
+                                            <td style="text-align: center;">{{ $loop->iteration }}</td>
+                                            <td>
+                                                <div style="font-weight: 700; color: #0f172a;">{{ $sRow['nama_lengkap'] }}</div>
+                                                <div style="font-size: 0.7rem; color: #64748b;">NIS: {{ $sRow['nis'] }}</div>
                                                 @if ($hasPrior)
                                                     @foreach ($sRow['prior_events'] as $pe)
-                                                        <div class="badge badge-info mt-1" style="font-size: 0.65rem;">
-                                                            <i class="fa fa-history mr-1"></i>
+                                                        <div class="badge badge-info mt-1" style="font-size: 0.66rem;">
+                                                            <i class="fa fa-history"></i>
                                                             {{ $pe['jam_label'] }}: {{ $pe['status_label'] }}
                                                             @if ($pe['keterangan'] !== '')
                                                                 ({{ $pe['keterangan'] }})
@@ -498,22 +633,22 @@
                                                     @endforeach
                                                 @endif
                                             </td>
-                                            <td class="align-middle">
+                                            <td>
                                                 @if ($sRow['daily_locked'])
                                                     <span class="badge badge-danger">{{ $sRow['daily_status_label'] }} (Harian)</span>
                                                 @elseif ($sRow['daily_status'] === 'terlambat')
-                                                    <span class="badge badge-warning text-dark">
+                                                    <span class="badge badge-warning">
                                                         Terlambat {{ $sRow['daily_terlambat_menit'] > 0 ? $sRow['daily_terlambat_menit'].'m' : '' }}
                                                     </span>
                                                 @elseif ($sRow['daily_status'] === 'hadir')
                                                     <span class="badge badge-success">Hadir Harian</span>
                                                 @else
-                                                    <span class="badge badge-light border text-muted">Belum Diabsen</span>
+                                                    <span class="jmf-pill">Belum Diabsen</span>
                                                 @endif
                                             </td>
-                                            <td class="align-middle">
+                                            <td>
                                                 @if ($sRow['daily_locked'])
-                                                    <span class="text-muted small">Otomatis tidak hadir</span>
+                                                    <span style="color: #64748b; font-size: 0.75rem;">Otomatis tidak hadir</span>
                                                 @else
                                                     <select name="presensi_sesi[{{ $aId }}][status_sesi]"
                                                         class="form-control form-control-sm js-jmf-sesi-select">
@@ -526,9 +661,9 @@
                                                     </select>
                                                 @endif
                                             </td>
-                                            <td class="align-middle">
+                                            <td>
                                                 @if ($sRow['daily_locked'])
-                                                    <span class="text-muted small">&mdash;</span>
+                                                    <span style="color: #94a3b8;">&mdash;</span>
                                                 @else
                                                     <input type="text" name="presensi_sesi[{{ $aId }}][keterangan]"
                                                         class="form-control form-control-sm js-jmf-sesi-ket"
@@ -546,11 +681,11 @@
                 </div>
             </div>
 
-            <div class="d-flex flex-wrap align-items-center justify-content-end mb-4" style="gap: 0.6rem;">
+            <div class="jmf-actions-bar">
                 <a href="{{ route($routePrefix.'.index', \App\Support\Sqid::encodeQueryParams(array_filter([
                     'kelas_id' => $portalMode === \App\Services\Kbm\JurnalMengajarService::PORTAL_WALI_KELAS ? $selectedKelas?->id : null,
                     'tanggal' => $curDate,
-                ]))) }}" class="btn btn-light border font-weight-semibold px-4" style="border-radius: 10px;">
+                ]))) }}" class="btn btn-light font-weight-bold px-4" style="border-radius: 10px;">
                     Batal
                 </a>
                 <button type="submit" class="btn text-white font-weight-bold px-4 shadow-sm"
@@ -592,7 +727,6 @@
             const kejadianCountEl = document.getElementById('jmfKejadianCount');
             const efektifCountEl = document.getElementById('jmfEfektifCount');
 
-            // Saat mode Create, pindah kelas/tanggal akan memuat ulang daftar siswa & presensi harian yang akurat
             if (!isEdit && kelasSelect && tanggalInput) {
                 function reloadCreateContext() {
                     const selectedOption = kelasSelect.options[kelasSelect.selectedIndex];
@@ -752,4 +886,3 @@
         });
     </script>
 @endpush
-

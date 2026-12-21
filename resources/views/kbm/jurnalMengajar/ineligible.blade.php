@@ -1,6 +1,8 @@
-@extends('layouts.app')
+@extends('layouts.appui')
 
-@section('title', 'Jurnal Mengajar KBM (SD)')
+@section('title')
+    <title>Jurnal Mengajar KBM (SD) - PION</title>
+@endsection
 
 @section('content')
     <div class="app-main__inner">
@@ -13,18 +15,18 @@
 
                 @if (($ineligibleReason ?? '') === 'non_sd_class_only')
                     <h4 class="font-weight-bold text-dark mb-2">Khusus Jenjang SD</h4>
-                    <p class="text-muted mb-4" style="font-size: 0.9rem;">
+                    <p class="text-muted mb-4" style="font-size: 0.9rem; line-height: 1.5;">
                         Modul <strong>Jurnal Mengajar KBM</strong> pada tahap ini diaktifkan khusus untuk jenjang <strong>SD</strong>.
                         Kelas binaan Anda saat ini berada pada jenjang non-SD.
                     </p>
                 @elseif (($ineligibleReason ?? '') === 'missing_nipy')
                     <h4 class="font-weight-bold text-dark mb-2">Profil Guru Belum Terhubung</h4>
-                    <p class="text-muted mb-4" style="font-size: 0.9rem;">
+                    <p class="text-muted mb-4" style="font-size: 0.9rem; line-height: 1.5;">
                         Akun Anda belum terhubung dengan data NIPY kepegawaian. Silakan hubungi Admin untuk menautkan akun ke data guru.
                     </p>
                 @else
                     <h4 class="font-weight-bold text-dark mb-2">Belum Ada Penugasan Kelas SD Aktif</h4>
-                    <p class="text-muted mb-4" style="font-size: 0.9rem;">
+                    <p class="text-muted mb-4" style="font-size: 0.9rem; line-height: 1.5;">
                         Tidak ditemukan penugasan kelas SD aktif pada Tahun Ajaran berjalan
                         @if ($activeTahunAjaran)
                             (<strong>{{ $activeTahunAjaran->full_label }}</strong>)
@@ -41,4 +43,3 @@
         </div>
     </div>
 @endsection
-

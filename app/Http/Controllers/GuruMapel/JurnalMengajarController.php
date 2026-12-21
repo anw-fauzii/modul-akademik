@@ -9,7 +9,9 @@ use App\Models\Admin\Kbm\JurnalMengajar;
 use App\Services\Kbm\JurnalMengajarService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class JurnalMengajarController extends Controller
 {
@@ -39,6 +41,16 @@ class JurnalMengajarController extends Controller
     public function index(Request $request): View
     {
         return $this->handleIndex($request);
+    }
+
+    public function exportExcel(Request $request): BinaryFileResponse
+    {
+        return $this->handleExport($request, 'excel');
+    }
+
+    public function exportPdf(Request $request): Response
+    {
+        return $this->handleExport($request, 'pdf');
     }
 
     public function create(Request $request): View
@@ -71,4 +83,3 @@ class JurnalMengajarController extends Controller
         return $this->handleDestroy($jurnal_mengajar);
     }
 }
-
