@@ -862,6 +862,9 @@
                 <a href="{{ route('guru-mapel.dashboard') }}" class="gmjp-btn-ghost">
                     <i class="fa fa-arrow-left"></i> Dashboard
                 </a>
+                <a href="{{ route('guru-mapel.jurnal-mengajar.index') }}" class="gmjp-btn-ghost">
+                    <i class="fa fa-book-open"></i> Jurnal KBM
+                </a>
                 <a href="{{ route('guru-mapel.penilaian-tp.index') }}" class="gmjp-btn-ghost gmjp-btn-accent">
                     <i class="fa fa-clipboard-check"></i> Input Nilai TP
                 </a>

@@ -7,6 +7,7 @@ use App\Models\Admin\DataMaster\Kelas;
 use App\Models\Admin\DataMaster\TahunAjaran;
 use App\Models\Admin\DataMaster\Titimangsa;
 use App\Models\Admin\Informasi\Pengumuman;
+use App\Models\Admin\Kbm\JurnalMengajar;
 use App\Models\Admin\Pelajaran\JadwalPelajaran;
 use App\Models\Admin\Pelajaran\MataPelajaran;
 use App\Models\Admin\Penilaian\KeputusanKenaikanKelas;
@@ -20,6 +21,7 @@ use App\Services\Admin\DataMaster\TitimangsaService;
 use App\Services\Admin\Informasi\KalenderAkademikService;
 use App\Services\Admin\Penilaian\KenaikanKelasService;
 use App\Services\Admin\Penilaian\PenilaianFinalisasiService;
+use App\Services\Kbm\JurnalMengajarService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
@@ -32,7 +34,8 @@ class WaliKelasDashboardService
         protected ?KalenderAkademikService $kalenderService = null,
         protected ?RaporCatatanWaliService $catatanWaliService = null,
         protected ?KenaikanKelasService $kenaikanKelasService = null,
-        protected ?TitimangsaService $titimangsaService = null
+        protected ?TitimangsaService $titimangsaService = null,
+        protected ?JurnalMengajarService $jurnalService = null
     ) {
         $this->scopeService ??= new WaliKelasScopeService;
         $this->finalisasiService ??= new PenilaianFinalisasiService($this->scopeService);
@@ -40,6 +43,7 @@ class WaliKelasDashboardService
         $this->catatanWaliService ??= new RaporCatatanWaliService($this->scopeService);
         $this->kenaikanKelasService ??= new KenaikanKelasService(null, $this->scopeService);
         $this->titimangsaService ??= new TitimangsaService;
+        $this->jurnalService ??= new JurnalMengajarService(null, $this->scopeService);
     }
 
     /**
@@ -89,6 +93,7 @@ class WaliKelasDashboardService
                 'todayDayLabel' => $this->resolveDayLabel((int) $today->dayOfWeekIso),
                 'isWeekday' => $today->dayOfWeekIso <= 5,
                 'jadwalHariIni' => new EloquentCollection,
+                'jadwalHariIniBlocks' => collect(),
                 'jadwalMingguanCount' => 0,
                 'penilaianSummary' => null,
                 'raporReadiness' => null,
@@ -189,6 +194,15 @@ class WaliKelasDashboardService
             'todayDayLabel' => $this->resolveDayLabel($todayDayNumber),
             'isWeekday' => $isWeekday,
             'jadwalHariIni' => $jadwalHariIni,
+            'jadwalHariIniBlocks' => $isWeekday
+                && $jadwalHariIni->isNotEmpty()
+                && strtoupper(trim((string) ($selectedKelas->jenjang_kelas ?? ''))) === JurnalMengajar::TARGET_UNIT
+                ? JurnalMengajarService::mergeAndAnnotateDashboardSlots(
+                    $jadwalHariIni,
+                    $this->jurnalService->getTodayJournalsByKelasIds($activeTahunAjaran->id, $today, [(int) $selectedKelas->id]),
+                    false
+                )
+                : collect(),
             'jadwalMingguanCount' => $jadwalMingguanCount,
             'penilaianSummary' => $penilaianSummary,
             'raporReadiness' => $raporReadiness,

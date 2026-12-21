@@ -14,6 +14,7 @@ use App\Models\Admin\Penilaian\RekapMapel;
 use App\Models\Admin\TujuanPembelajaran\TujuanPembelajaran;
 use App\Models\User;
 use App\Services\Admin\Informasi\KalenderAkademikService;
+use App\Services\Kbm\JurnalMengajarService;
 use App\Services\WaliKelas\WaliKelasEkstrakurikulerService;
 use App\Services\WaliKelas\WaliKelasScopeService;
 use Carbon\Carbon;
@@ -24,11 +25,13 @@ class GuruMapelDashboardService
     public function __construct(
         protected ?WaliKelasScopeService $scopeService = null,
         protected ?WaliKelasEkstrakurikulerService $ekskulService = null,
-        protected ?KalenderAkademikService $kalenderService = null
+        protected ?KalenderAkademikService $kalenderService = null,
+        protected ?JurnalMengajarService $jurnalService = null
     ) {
         $this->scopeService ??= new WaliKelasScopeService;
         $this->ekskulService ??= new WaliKelasEkstrakurikulerService($this->scopeService);
         $this->kalenderService ??= new KalenderAkademikService;
+        $this->jurnalService ??= new JurnalMengajarService(null, $this->scopeService);
     }
 
     /**
@@ -64,6 +67,7 @@ class GuruMapelDashboardService
                 'taughtAssignments' => collect(),
                 'assignedEkskuls' => new EloquentCollection,
                 'jadwalHariIni' => new EloquentCollection,
+                'jadwalHariIniBlocks' => collect(),
                 'jadwalMingguanCount' => 0,
                 'stats' => $this->emptyStats(),
                 'upcomingAgendas' => new EloquentCollection,
@@ -103,6 +107,7 @@ class GuruMapelDashboardService
                 'taughtAssignments' => collect(),
                 'assignedEkskuls' => new EloquentCollection,
                 'jadwalHariIni' => new EloquentCollection,
+                'jadwalHariIniBlocks' => collect(),
                 'jadwalMingguanCount' => 0,
                 'stats' => $this->emptyStats(),
                 'upcomingAgendas' => new EloquentCollection,
@@ -306,6 +311,13 @@ class GuruMapelDashboardService
             'taughtAssignments' => collect($assignments),
             'assignedEkskuls' => $assignedEkskuls,
             'jadwalHariIni' => $jadwalHariIni,
+            'jadwalHariIniBlocks' => $isWeekday && $jadwalHariIni->isNotEmpty()
+                ? JurnalMengajarService::mergeAndAnnotateDashboardSlots(
+                    $jadwalHariIni,
+                    $this->jurnalService->getTodayJournalsByKelasIds($activeTahunAjaran->id, $today, $taughtClasses->pluck('id')->map(static fn ($id): int => (int) $id)->all()),
+                    true
+                )
+                : collect(),
             'jadwalMingguanCount' => $allSlots->count(),
             'stats' => [
                 'total_classes' => $taughtClasses->count(),

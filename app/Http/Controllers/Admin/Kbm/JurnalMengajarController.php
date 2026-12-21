@@ -1,0 +1,74 @@
+<?php
+
+namespace App\Http\Controllers\Admin\Kbm;
+
+use App\Http\Controllers\Concerns\ManagesJurnalMengajarActions;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Kbm\JurnalMengajarRequest;
+use App\Models\Admin\Kbm\JurnalMengajar;
+use App\Services\Kbm\JurnalMengajarService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
+
+class JurnalMengajarController extends Controller
+{
+    use ManagesJurnalMengajarActions;
+
+    public function __construct(
+        private readonly JurnalMengajarService $service
+    ) {
+        $this->middleware('role:super admin|admin unit');
+    }
+
+    protected function jurnalService(): JurnalMengajarService
+    {
+        return $this->service;
+    }
+
+    protected function portalMode(): string
+    {
+        return JurnalMengajarService::PORTAL_ADMIN;
+    }
+
+    protected function routePrefix(): string
+    {
+        return 'jurnal-mengajar';
+    }
+
+    public function index(Request $request): View
+    {
+        return $this->handleIndex($request);
+    }
+
+    public function create(Request $request): View
+    {
+        return $this->handleCreate($request);
+    }
+
+    public function store(JurnalMengajarRequest $request): RedirectResponse
+    {
+        return $this->handleStore($request);
+    }
+
+    public function show(JurnalMengajar $jurnal_mengajar): View
+    {
+        return $this->handleShow($jurnal_mengajar);
+    }
+
+    public function edit(Request $request, JurnalMengajar $jurnal_mengajar): View
+    {
+        return $this->handleEdit($request, $jurnal_mengajar);
+    }
+
+    public function update(JurnalMengajarRequest $request, JurnalMengajar $jurnal_mengajar): RedirectResponse
+    {
+        return $this->handleUpdate($request, $jurnal_mengajar);
+    }
+
+    public function destroy(JurnalMengajar $jurnal_mengajar): RedirectResponse
+    {
+        return $this->handleDestroy($jurnal_mengajar);
+    }
+}
+

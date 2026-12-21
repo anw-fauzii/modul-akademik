@@ -488,7 +488,14 @@
                 </div>
             </div>
 
-            <div class="wkjp-actions">
+            <div class="wkjp-actions d-flex flex-wrap align-items-center" style="gap: 0.45rem;">
+                @if ($selectedKelas && strtoupper((string) $selectedKelas->jenjang_kelas) === \App\Models\Admin\Kbm\JurnalMengajar::TARGET_UNIT)
+                    <a href="{{ route('wali-kelas.jurnal-mengajar.index', ['kelas_id' => $selectedKelas->sqid]) }}"
+                        class="btn btn-sm text-white font-weight-bold px-3"
+                        style="background: #ea580c; border-radius: 9px;">
+                        <i class="fa fa-book-open mr-1"></i> Jurnal KBM
+                    </a>
+                @endif
                 <a href="{{ route('wali-kelas.dashboard', $selectedKelas ? ['kelas_id' => $selectedKelas->sqid] : []) }}"
                     class="btn btn-sm btn-light border font-weight-semibold px-3"
                     style="border-radius: 9px; color: #334155;">

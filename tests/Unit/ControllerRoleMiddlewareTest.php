@@ -26,11 +26,13 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Auth\ResetPasswordController;
 use App\Http\Controllers\Auth\VerificationController;
+use App\Http\Controllers\GuruMapel\JurnalMengajarController as GuruMapelJurnalMengajarController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\SSOController;
 use App\Http\Controllers\WaliKelas\AnggotaKelasController as WaliKelasAnggotaKelasController;
 use App\Http\Controllers\WaliKelas\DashboardController as WaliKelasDashboardController;
 use App\Http\Controllers\WaliKelas\JadwalPelajaranController as WaliKelasJadwalPelajaranController;
+use App\Http\Controllers\WaliKelas\JurnalMengajarController as WaliKelasJurnalMengajarController;
 use App\Http\Controllers\WaliKelas\PenilaianTpController as WaliKelasPenilaianTpController;
 use App\Http\Controllers\WaliKelas\PerkembanganSiswaController as WaliKelasPerkembanganSiswaController;
 use App\Http\Controllers\WaliKelas\PresensiSiswaController as WaliKelasPresensiSiswaController;
@@ -79,7 +81,7 @@ class ControllerRoleMiddlewareTest extends TestCase
         }
 
         sort($adminControllers);
-        $this->assertCount(41, $adminControllers);
+        $this->assertCount(42, $adminControllers);
 
         $yayasanOnlyControllers = [
             AnggotaJemputanController::class,
@@ -146,6 +148,12 @@ class ControllerRoleMiddlewareTest extends TestCase
 
         $waliRaporMiddlewares = collect(app()->make(WaliKelasRaporController::class)->getMiddleware())->pluck('middleware')->all();
         $this->assertContains('role:super admin|wali kelas', $waliRaporMiddlewares);
+
+        $waliJurnalMiddlewares = collect(app()->make(WaliKelasJurnalMengajarController::class)->getMiddleware())->pluck('middleware')->all();
+        $this->assertContains('role:super admin|wali kelas', $waliJurnalMiddlewares);
+
+        $guruMapelJurnalMiddlewares = collect(app()->make(GuruMapelJurnalMengajarController::class)->getMiddleware())->pluck('middleware')->all();
+        $this->assertContains('role:super admin|guru mapel sd', $guruMapelJurnalMiddlewares);
     }
 
     public function test_auth_and_sso_controllers_remain_accessible_without_super_admin_or_wali_kelas_role(): void

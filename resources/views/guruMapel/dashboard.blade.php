@@ -588,23 +588,32 @@
                             </a>
                         </div>
                         <div class="p-3">
+                            @php
+                                $gmScheduleBlocks = $jadwalHariIniBlocks
+                                    ?? \App\Services\Kbm\JurnalMengajarService::mergeAndAnnotateDashboardSlots($jadwalHariIni, collect(), true);
+                                $gmTodayStr = $todayDate->toDateString();
+                            @endphp
                             @if (! $isWeekday)
                                 <div class="text-center py-2 text-muted small">
                                     <i class="fa fa-coffee mr-1" style="color: #94a3b8;"></i>
                                     Akhir pekan ({{ $jadwalMingguanCount }} sesi mengajar aktif Senin–Jumat).
                                 </div>
-                            @elseif ($jadwalHariIni->isEmpty())
+                            @elseif ($gmScheduleBlocks->isEmpty())
                                 <div class="text-center py-2 text-muted small">
                                     Tidak ada jadwal mengajar Anda pada hari {{ $todayDayLabel }}.
                                 </div>
                             @else
                                 <div class="d-flex flex-column" style="gap: 0.42rem;">
-                                    @foreach ($jadwalHariIni as $slot)
+                                    @foreach ($gmScheduleBlocks as $block)
+                                        @php
+                                            $slot = $block['primary'];
+                                            $blockJurnal = $block['jurnal'] ?? null;
+                                        @endphp
                                         <div class="gm-timeline-item">
                                             <div class="gm-timeline-time">
-                                                <div>Jam {{ $slot->jamPelajaran?->jam_ke ?? '-' }}</div>
+                                                <div>{{ $block['isMerged'] ? $block['jamRangeLabel'].' ('.$block['span'].' JP)' : 'Jam '.($slot->jamPelajaran?->jam_ke ?? '-') }}</div>
                                                 <div style="font-size: 0.6rem; font-weight: 600; color: #64748b;">
-                                                    {{ $slot->jamPelajaran?->rentang_waktu ?? '-' }}
+                                                    {{ $block['rentangWaktu'] }}
                                                 </div>
                                             </div>
                                             <div style="min-width: 0; flex: 1 1 auto;">
@@ -619,6 +628,24 @@
                                                 <span class="badge badge-light flex-shrink-0" style="border: 1px solid #e2e8f0; color: #475569; font-size: 0.64rem;">
                                                     {{ $slot->ruang }}
                                                 </span>
+                                            @endif
+                                            @if ($blockJurnal)
+                                                <a href="{{ route('guru-mapel.jurnal-mengajar.show', $blockJurnal) }}"
+                                                    class="badge badge-success flex-shrink-0" style="font-size: 0.64rem; text-decoration: none;">
+                                                    <i class="fa fa-check"></i> Jurnal
+                                                </a>
+                                            @else
+                                                <a href="{{ route('guru-mapel.jurnal-mengajar.create', \App\Support\Sqid::encodeQueryParams([
+                                                    'jadwal_pelajaran_id' => $slot->id,
+                                                    'kelas_id' => $slot->kelas?->id,
+                                                    'tanggal' => $gmTodayStr,
+                                                    'jam_mulai_ke' => $block['jamMulaiKe'],
+                                                    'jam_selesai_ke' => $block['jamSelesaiKe'],
+                                                ])) }}"
+                                                    class="badge flex-shrink-0 text-white"
+                                                    style="background: #ea580c; font-size: 0.64rem; text-decoration: none;">
+                                                    Isi Jurnal
+                                                </a>
                                             @endif
                                         </div>
                                     @endforeach

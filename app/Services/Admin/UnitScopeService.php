@@ -16,6 +16,7 @@ use App\Models\Admin\DataMaster\SiswaMutasi;
 use App\Models\Admin\DataMaster\Titimangsa;
 use App\Models\Admin\Informasi\KalenderAkademik;
 use App\Models\Admin\Informasi\Pengumuman;
+use App\Models\Admin\Kbm\JurnalMengajar;
 use App\Models\Admin\Pelajaran\JadwalPelajaran;
 use App\Models\Admin\Pelajaran\JamPelajaran;
 use App\Models\Admin\Pelajaran\MataPelajaran;
@@ -698,7 +699,7 @@ class UnitScopeService
             });
         }
 
-        if ($model instanceof AnggotaKelas || $model instanceof JadwalPelajaran || $model instanceof PenilaianFinalisasi) {
+        if ($model instanceof AnggotaKelas || $model instanceof JadwalPelajaran || $model instanceof PenilaianFinalisasi || $model instanceof JurnalMengajar) {
             $model->loadMissing('kelas:id,akademik_master_sekolah_id,jenjang_kelas');
             $kelas = $model->kelas;
 

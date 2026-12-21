@@ -28,6 +28,7 @@ use App\Models\Admin\DataPelengkap\Penghasilan;
 use App\Models\Admin\DataPelengkap\Transportasi;
 use App\Models\Admin\Informasi\KalenderAkademik;
 use App\Models\Admin\Informasi\Pengumuman;
+use App\Models\Admin\Kbm\JurnalMengajar;
 use App\Models\Admin\Pelajaran\JadwalPelajaran;
 use App\Models\Admin\Pelajaran\JamPelajaran;
 use App\Models\Admin\Pelajaran\KelompokPelajaran;
@@ -52,6 +53,7 @@ use App\Policies\AspekTpPolicy;
 use App\Policies\CatatanRaporWaliPolicy;
 use App\Policies\EkstrakurikulerPolicy;
 use App\Policies\JadwalPelajaranPolicy;
+use App\Policies\JurnalMengajarPolicy;
 use App\Policies\KalenderAkademikPolicy;
 use App\Policies\KelasPolicy;
 use App\Policies\KeputusanKenaikanKelasPolicy;
@@ -101,6 +103,7 @@ class AppServiceProvider extends ServiceProvider
         KalenderAkademik::class => KalenderAkademikPolicy::class,
         Pengumuman::class => UnitScopedPolicy::class,
         JadwalPelajaran::class => JadwalPelajaranPolicy::class,
+        JurnalMengajar::class => JurnalMengajarPolicy::class,
         JamPelajaran::class => UnitScopedPolicy::class,
         KelompokPelajaran::class => AdminOnlyPolicy::class,
         MataPelajaran::class => UnitScopedPolicy::class,

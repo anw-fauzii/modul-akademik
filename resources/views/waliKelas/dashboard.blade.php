@@ -910,23 +910,33 @@
                             </a>
                         </div>
                         <div class="p-3">
+                            @php
+                                $wkScheduleBlocks = $jadwalHariIniBlocks
+                                    ?? \App\Services\Kbm\JurnalMengajarService::mergeAndAnnotateDashboardSlots($jadwalHariIni, collect(), false);
+                                $wkIsSdClass = strtoupper(trim((string) ($selectedKelas?->jenjang_kelas ?? ''))) === \App\Models\Admin\Kbm\JurnalMengajar::TARGET_UNIT;
+                                $wkTodayStr = $todayDate->toDateString();
+                            @endphp
                             @if (! $isWeekday)
                                 <div class="text-center py-2 text-muted small">
                                     <i class="fa fa-coffee mr-1" style="color: #94a3b8;"></i>
                                     Akhir pekan ({{ $jadwalMingguanCount }} sesi aktif Senin–Jumat).
                                 </div>
-                            @elseif ($jadwalHariIni->isEmpty())
+                            @elseif ($wkScheduleBlocks->isEmpty())
                                 <div class="text-center py-2 text-muted small">
                                     Belum ada jadwal tercatat untuk hari {{ $todayDayLabel }}.
                                 </div>
                             @else
                                 <div class="d-flex flex-column" style="gap: 0.42rem;">
-                                    @foreach ($jadwalHariIni->take(4) as $slot)
+                                    @foreach ($wkScheduleBlocks->take(5) as $block)
+                                        @php
+                                            $slot = $block['primary'];
+                                            $blockJurnal = $block['jurnal'] ?? null;
+                                        @endphp
                                         <div class="wk-timeline-item">
                                             <div class="wk-timeline-time">
-                                                <div>Jam {{ $slot->jamPelajaran?->jam_ke ?? '-' }}</div>
+                                                <div>{{ $block['isMerged'] ? $block['jamRangeLabel'].' ('.$block['span'].' JP)' : 'Jam '.($slot->jamPelajaran?->jam_ke ?? '-') }}</div>
                                                 <div style="font-size: 0.6rem; font-weight: 600; color: #64748b;">
-                                                    {{ $slot->jamPelajaran?->rentang_waktu ?? '-' }}
+                                                    {{ $block['rentangWaktu'] }}
                                                 </div>
                                             </div>
                                             <div style="min-width: 0; flex: 1 1 auto;">
@@ -941,6 +951,26 @@
                                                 <span class="badge badge-light flex-shrink-0" style="border: 1px solid #e2e8f0; color: #475569; font-size: 0.64rem;">
                                                     {{ $slot->ruang }}
                                                 </span>
+                                            @endif
+                                            @if ($wkIsSdClass)
+                                                @if ($blockJurnal)
+                                                    <a href="{{ route('wali-kelas.jurnal-mengajar.show', $blockJurnal) }}"
+                                                        class="badge badge-success flex-shrink-0" style="font-size: 0.64rem; text-decoration: none;">
+                                                        <i class="fa fa-check"></i> Jurnal
+                                                    </a>
+                                                @else
+                                                    <a href="{{ route('wali-kelas.jurnal-mengajar.create', \App\Support\Sqid::encodeQueryParams([
+                                                        'jadwal_pelajaran_id' => $slot->id,
+                                                        'kelas_id' => $selectedKelas?->id,
+                                                        'tanggal' => $wkTodayStr,
+                                                        'jam_mulai_ke' => $block['jamMulaiKe'],
+                                                        'jam_selesai_ke' => $block['jamSelesaiKe'],
+                                                    ])) }}"
+                                                        class="badge flex-shrink-0 text-white"
+                                                        style="background: #ea580c; font-size: 0.64rem; text-decoration: none;">
+                                                        Isi Jurnal
+                                                    </a>
+                                                @endif
                                             @endif
                                         </div>
                                     @endforeach

@@ -26,6 +26,7 @@ use App\Http\Controllers\Admin\DataPelengkap\PenghasilanController;
 use App\Http\Controllers\Admin\DataPelengkap\TransportasiController;
 use App\Http\Controllers\Admin\Informasi\KalenderAkademikController;
 use App\Http\Controllers\Admin\Informasi\PengumumanController;
+use App\Http\Controllers\Admin\Kbm\JurnalMengajarController as AdminJurnalMengajarController;
 use App\Http\Controllers\Admin\Pelajaran\JadwalPelajaranController;
 use App\Http\Controllers\Admin\Pelajaran\JamPelajaranController;
 use App\Http\Controllers\Admin\Pelajaran\KelompokPelajaranController;
@@ -44,6 +45,7 @@ use App\Http\Controllers\Admin\T2q\YaumiyahTahsinController;
 use App\Http\Controllers\Admin\TujuanPembelajaran\TujuanPembelajaranController;
 use App\Http\Controllers\GuruMapel\DashboardController as GuruMapelDashboardController;
 use App\Http\Controllers\GuruMapel\JadwalPelajaranController as GuruMapelJadwalPelajaranController;
+use App\Http\Controllers\GuruMapel\JurnalMengajarController as GuruMapelJurnalMengajarController;
 use App\Http\Controllers\GuruMapel\PenilaianEkstrakurikulerController as GuruMapelPenilaianEkstrakurikulerController;
 use App\Http\Controllers\GuruMapel\PenilaianTpController as GuruMapelPenilaianTpController;
 use App\Http\Controllers\GuruMapel\PerkembanganSiswaController as GuruMapelPerkembanganSiswaController;
@@ -61,6 +63,7 @@ use App\Http\Controllers\WaliKelas\AnggotaKelasController as WaliKelasAnggotaKel
 use App\Http\Controllers\WaliKelas\CatatanRaporController as WaliKelasCatatanRaporController;
 use App\Http\Controllers\WaliKelas\DashboardController as WaliKelasDashboardController;
 use App\Http\Controllers\WaliKelas\JadwalPelajaranController as WaliKelasJadwalPelajaranController;
+use App\Http\Controllers\WaliKelas\JurnalMengajarController as WaliKelasJurnalMengajarController;
 use App\Http\Controllers\WaliKelas\PenilaianEkstrakurikulerController as WaliKelasPenilaianEkstrakurikulerController;
 use App\Http\Controllers\WaliKelas\PenilaianTpController as WaliKelasPenilaianTpController;
 use App\Http\Controllers\WaliKelas\PerkembanganSiswaController as WaliKelasPerkembanganSiswaController;
@@ -96,6 +99,9 @@ Route::middleware(['auth', 'sso.check', 'nocache', 'sqid.decode'])->group(functi
         ->name('wali-kelas.anggota-kelas.show');
     Route::get('/wali-kelas/jadwal-pelajaran', [WaliKelasJadwalPelajaranController::class, 'index'])
         ->name('wali-kelas.jadwal-pelajaran.index');
+    Route::resource('/wali-kelas/jurnal-mengajar', WaliKelasJurnalMengajarController::class)
+        ->names('wali-kelas.jurnal-mengajar')
+        ->parameters(['jurnal-mengajar' => 'jurnal_mengajar']);
     Route::get('/wali-kelas/perkembangan-siswa', [WaliKelasPerkembanganSiswaController::class, 'index'])
         ->name('wali-kelas.perkembangan-siswa.index');
     Route::get('/wali-kelas/perkembangan-siswa/{anggota_kelas}', [WaliKelasPerkembanganSiswaController::class, 'show'])
@@ -200,6 +206,9 @@ Route::middleware(['auth', 'sso.check', 'nocache', 'sqid.decode'])->group(functi
         ->name('guru-mapel.dashboard');
     Route::get('/guru-mapel/jadwal-pelajaran', [GuruMapelJadwalPelajaranController::class, 'index'])
         ->name('guru-mapel.jadwal-pelajaran.index');
+    Route::resource('/guru-mapel/jurnal-mengajar', GuruMapelJurnalMengajarController::class)
+        ->names('guru-mapel.jurnal-mengajar')
+        ->parameters(['jurnal-mengajar' => 'jurnal_mengajar']);
     Route::get('/guru-mapel/perkembangan-siswa', [GuruMapelPerkembanganSiswaController::class, 'index'])
         ->name('guru-mapel.perkembangan-siswa.index');
     Route::get('/guru-mapel/perkembangan-siswa/{anggota_kelas}', [GuruMapelPerkembanganSiswaController::class, 'show'])
@@ -409,6 +418,10 @@ Route::middleware(['auth', 'sso.check', 'nocache', 'sqid.decode'])->group(functi
     Route::resource('/pelajaran/jadwal-pelajaran', JadwalPelajaranController::class)
         ->except(['show'])
         ->parameters(['jadwal-pelajaran' => 'jadwal_pelajaran']);
+
+    // Jurnal Mengajar KBM (SD)
+    Route::resource('/kbm/jurnal-mengajar', AdminJurnalMengajarController::class)
+        ->parameters(['jurnal-mengajar' => 'jurnal_mengajar']);
 
     // Tujuan Pembelajaran
     Route::get('/tujuan-pembelajaran/tp/export', [TujuanPembelajaranController::class, 'export'])

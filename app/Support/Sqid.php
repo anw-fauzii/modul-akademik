@@ -27,6 +27,7 @@ use App\Models\Admin\DataPelengkap\Penghasilan;
 use App\Models\Admin\DataPelengkap\Transportasi;
 use App\Models\Admin\Informasi\KalenderAkademik;
 use App\Models\Admin\Informasi\Pengumuman;
+use App\Models\Admin\Kbm\JurnalMengajar;
 use App\Models\Admin\Pelajaran\JadwalPelajaran;
 use App\Models\Admin\Pelajaran\JamPelajaran;
 use App\Models\Admin\Pelajaran\KelompokPelajaran;
@@ -103,6 +104,7 @@ final class Sqid
         41 => KeputusanKenaikanKelas::class,
         42 => KalenderAkademik::class,
         43 => Angkatan::class,
+        44 => JurnalMengajar::class,
     ];
 
     /**
@@ -130,6 +132,8 @@ final class Sqid
         'mata_pelajaran_id' => MataPelajaran::class,
         'ekstrakurikuler_id' => Ekstrakurikuler::class,
         'jemputan_id' => Jemputan::class,
+        'jadwal_pelajaran_id' => JadwalPelajaran::class,
+        'jurnal_mengajar_id' => JurnalMengajar::class,
         'kelompok_pelajaran_id' => KelompokPelajaran::class,
         'jam_pelajaran_id' => JamPelajaran::class,
         'tujuan_pembelajaran_id' => TujuanPembelajaran::class,
