@@ -1,7 +1,7 @@
 @extends('layouts.appui')
 
 @section('title')
-    <title>Jadwal Pelajaran</title>
+    <title>Jadwal Pelajaran </title>
 @endsection
 
 @section('content')
