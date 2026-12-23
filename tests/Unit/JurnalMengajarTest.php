@@ -709,7 +709,33 @@ class JurnalMengajarTest extends TestCase
         $jurnal2->setRelation('tujuanPembelajaran', new EloquentCollection);
         $jurnal2->setRelation('presensiSesi', new EloquentCollection);
 
-        $jurnalList = new EloquentCollection([$jurnal1, $jurnal2]);
+        $jurnal3 = JurnalMengajar::make([
+            'akademik_master_tahun_ajaran_id' => 1,
+            'akademik_master_kelas_id' => 10,
+            'akademik_pelajaran_mata_pelajaran_id' => 30,
+            'guru_jadwal_nipy' => 'NIPY-GM-1',
+            'pengajar_nipy' => 'NIPY-GM-1',
+            'tanggal' => '2026-12-23',
+            'hari' => 3,
+            'jam_mulai_ke' => 2,
+            'jam_selesai_ke' => 3,
+            'jam_mulai_waktu' => '07:45:00',
+            'jam_selesai_waktu' => '08:25:00',
+            'jumlah_jp' => 2,
+            'status_kbm' => JurnalMengajar::STATUS_TUGAS_MANDIRI,
+            'is_guru_terlambat' => false,
+            'ringkasan_materi' => 'Latihan LKS mandiri saat rapat',
+        ]);
+        $jurnal3->id = 803;
+        $jurnal3->setRelation('tahunAjaran', $ta);
+        $jurnal3->setRelation('kelas', $kelas);
+        $jurnal3->setRelation('mataPelajaran', $pai);
+        $jurnal3->setRelation('guruJadwal', $guruMapel);
+        $jurnal3->setRelation('pengajar', $guruMapel);
+        $jurnal3->setRelation('tujuanPembelajaran', new EloquentCollection);
+        $jurnal3->setRelation('presensiSesi', new EloquentCollection);
+
+        $jurnalList = new EloquentCollection([$jurnal1, $jurnal2, $jurnal3]);
         $masterTps = new EloquentCollection([$tp1, $tp2, $tpMtk1]);
         $scheduledPairs = [
             ['kelas' => $kelas, 'mapel' => $pai],
@@ -720,20 +746,29 @@ class JurnalMengajarTest extends TestCase
         try {
             $rekap = JurnalMengajarService::aggregateSemesterRekap($jurnalList, $masterTps, $scheduledPairs);
 
-            // 1. Cek agregasi Guru, Mapel & Progres TP, dan Kejadian Siswa
+            // 1. Cek agregasi Guru (Mengajar & JP hanya menghitung terlaksana+inval, Tugas Mandiri terpisah), Mapel & Progres TP, dan Kejadian Siswa
             $this->assertCount(2, $rekap['teacherRows']);
             $gmRow = $rekap['teacherRows']->firstWhere('nipy', 'NIPY-GM-1');
-            $this->assertSame(1, $gmRow['total_sesi']);
-            $this->assertSame(2, $gmRow['total_jp']);
+            $this->assertSame(2, $gmRow['total_sesi']);
+            $this->assertSame(4, $gmRow['total_jp']);
+            $this->assertSame(1, $gmRow['mengajar_sesi']);
+            $this->assertSame(2, $gmRow['mengajar_jp']);
+            $this->assertSame(1, $gmRow['kelas_count']);
+            $this->assertSame(1, $gmRow['hari_count']);
+            $this->assertSame(1, $gmRow['tugas_mandiri']);
             $this->assertSame(1, $gmRow['terlambat_count']);
             $this->assertSame(9, $gmRow['total_telat_menit']);
 
             $waliRow = $rekap['teacherRows']->firstWhere('nipy', 'NIPY-WALI-1');
             $this->assertSame(1, $waliRow['inval']);
+            $this->assertSame(1, $waliRow['mengajar_sesi']);
+            $this->assertSame(1, $waliRow['mengajar_jp']);
+            $this->assertSame(1, $waliRow['kelas_count']);
+            $this->assertSame(1, $waliRow['hari_count']);
 
             $paiRow = $rekap['mapelTpRows']->firstWhere('mapel_id', 30);
-            $this->assertSame(2, $paiRow['total_pertemuan']);
-            $this->assertSame(3, $paiRow['total_jp']);
+            $this->assertSame(3, $paiRow['total_pertemuan']);
+            $this->assertSame(5, $paiRow['total_jp']);
             $this->assertSame(1, $paiRow['covered_tp_count']);
             $this->assertSame(2, $paiRow['master_tp_count']);
             $this->assertSame(50.0, $paiRow['progress_tp_pct']);
@@ -783,10 +818,10 @@ class JurnalMengajarTest extends TestCase
                 'agendaBlocks' => collect(),
                 'jurnalList' => $jurnalList,
                 'summary' => [
-                    'total_jurnal' => 2,
+                    'total_jurnal' => 3,
                     'terlaksana' => 1,
                     'inval' => 1,
-                    'tugas_mandiri' => 0,
+                    'tugas_mandiri' => 1,
                     'guru_terlambat' => 1,
                     'total_telat_menit' => 9,
                     'kejadian_siswa' => 1,
@@ -824,7 +859,7 @@ class JurnalMengajarTest extends TestCase
             // 2. Render Tab Rekap Semester view
             $rekapViewHtml = view('kbm.jurnalMengajar.index', $payload)->render();
             $this->assertStringContainsString('id="jmRekapPanel"', $rekapViewHtml);
-            $this->assertStringContainsString('Rekap Pelaksanaan &amp; Keterlambatan Guru', $rekapViewHtml);
+            $this->assertStringContainsString('Rekap Realisasi Mengajar &amp; Keterlambatan Guru', $rekapViewHtml);
             $this->assertStringContainsString('1 / 2 TP (50%)', $rekapViewHtml);
             $this->assertStringContainsString('PAI.5.1', $rekapViewHtml);
             $this->assertStringContainsString('PAI.5.2', $rekapViewHtml);

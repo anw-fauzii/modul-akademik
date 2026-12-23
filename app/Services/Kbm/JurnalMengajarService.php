@@ -383,7 +383,9 @@ class JurnalMengajarService
                     'nipy' => $pengajarNipy !== '' ? $pengajarNipy : '-',
                     'nama_guru' => $pengajarNama,
                     'total_sesi' => 0,
+                    'mengajar_sesi' => 0,
                     'total_jp' => 0,
+                    'mengajar_jp' => 0,
                     'terlaksana' => 0,
                     'inval' => 0,
                     'tugas_mandiri' => 0,
@@ -392,6 +394,8 @@ class JurnalMengajarService
                     'terlambat_count' => 0,
                     'total_telat_menit' => 0,
                     'kelas_set' => [],
+                    'teaching_kelas_set' => [],
+                    'tanggal_set' => [],
                     'keterangan_telat_list' => [],
                 ];
             }
@@ -402,7 +406,20 @@ class JurnalMengajarService
                 $teacherMap[$pengajarKey]['kelas_set'][$kelasNama] = true;
             }
 
-            match ((string) $jurnal->status_kbm) {
+            $statusKbm = (string) $jurnal->status_kbm;
+            $isTeachingInClass = in_array($statusKbm, [JurnalMengajar::STATUS_TERLAKSANA, JurnalMengajar::STATUS_INVAL], true);
+            if ($isTeachingInClass) {
+                $teacherMap[$pengajarKey]['mengajar_sesi']++;
+                $teacherMap[$pengajarKey]['mengajar_jp'] += $jp;
+                if ($kelasNama !== '-') {
+                    $teacherMap[$pengajarKey]['teaching_kelas_set'][$kelasNama] = true;
+                }
+                if ($jurnal->tanggal instanceof Carbon) {
+                    $teacherMap[$pengajarKey]['tanggal_set'][$jurnal->tanggal->toDateString()] = true;
+                }
+            }
+
+            match ($statusKbm) {
                 JurnalMengajar::STATUS_TERLAKSANA => $teacherMap[$pengajarKey]['terlaksana']++,
                 JurnalMengajar::STATUS_INVAL => $teacherMap[$pengajarKey]['inval']++,
                 JurnalMengajar::STATUS_TUGAS_MANDIRI => $teacherMap[$pengajarKey]['tugas_mandiri']++,
@@ -506,13 +523,17 @@ class JurnalMengajarService
             ->map(static function (array $row): array {
                 $kelasList = array_keys($row['kelas_set']);
                 sort($kelasList, SORT_NATURAL | SORT_FLAG_CASE);
-                unset($row['kelas_set']);
+                $teachingKelasCount = count($row['teaching_kelas_set']);
+                $hariCount = count($row['tanggal_set']);
+                unset($row['kelas_set'], $row['teaching_kelas_set'], $row['tanggal_set']);
                 $row['kelas_list'] = $kelasList;
+                $row['kelas_count'] = $teachingKelasCount;
+                $row['hari_count'] = $hariCount;
 
                 return $row;
             })
             ->sort(static function (array $a, array $b): int {
-                $jpCmp = $b['total_jp'] <=> $a['total_jp'];
+                $jpCmp = $b['mengajar_jp'] <=> $a['mengajar_jp'];
 
                 return $jpCmp !== 0 ? $jpCmp : strnatcasecmp($a['nama_guru'], $b['nama_guru']);
             })

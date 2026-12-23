@@ -2,14 +2,20 @@
 
 namespace App\Http\Controllers\Admin\Pelajaran;
 
+use App\Exports\Admin\Pelajaran\JadwalGuruWorkloadExport;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\Pelajaran\JadwalPelajaranRequest;
 use App\Models\Admin\Pelajaran\JadwalPelajaran;
 use App\Services\Admin\Pelajaran\JadwalPelajaranService;
 use App\Support\Sqid;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
+use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class JadwalPelajaranController extends Controller
 {
@@ -18,6 +24,7 @@ class JadwalPelajaranController extends Controller
     ) {
         $this->middleware('role:super admin|admin unit');
         $this->authorizeResource(JadwalPelajaran::class, 'jadwal_pelajaran');
+        $this->middleware('can:viewAny,'.JadwalPelajaran::class)->only(['exportGuruExcel', 'exportGuruPdf']);
         $this->middleware('can:toggleStatus,jadwal_pelajaran')->only(['toggleStatus']);
     }
 
@@ -28,15 +35,67 @@ class JadwalPelajaranController extends Controller
     {
         return view(
             'admin.pelajaran.jadwalPelajaran.index',
-            $this->service->getIndexData($request->only([
-                'tahun_ajaran_id',
-                'unit',
-                'kelas_id',
-                'hari',
-                'status',
-                'search',
-            ]), null, null, $request->user())
+            $this->service->getIndexData($this->extractIndexFilters($request), null, null, $request->user())
         );
+    }
+
+    /**
+     * Mengekspor rekap beban mengajar mingguan guru dari jadwal pelajaran ke Excel.
+     */
+    public function exportGuruExcel(Request $request): BinaryFileResponse
+    {
+        $payload = $this->service->getTeacherWorkloadExportData($this->extractIndexFilters($request), $request->user());
+
+        return Excel::download(
+            new JadwalGuruWorkloadExport($payload),
+            $this->buildTeacherWorkloadFilename($payload, 'xlsx')
+        );
+    }
+
+    /**
+     * Mencetak rekap beban mengajar mingguan guru dari jadwal pelajaran ke PDF.
+     */
+    public function exportGuruPdf(Request $request): Response
+    {
+        $payload = $this->service->getTeacherWorkloadExportData($this->extractIndexFilters($request), $request->user());
+
+        return Pdf::loadView('pdf.pelajaran.jadwal-guru-rekap', $payload)
+            ->setPaper('a4', 'landscape')
+            ->stream($this->buildTeacherWorkloadFilename($payload, 'pdf'));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function extractIndexFilters(Request $request): array
+    {
+        return $request->only([
+            'tahun_ajaran_id',
+            'unit',
+            'kelas_id',
+            'hari',
+            'status',
+            'search',
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    protected function buildTeacherWorkloadFilename(array $payload, string $ext): string
+    {
+        $selectedKelas = $payload['selectedKelas'] ?? null;
+        $selectedTa = $payload['selectedTahunAjaran'] ?? null;
+        $unit = trim((string) ($payload['filters']['unit'] ?? ''));
+
+        $scopeSlug = $selectedKelas
+            ? Str::slug($selectedKelas->nama_kelas)
+            : ($unit !== '' ? Str::slug($unit) : 'semua-unit');
+        $taSlug = $selectedTa
+            ? Str::slug($selectedTa->nama_tahun_ajaran.'-'.$selectedTa->semester)
+            : 'semua-ta';
+
+        return "rekap-beban-mengajar-guru-{$scopeSlug}-{$taSlug}.{$ext}";
     }
 
     /**

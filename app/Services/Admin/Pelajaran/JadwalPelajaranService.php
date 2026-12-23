@@ -4,12 +4,15 @@ namespace App\Services\Admin\Pelajaran;
 
 use App\Models\Admin\DataMaster\Karyawan;
 use App\Models\Admin\DataMaster\Kelas;
+use App\Models\Admin\DataMaster\Sekolah;
 use App\Models\Admin\DataMaster\TahunAjaran;
 use App\Models\Admin\Pelajaran\JadwalPelajaran;
 use App\Models\Admin\Pelajaran\JamPelajaran;
 use App\Models\Admin\Pelajaran\MataPelajaran;
 use App\Models\User;
+use App\Services\Admin\DataMaster\TitimangsaService;
 use App\Services\Admin\UnitScopeService;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Collection as SupportCollection;
@@ -211,6 +214,7 @@ class JadwalPelajaranService
         return [
             'jadwalPelajaran' => $sortedJadwal,
             'summary' => $this->getHariStatistics($filters, $isScoped ? null : $user),
+            'teacherWorkload' => self::summarizeTeacherWorkload($sortedJadwal),
             'filters' => $filters,
             'tahunAjaranOptions' => $tahunAjaranOptions,
             'kelasOptions' => $kelasOptions,
@@ -219,6 +223,190 @@ class JadwalPelajaranService
             'selectedKelas' => $selectedKelas,
             'weeklyMatrix' => $weeklyMatrix,
         ];
+    }
+
+    /**
+     * Mempersiapkan payload lengkap untuk Export Excel & PDF Rekap Beban Mengajar Guru per Semester.
+     *
+     * @param  array<string, mixed>  $input
+     * @return array<string, mixed>
+     */
+    public function getTeacherWorkloadExportData(array $input = [], ?User $user = null): array
+    {
+        $data = $this->getIndexData($input, null, null, $user);
+
+        $selectedTaId = $this->resolvePositiveInt($data['filters']['tahun_ajaran_id'] ?? null);
+        $selectedTa = $selectedTaId !== null
+            ? $data['tahunAjaranOptions']->firstWhere('id', $selectedTaId)
+            : ($data['tahunAjaranOptions']->firstWhere('is_active', true) ?? $data['tahunAjaranOptions']->first());
+
+        $unitContext = $this->scopeService()->resolveContext($user);
+        $sekolah = $unitContext['activeSekolah'] ?? null;
+        if (! $sekolah instanceof Sekolah) {
+            $sekolahQuery = Sekolah::query()
+                ->select(['id', 'nama_yayasan', 'nama_sekolah', 'kode_unit', 'jenjang_kelas', 'alamat_lengkap', 'kabupaten', 'telepon', 'email', 'website'])
+                ->orderBy('id');
+            $unit = strtoupper(trim((string) ($data['filters']['unit'] ?? '')));
+            if ($unit !== '' && $unit !== 'ALL') {
+                $sekolahQuery->whereRaw('UPPER(jenjang_kelas) = ?', [$unit]);
+            }
+            $sekolah = $sekolahQuery->first();
+        }
+
+        $titimangsa = $data['selectedKelas']
+            ? app(TitimangsaService::class)->resolveForKelas($data['selectedKelas'], 'semester')
+            : null;
+
+        return [
+            ...$data,
+            'selectedTahunAjaran' => $selectedTa,
+            'sekolah' => $sekolah,
+            'titimangsa' => $titimangsa,
+            'kelas' => $data['selectedKelas'],
+            'logoDataUri' => $this->resolveLogoDataUri(),
+            'printedAt' => Carbon::now()->locale('id')->translatedFormat('d F Y H:i'),
+            'printedBy' => $user?->name ?? 'Admin',
+        ];
+    }
+
+    /**
+     * Menghitung ringkasan beban mengajar mingguan per guru dari koleksi jadwal pelajaran aktif tanpa query tambahan:
+     * Mengajar (jumlah blok pertemuan), JP (jumlah jam pelajaran), Kelas (unik), dan Hari (unik Senin–Jumat).
+     *
+     * @param  iterable<int, JadwalPelajaran>  $jadwalPelajaran
+     * @return array{
+     *     rows: SupportCollection<int, array{
+     *         nipy: string,
+     *         nama_guru: string,
+     *         mengajar_count: int,
+     *         jp_count: int,
+     *         kelas_count: int,
+     *         kelas_names: list<string>,
+     *         hari_count: int,
+     *         hari_names: list<string>
+     *     }>,
+     *     totals: array{guru: int, mengajar: int, jp: int, kelas: int, hari: int}
+     * }
+     */
+    public static function summarizeTeacherWorkload(iterable $jadwalPelajaran): array
+    {
+        $teacherBuckets = [];
+        $activeByTeacherKelasHari = [];
+        $allKelasSet = [];
+        $allHariSet = [];
+
+        foreach ($jadwalPelajaran as $slot) {
+            if (! $slot instanceof JadwalPelajaran || ! $slot->status) {
+                continue;
+            }
+
+            $nipy = trim((string) ($slot->karyawan_nipy ?? ''));
+            if ($nipy === '') {
+                continue;
+            }
+
+            $guru = $slot->relationLoaded('guru') ? $slot->guru : null;
+            $kelas = $slot->relationLoaded('kelas') ? $slot->kelas : null;
+            $kelasId = (int) ($slot->akademik_master_kelas_id ?? 0);
+            $kelasNama = trim((string) ($kelas?->nama_kelas ?? ''));
+            $hariCode = (int) ($slot->hari ?? 0);
+
+            if (! isset($teacherBuckets[$nipy])) {
+                $teacherBuckets[$nipy] = [
+                    'nipy' => $nipy,
+                    'nama_guru' => $guru?->nama_gelar ?? $nipy,
+                    'mengajar_count' => 0,
+                    'jp_count' => 0,
+                    'kelas_set' => [],
+                    'hari_set' => [],
+                ];
+            }
+
+            $teacherBuckets[$nipy]['jp_count']++;
+            if ($kelasId > 0) {
+                $teacherBuckets[$nipy]['kelas_set'][$kelasId] = $kelasNama !== '' ? $kelasNama : "Kelas #{$kelasId}";
+                $allKelasSet[$kelasId] = true;
+            }
+            if ($hariCode >= JadwalPelajaran::HARI_SENIN && $hariCode <= JadwalPelajaran::HARI_JUMAT) {
+                $teacherBuckets[$nipy]['hari_set'][$hariCode] = true;
+                $allHariSet[$hariCode] = true;
+            }
+
+            $activeByTeacherKelasHari[$nipy][$kelasId][$hariCode][] = $slot;
+        }
+
+        // Hitung jumlah blok mengajar (slot identik berurutan pada kelas & hari sama dihitung 1 sesi mengajar)
+        foreach ($activeByTeacherKelasHari as $nipy => $kelasGroups) {
+            $mengajarBlocks = 0;
+            foreach ($kelasGroups as $hariGroups) {
+                foreach ($hariGroups as $daySlots) {
+                    $mengajarBlocks += self::mergeConsecutiveAgendaSlots($daySlots, false)->count();
+                }
+            }
+            $teacherBuckets[$nipy]['mengajar_count'] = $mengajarBlocks;
+        }
+
+        $totalMengajar = 0;
+        $totalJp = 0;
+
+        $rows = (new SupportCollection(array_values($teacherBuckets)))
+            ->map(static function (array $row) use (&$totalMengajar, &$totalJp): array {
+                $kelasNames = array_values($row['kelas_set']);
+                sort($kelasNames, SORT_NATURAL | SORT_FLAG_CASE);
+
+                $hariKeys = array_keys($row['hari_set']);
+                sort($hariKeys);
+                $hariNames = array_map(
+                    static fn (int $h): string => JadwalPelajaran::HARI_OPTIONS[$h] ?? (string) $h,
+                    $hariKeys
+                );
+
+                $totalMengajar += (int) $row['mengajar_count'];
+                $totalJp += (int) $row['jp_count'];
+
+                return [
+                    'nipy' => $row['nipy'],
+                    'nama_guru' => $row['nama_guru'],
+                    'mengajar_count' => (int) $row['mengajar_count'],
+                    'jp_count' => (int) $row['jp_count'],
+                    'kelas_count' => count($kelasNames),
+                    'kelas_names' => $kelasNames,
+                    'hari_count' => count($hariNames),
+                    'hari_names' => $hariNames,
+                ];
+            })
+            ->sort(static function (array $a, array $b): int {
+                $jpCmp = $b['jp_count'] <=> $a['jp_count'];
+
+                return $jpCmp !== 0 ? $jpCmp : strnatcasecmp($a['nama_guru'], $b['nama_guru']);
+            })
+            ->values();
+
+        return [
+            'rows' => $rows,
+            'totals' => [
+                'guru' => $rows->count(),
+                'mengajar' => $totalMengajar,
+                'jp' => $totalJp,
+                'kelas' => count($allKelasSet),
+                'hari' => count($allHariSet),
+            ],
+        ];
+    }
+
+    private function resolveLogoDataUri(): ?string
+    {
+        $path = public_path('storage/logo/samping.png');
+        if (! is_file($path) || ! is_readable($path)) {
+            return null;
+        }
+
+        $binary = @file_get_contents($path);
+        if ($binary === false || $binary === '') {
+            return null;
+        }
+
+        return 'data:image/png;base64,'.base64_encode($binary);
     }
 
     /**

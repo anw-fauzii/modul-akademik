@@ -421,6 +421,10 @@ Route::middleware(['auth', 'sso.check', 'nocache', 'sqid.decode'])->group(functi
     Route::resource('/pelajaran/jam-pelajaran', JamPelajaranController::class)
         ->except(['show'])
         ->parameters(['jam-pelajaran' => 'jam_pelajaran']);
+    Route::get('/pelajaran/jadwal-pelajaran/export-guru-excel', [JadwalPelajaranController::class, 'exportGuruExcel'])
+        ->name('jadwal-pelajaran.export-guru-excel');
+    Route::get('/pelajaran/jadwal-pelajaran/export-guru-pdf', [JadwalPelajaranController::class, 'exportGuruPdf'])
+        ->name('jadwal-pelajaran.export-guru-pdf');
     Route::post('/pelajaran/jadwal-pelajaran/{jadwal_pelajaran}/toggle-status', [JadwalPelajaranController::class, 'toggleStatus'])
         ->name('jadwal-pelajaran.toggle-status');
     Route::resource('/pelajaran/jadwal-pelajaran', JadwalPelajaranController::class)

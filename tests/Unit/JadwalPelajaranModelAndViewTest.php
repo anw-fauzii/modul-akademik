@@ -2,10 +2,12 @@
 
 namespace Tests\Unit;
 
+use App\Exports\Admin\Pelajaran\JadwalGuruWorkloadExport;
 use App\Http\Controllers\Admin\Pelajaran\JadwalPelajaranController;
 use App\Http\Requests\Admin\Pelajaran\JadwalPelajaranRequest;
 use App\Models\Admin\DataMaster\Karyawan;
 use App\Models\Admin\DataMaster\Kelas;
+use App\Models\Admin\DataMaster\Sekolah;
 use App\Models\Admin\DataMaster\TahunAjaran;
 use App\Models\Admin\Pelajaran\JadwalPelajaran;
 use App\Models\Admin\Pelajaran\JamPelajaran;
@@ -593,5 +595,162 @@ class JadwalPelajaranModelAndViewTest extends TestCase
         $this->assertStringContainsString(route('jadwal-pelajaran.edit', sqidFor('jadwal-pelajaran.edit', 205)), $html);
         $this->assertStringContainsString('Jam 4', $html);
         $this->assertStringContainsString('Jam 5', $html);
+    }
+
+    public function test_teacher_workload_summary_view_pdf_and_excel_export_work_without_lazy_loading(): void
+    {
+        view()->share('errors', new ViewErrorBag);
+
+        $sekolah = Sekolah::make([
+            'nama_yayasan' => 'Yayasan Prima Insani',
+            'nama_sekolah' => 'SD Garut Islamic School Prima Insani',
+            'kode_unit' => 'SD',
+            'jenjang_kelas' => 'SD',
+        ]);
+        $sekolah->id = 1;
+
+        $ta = TahunAjaran::make([
+            'nama_tahun_ajaran' => '2026/2027',
+            'semester' => '1',
+            'is_active' => true,
+        ]);
+        $ta->id = 1;
+
+        $kelas1a = Kelas::make(['akademik_master_tahun_ajaran_id' => 1, 'nama_kelas' => '1A', 'jenjang_kelas' => 'SD', 'tingkatan_kelas' => '1']);
+        $kelas1a->id = 10;
+        $kelas1b = Kelas::make(['akademik_master_tahun_ajaran_id' => 1, 'nama_kelas' => '1B', 'jenjang_kelas' => 'SD', 'tingkatan_kelas' => '1']);
+        $kelas1b->id = 11;
+
+        $jam4 = JamPelajaran::make(['unit' => 'SD', 'jam_ke' => 4, 'jam_mulai' => '08:40:00', 'jam_selesai' => '08:45:00']);
+        $jam4->id = 40;
+        $jam5 = JamPelajaran::make(['unit' => 'SD', 'jam_ke' => 5, 'jam_mulai' => '08:45:00', 'jam_selesai' => '09:15:00']);
+        $jam5->id = 41;
+        $jam6 = JamPelajaran::make(['unit' => 'SD', 'jam_ke' => 6, 'jam_mulai' => '09:15:00', 'jam_selesai' => '09:45:00']);
+        $jam6->id = 42;
+
+        $pai = MataPelajaran::make(['singkatan' => 'PAI', 'nama_mata_pelajaran' => 'Pendidikan Agama Islam', 'unit' => 'SD', 'status' => true]);
+        $pai->id = 50;
+        $mtk = MataPelajaran::make(['singkatan' => 'MTK', 'nama_mata_pelajaran' => 'Matematika', 'unit' => 'SD', 'status' => true]);
+        $mtk->id = 51;
+
+        $guru1 = Karyawan::make(['nipy' => '1110', 'nama_lengkap' => 'Nurwidya Yuliastini', 'gelar' => '']);
+        $guru2 = Karyawan::make(['nipy' => '1111', 'nama_lengkap' => 'Budi Santoso', 'gelar' => 'S.Pd']);
+
+        $makeSlot = static function (int $id, Kelas $kls, JamPelajaran $jm, int $hari, ?MataPelajaran $mp, ?Karyawan $gr, bool $status = true) use ($ta): JadwalPelajaran {
+            $slot = JadwalPelajaran::make([
+                'akademik_master_tahun_ajaran_id' => $ta->id,
+                'akademik_master_kelas_id' => $kls->id,
+                'akademik_pelajaran_jam_pelajaran_id' => $jm->id,
+                'akademik_pelajaran_mata_pelajaran_id' => $mp?->id,
+                'karyawan_nipy' => $gr?->nipy,
+                'hari' => $hari,
+                'status' => $status,
+                'keterangan' => $mp ? null : 'Istirahat',
+            ]);
+            $slot->id = $id;
+            $slot->setRelation('tahunAjaran', $ta);
+            $slot->setRelation('kelas', $kls);
+            $slot->setRelation('jamPelajaran', $jm);
+            $slot->setRelation('mataPelajaran', $mp);
+            $slot->setRelation('guru', $gr);
+
+            return $slot;
+        };
+
+        // Guru 1110: Senin 1A Jam 4+5 PAI (1 Mengajar, 2 JP) + Selasa 1B Jam 6 MTK (1 Mengajar, 1 JP) => 2 Mengajar, 3 JP, 2 Kelas, 2 Hari
+        $s1 = $makeSlot(301, $kelas1a, $jam4, 1, $pai, $guru1);
+        $s2 = $makeSlot(302, $kelas1a, $jam5, 1, $pai, $guru1);
+        $s3 = $makeSlot(303, $kelas1b, $jam6, 2, $mtk, $guru1);
+        // Guru 1111: Senin 1B Jam 4 MTK => 1 Mengajar, 1 JP, 1 Kelas, 1 Hari
+        $s4 = $makeSlot(304, $kelas1b, $jam4, 1, $mtk, $guru2);
+        // Nonaktif & tanpa guru harus diabaikan
+        $sInactive = $makeSlot(305, $kelas1a, $jam6, 1, $mtk, $guru2, false);
+        $sNoTeacher = $makeSlot(306, $kelas1a, $jam5, 2, null, null, true);
+
+        $slots = new Collection([$s1, $s2, $s3, $s4, $sInactive, $sNoTeacher]);
+
+        Model::preventLazyLoading(true);
+        try {
+            $workload = JadwalPelajaranService::summarizeTeacherWorkload($slots);
+
+            $this->assertSame(2, $workload['totals']['guru']);
+            $this->assertSame(3, $workload['totals']['mengajar']);
+            $this->assertSame(4, $workload['totals']['jp']);
+            $this->assertSame(2, $workload['totals']['kelas']);
+            $this->assertSame(2, $workload['totals']['hari']);
+
+            $row1 = $workload['rows']->firstWhere('nipy', '1110');
+            $this->assertSame(2, $row1['mengajar_count']);
+            $this->assertSame(3, $row1['jp_count']);
+            $this->assertSame(2, $row1['kelas_count']);
+            $this->assertSame(['1A', '1B'], $row1['kelas_names']);
+            $this->assertSame(2, $row1['hari_count']);
+            $this->assertSame(['Senin', 'Selasa'], $row1['hari_names']);
+
+            $row2 = $workload['rows']->firstWhere('nipy', '1111');
+            $this->assertSame(1, $row2['mengajar_count']);
+            $this->assertSame(1, $row2['jp_count']);
+            $this->assertSame(1, $row2['kelas_count']);
+
+            $filters = ['tahun_ajaran_id' => '1', 'unit' => 'SD', 'kelas_id' => '', 'hari' => '', 'status' => 'all', 'search' => ''];
+            $payload = [
+                'jadwalPelajaran' => $slots,
+                'summary' => ['total' => 6, 'aktif' => 5, 'nonaktif' => 1, 'per_hari' => [1 => 4, 2 => 2, 3 => 0, 4 => 0, 5 => 0]],
+                'teacherWorkload' => $workload,
+                'filters' => $filters,
+                'tahunAjaranOptions' => new Collection([$ta]),
+                'kelasOptions' => new Collection([$kelas1a, $kelas1b]),
+                'unitOptions' => JamPelajaran::UNIT_OPTIONS,
+                'hariOptions' => JadwalPelajaran::HARI_OPTIONS,
+                'selectedKelas' => null,
+                'weeklyMatrix' => null,
+                'selectedTahunAjaran' => $ta,
+                'sekolah' => $sekolah,
+                'kelas' => null,
+                'logoDataUri' => null,
+                'printedAt' => '22 Desember 2026 07:05',
+                'printedBy' => 'Super Admin',
+            ];
+
+            $indexHtml = view('admin.pelajaran.jadwalPelajaran.index', $payload)->render();
+            $this->assertStringContainsString('id="jpTabBtnJadwal"', $indexHtml);
+            $this->assertStringContainsString('id="jpTabBtnRekap"', $indexHtml);
+            $this->assertStringContainsString('id="jpPaneJadwal"', $indexHtml);
+            $this->assertStringContainsString('id="jpPaneRekap"', $indexHtml);
+            $this->assertStringContainsString('Jadwal &amp; Daftar Slot', $indexHtml);
+            $this->assertStringContainsString('Rekap Beban Mengajar Guru (Per Minggu)', $indexHtml);
+            $this->assertStringContainsString('Nurwidya Yuliastini', $indexHtml);
+            $this->assertStringContainsString('1110', $indexHtml);
+            $this->assertStringContainsString(route('jadwal-pelajaran.export-guru-pdf'), $indexHtml);
+            $this->assertStringContainsString(route('jadwal-pelajaran.export-guru-excel'), $indexHtml);
+            $this->assertStringNotContainsString('Asistensi', $indexHtml);
+
+            $rekapTabHtml = view('admin.pelajaran.jadwalPelajaran.index', [...$payload, 'tab' => 'rekap'])->render();
+            $this->assertStringContainsString('value="rekap"', $rekapTabHtml);
+            $this->assertStringContainsString('id="jpPaneJadwal" role="tabpanel" aria-labelledby="jpTabBtnJadwal"'."\n            ".'class="jp-tab-pane is-hidden"', $rekapTabHtml);
+            $this->assertStringContainsString('id="jpPaneRekap" role="tabpanel" aria-labelledby="jpTabBtnRekap"'."\n            ".'class="jp-tab-pane "', $rekapTabHtml);
+
+            $pdfHtml = view('pdf.pelajaran.jadwal-guru-rekap', $payload)->render();
+            $this->assertStringContainsString('Rekap Beban Mengajar Guru (Jadwal Pelajaran)', $pdfHtml);
+            $this->assertStringContainsString('01 Juli 2026 - 31 Desember 2026', $pdfHtml);
+            $this->assertStringContainsString('Nurwidya Yuliastini', $pdfHtml);
+            $this->assertStringContainsString('Total Keseluruhan (2 Guru)', $pdfHtml);
+
+            $export = new JadwalGuruWorkloadExport($payload);
+            $sheets = $export->sheets();
+            $this->assertCount(2, $sheets);
+            $this->assertSame('Beban Mengajar Guru', $sheets[0]->title());
+            $this->assertSame('Rincian Slot Aktif', $sheets[1]->title());
+            $sheet1Array = $sheets[0]->array();
+            $this->assertSame(['No', 'NIPY', 'Nama Guru', 'Mengajar', 'JP', 'Kelas', 'Hari', 'Daftar Kelas', 'Daftar Hari'], $sheet1Array[4]);
+            $this->assertSame('TOTAL', end($sheet1Array)[0]);
+            $this->assertSame(4, end($sheet1Array)[4]);
+            $this->assertCount(9, $sheets[1]->array()); // 5 heading/meta/header rows + 4 active slots w/ teacher
+        } finally {
+            Model::preventLazyLoading(false);
+        }
+
+        $this->assertNotEmpty(route('jadwal-pelajaran.export-guru-excel'));
+        $this->assertNotEmpty(route('jadwal-pelajaran.export-guru-pdf'));
     }
 }

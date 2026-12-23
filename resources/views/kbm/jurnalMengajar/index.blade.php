@@ -959,20 +959,24 @@
 
                 <!-- TAB 2: REKAP SEMESTER -->
                 <div id="jmRekapPanel">
+                    @php
+                        $rekapMengajarSesi = $rekapTeachers->sum(static fn ($r) => (int) ($r['mengajar_sesi'] ?? $r['total_sesi'] ?? 0));
+                        $rekapMengajarJp = $rekapTeachers->sum(static fn ($r) => (int) ($r['mengajar_jp'] ?? $r['total_jp'] ?? 0));
+                    @endphp
                     <!-- BLOK 1: REKAP GURU & KETERLAMBATAN -->
                     <div class="jm-card">
                         <div class="jm-card-head">
                             <div>
                                 <h2 class="jm-card-title">
                                     <i class="fa fa-chalkboard-teacher" style="color: #ea580c;"></i>
-                                    <span>1. Rekap Pelaksanaan &amp; Keterlambatan Guru ({{ $rekapTeachers->count() }} Guru)</span>
+                                    <span>1. Rekap Realisasi Mengajar &amp; Keterlambatan Guru ({{ $rekapTeachers->count() }} Guru)</span>
                                 </h2>
                                 <div class="jm-card-sub">
-                                    Realisasi sesi, total JP, status Inval, dan rincian keterlambatan khusus guru pada periode {{ $periodLabel }}.
+                                    Kolom <strong>Mengajar &amp; JP</strong> menghitung realisasi di kelas (Normal + Inval), terpisah dari Tugas Mandiri/Dibatalkan pada periode {{ $periodLabel }}.
                                 </div>
                             </div>
                             <span class="jm-badge-soft jm-badge-neutral">
-                                Total: {{ (int) ($rekapTotals['sesi'] ?? 0) }} Sesi &bull; {{ (int) ($rekapTotals['jp'] ?? 0) }} JP
+                                Mengajar: {{ $rekapMengajarSesi }} Sesi &bull; {{ $rekapMengajarJp }} JP
                             </span>
                         </div>
 
@@ -982,12 +986,12 @@
                                     <tr>
                                         <th style="width: 40px;">#</th>
                                         <th>Guru Pengajar</th>
-                                        <th>Kelas Diajar</th>
-                                        <th>Sesi</th>
-                                        <th>JP</th>
-                                        <th>Rincian Status KBM</th>
-                                        <th>Kehadiran Guru</th>
-                                        <th>Keterangan Keterlambatan</th>
+                                        <th class="text-center">Mengajar</th>
+                                        <th class="text-center">JP</th>
+                                        <th>Kelas</th>
+                                        <th class="text-center">Hari</th>
+                                        <th>Status KBM</th>
+                                        <th>Kehadiran &amp; Keterangan Telat</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -996,6 +1000,11 @@
                                             $telatCnt = (int) ($tRow['terlambat_count'] ?? 0);
                                             $telatMin = (int) ($tRow['total_telat_menit'] ?? 0);
                                             $ketList = $tRow['keterangan_telat_list'] ?? [];
+                                            $mengajarSesi = (int) ($tRow['mengajar_sesi'] ?? $tRow['total_sesi'] ?? 0);
+                                            $mengajarJp = (int) ($tRow['mengajar_jp'] ?? $tRow['total_jp'] ?? 0);
+                                            $kelasCount = (int) ($tRow['kelas_count'] ?? count($tRow['kelas_list'] ?? []));
+                                            $hariCount = (int) ($tRow['hari_count'] ?? 0);
+                                            $kelasListStr = implode(', ', $tRow['kelas_list'] ?? []);
                                         @endphp
                                         <tr>
                                             <td>{{ $loop->iteration }}</td>
@@ -1003,9 +1012,18 @@
                                                 <div style="font-weight: 700; color: #0f172a;">{{ $tRow['nama_guru'] }}</div>
                                                 <div style="font-size: 0.7rem; color: #64748b;">NIPY: {{ $tRow['nipy'] }}</div>
                                             </td>
-                                            <td>{{ implode(', ', $tRow['kelas_list'] ?? []) ?: '-' }}</td>
-                                            <td style="font-weight: 800; color: #0f172a;">{{ (int) $tRow['total_sesi'] }}</td>
-                                            <td style="font-weight: 700;">{{ (int) $tRow['total_jp'] }}</td>
+                                            <td class="text-center" style="font-weight: 800; color: #0f172a;">{{ $mengajarSesi }}</td>
+                                            <td class="text-center" style="font-weight: 800; color: #c2410c;">{{ $mengajarJp }}</td>
+                                            <td>
+                                                <span style="font-weight: 800; color: #0f172a;">{{ $kelasCount }}</span>
+                                                <span style="font-size: 0.72rem; color: #64748b;">Kelas</span>
+                                                @if ($kelasListStr !== '')
+                                                    <div style="font-size: 0.71rem; color: #475569;">{{ $kelasListStr }}</div>
+                                                @endif
+                                            </td>
+                                            <td class="text-center" style="font-weight: 700; color: #0f172a;">
+                                                {{ $hariCount }} <span style="font-size: 0.71rem; font-weight: 400; color: #64748b;">hari</span>
+                                            </td>
                                             <td>
                                                 <div class="jm-meta-badges">
                                                     <span class="badge badge-success">Normal: {{ (int) $tRow['terlaksana'] }}</span>
@@ -1014,6 +1032,9 @@
                                                     @endif
                                                     @if ((int) $tRow['tugas_mandiri'] > 0)
                                                         <span class="badge badge-info">Tugas: {{ (int) $tRow['tugas_mandiri'] }}</span>
+                                                    @endif
+                                                    @if ((int) ($tRow['dibatalkan'] ?? 0) > 0)
+                                                        <span class="badge badge-danger">Batal: {{ (int) $tRow['dibatalkan'] }}</span>
                                                     @endif
                                                 </div>
                                             </td>
@@ -1027,14 +1048,12 @@
                                                         Tepat Waktu ({{ (int) $tRow['tepat_waktu'] }}x)
                                                     </span>
                                                 @endif
-                                            </td>
-                                            <td style="font-size: 0.74rem; color: #475569;">
                                                 @if ($ketList !== [])
-                                                    @foreach ($ketList as $ketItem)
-                                                        <div>&bull; {{ $ketItem }}</div>
-                                                    @endforeach
-                                                @else
-                                                    <span style="color: #94a3b8;">&mdash;</span>
+                                                    <div style="font-size: 0.72rem; color: #475569; margin-top: 0.25rem;">
+                                                        @foreach ($ketList as $ketItem)
+                                                            <div>&bull; {{ $ketItem }}</div>
+                                                        @endforeach
+                                                    </div>
                                                 @endif
                                             </td>
                                         </tr>

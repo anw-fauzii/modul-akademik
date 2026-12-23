@@ -631,6 +631,119 @@
             .jp-status-pill-btn:hover {
                 transform: translateY(-1px);
             }
+
+            .jp-tabs-wrap {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: space-between;
+                gap: 0.75rem;
+                margin-bottom: 1rem;
+            }
+
+            .jp-tabs-bar {
+                display: inline-flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 0.35rem;
+                padding: 0.32rem;
+                background: #e2e8f0;
+                border-radius: 12px;
+            }
+
+            .jp-tab-btn {
+                display: inline-flex;
+                align-items: center;
+                gap: 0.45rem;
+                padding: 0.5rem 1rem;
+                border-radius: 9px;
+                border: none;
+                background: transparent;
+                font-size: 0.82rem;
+                font-weight: 700;
+                color: #475569;
+                cursor: pointer;
+                transition: all 0.15s ease;
+            }
+
+            .jp-tab-btn:hover {
+                color: #0f172a;
+                background: rgba(255, 255, 255, 0.55);
+            }
+
+            .jp-tab-btn.is-active {
+                background: #ffffff;
+                color: #ea580c;
+                box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+            }
+
+            .jp-tab-count {
+                display: inline-flex;
+                align-items: center;
+                padding: 0.12rem 0.5rem;
+                border-radius: 999px;
+                font-size: 0.7rem;
+                font-weight: 700;
+                background: #cbd5e1;
+                color: #334155;
+            }
+
+            .jp-tab-btn.is-active .jp-tab-count {
+                background: #fff7ed;
+                color: #c2410c;
+            }
+
+            .jp-tab-pane.is-hidden {
+                display: none !important;
+            }
+
+            .jp-workload-kpis {
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 0.75rem;
+                margin-bottom: 1rem;
+            }
+
+            @media (min-width: 768px) {
+                .jp-workload-kpis {
+                    grid-template-columns: repeat(5, minmax(0, 1fr));
+                }
+            }
+
+            .jp-workload-kpi {
+                background: #ffffff;
+                border: 1px solid #e2e8f0;
+                border-radius: 14px;
+                padding: 0.85rem 1rem;
+                box-shadow: 0 2px 8px -4px rgba(15, 23, 42, 0.06);
+            }
+
+            .jp-workload-kpi-label {
+                font-size: 0.68rem;
+                font-weight: 700;
+                text-transform: uppercase;
+                letter-spacing: 0.04em;
+                color: #64748b;
+            }
+
+            .jp-workload-kpi-val {
+                margin-top: 0.2rem;
+                font-size: 1.35rem;
+                font-weight: 800;
+                color: #0f172a;
+                line-height: 1.2;
+            }
+
+            @media (max-width: 575.98px) {
+                .jp-tabs-bar {
+                    width: 100%;
+                }
+
+                .jp-tab-btn {
+                    flex: 1 1 auto;
+                    justify-content: center;
+                }
+            }
         </style>
     @endpush
 
@@ -676,6 +789,9 @@
         }
 
         $selectedHari = trim((string) ($filters['hari'] ?? ''));
+        $rawTab = $tab ?? (function_exists('request') ? request()->query('tab') : null);
+        $activeTab = $rawTab === 'rekap' ? 'rekap' : 'jadwal';
+
         $hasActiveFilter = (($filters['unit'] ?? '') !== '')
             || (($filters['kelas_id'] ?? '') !== '')
             || ($selectedHari !== '')
@@ -688,7 +804,20 @@
             'kelas_id' => $filters['kelas_id'] ?? '',
             'status' => ($filters['status'] ?? 'all') !== 'all' ? $filters['status'] : '',
             'search' => $filters['search'] ?? '',
+            'tab' => $activeTab === 'rekap' ? 'rekap' : null,
         ]);
+
+        $workloadData = $teacherWorkload ?? \App\Services\Admin\Pelajaran\JadwalPelajaranService::summarizeTeacherWorkload($jadwalPelajaran);
+        $workloadRows = $workloadData['rows'] ?? collect();
+        $workloadTotals = $workloadData['totals'] ?? ['guru' => 0, 'mengajar' => 0, 'jp' => 0, 'kelas' => 0, 'hari' => 0];
+        $workloadExportParams = \App\Support\Sqid::encodeQueryParams(array_filter([
+            'tahun_ajaran_id' => $filters['tahun_ajaran_id'] ?? null,
+            'unit' => ($filters['unit'] ?? '') !== '' ? $filters['unit'] : null,
+            'kelas_id' => ($filters['kelas_id'] ?? '') !== '' ? $filters['kelas_id'] : null,
+            'hari' => $selectedHari !== '' ? $selectedHari : null,
+            'status' => ($filters['status'] ?? 'all') !== 'all' ? $filters['status'] : null,
+            'search' => ($filters['search'] ?? '') !== '' ? $filters['search'] : null,
+        ], static fn ($v) => $v !== null && $v !== ''));
 
         $createParams = \App\Support\Sqid::encodeQueryParams(array_filter([
             'tahun_ajaran_id' => ($filters['tahun_ajaran_id'] ?? 'all') !== 'all' ? $filters['tahun_ajaran_id'] : null,
@@ -770,6 +899,7 @@
         <!-- FILTER BAR -->
         <div class="jp-filter-bar">
             <form method="GET" action="{{ route('jadwal-pelajaran.index') }}" id="jadwalFilterForm" class="jp-filter-grid">
+                <input type="hidden" name="tab" id="jpActiveTabInput" value="{{ $activeTab }}">
                 <div>
                     <label for="filter_tahun_ajaran" class="filter-label">Tahun Ajaran</label>
                     <select name="tahun_ajaran_id" id="filter_tahun_ajaran" class="filter-control js-filter-reset-kelas">
@@ -841,7 +971,8 @@
                             <i class="fa fa-search"></i>
                         </button>
                         @if ($hasActiveFilter)
-                            <a href="{{ route('jadwal-pelajaran.index', \App\Support\Sqid::encodeQueryParams(['tahun_ajaran_id' => $filters['tahun_ajaran_id'] ?? 'all'])) }}"
+                            <a href="{{ route('jadwal-pelajaran.index', \App\Support\Sqid::encodeQueryParams(array_filter(['tahun_ajaran_id' => $filters['tahun_ajaran_id'] ?? 'all', 'tab' => $activeTab === 'rekap' ? 'rekap' : null]))) }}"
+                                id="jpResetFilterBtn"
                                 class="filter-btn filter-btn-secondary filter-btn-icon" title="Reset Filter">
                                 <i class="fa fa-undo"></i>
                             </a>
@@ -850,6 +981,38 @@
                 </div>
             </form>
         </div>
+
+        <!-- TAB SWITCHER -->
+        <div class="jp-tabs-wrap">
+            <div class="jp-tabs-bar" role="tablist" aria-label="Tampilan Jadwal Pelajaran">
+                <button type="button"
+                    role="tab"
+                    id="jpTabBtnJadwal"
+                    data-jp-tab="jadwal"
+                    aria-controls="jpPaneJadwal"
+                    aria-selected="{{ $activeTab === 'jadwal' ? 'true' : 'false' }}"
+                    class="jp-tab-btn {{ $activeTab === 'jadwal' ? 'is-active' : '' }}">
+                    <i class="fa fa-calendar-alt"></i>
+                    <span>Jadwal &amp; Daftar Slot</span>
+                    <span class="jp-tab-count">{{ $jadwalPelajaran->count() }} Slot</span>
+                </button>
+                <button type="button"
+                    role="tab"
+                    id="jpTabBtnRekap"
+                    data-jp-tab="rekap"
+                    aria-controls="jpPaneRekap"
+                    aria-selected="{{ $activeTab === 'rekap' ? 'true' : 'false' }}"
+                    class="jp-tab-btn {{ $activeTab === 'rekap' ? 'is-active' : '' }}">
+                    <i class="fa fa-chalkboard-teacher"></i>
+                    <span>Rekap Beban Mengajar Guru</span>
+                    <span class="jp-tab-count">{{ (int) ($workloadTotals['guru'] ?? 0) }} Guru &bull; {{ (int) ($workloadTotals['jp'] ?? 0) }} JP</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- TAB 1: JADWAL & DAFTAR SLOT -->
+        <div id="jpPaneJadwal" role="tabpanel" aria-labelledby="jpTabBtnJadwal"
+            class="jp-tab-pane {{ $activeTab !== 'jadwal' ? 'is-hidden' : '' }}">
 
         @if ($selectedKelas && $weeklyMatrix)
             <!-- MATRIKS JADWAL MINGGUAN PER KELAS -->
@@ -1195,12 +1358,221 @@
                 </div>
             </div>
         </div>
+        </div>
+
+        <!-- TAB 2: REKAP BEBAN MENGAJAR GURU -->
+        <div id="jpPaneRekap" role="tabpanel" aria-labelledby="jpTabBtnRekap"
+            class="jp-tab-pane {{ $activeTab !== 'rekap' ? 'is-hidden' : '' }}">
+            <div class="jp-workload-kpis">
+                <div class="jp-workload-kpi">
+                    <div class="jp-workload-kpi-label">Total Guru</div>
+                    <div class="jp-workload-kpi-val">{{ (int) ($workloadTotals['guru'] ?? 0) }}</div>
+                </div>
+                <div class="jp-workload-kpi">
+                    <div class="jp-workload-kpi-label">Total Mengajar</div>
+                    <div class="jp-workload-kpi-val" style="color: #047857;">{{ (int) ($workloadTotals['mengajar'] ?? 0) }} <span class="small font-weight-normal text-muted">sesi</span></div>
+                </div>
+                <div class="jp-workload-kpi">
+                    <div class="jp-workload-kpi-label">Total JP / Minggu</div>
+                    <div class="jp-workload-kpi-val" style="color: #c2410c;">{{ (int) ($workloadTotals['jp'] ?? 0) }} <span class="small font-weight-normal text-muted">JP</span></div>
+                </div>
+                <div class="jp-workload-kpi">
+                    <div class="jp-workload-kpi-label">Cakupan Kelas</div>
+                    <div class="jp-workload-kpi-val" style="color: #0284c7;">{{ (int) ($workloadTotals['kelas'] ?? 0) }}</div>
+                </div>
+                <div class="jp-workload-kpi">
+                    <div class="jp-workload-kpi-label">Hari Aktif</div>
+                    <div class="jp-workload-kpi-val">{{ (int) ($workloadTotals['hari'] ?? 0) }}</div>
+                </div>
+            </div>
+
+            <div class="main-card card mb-3 border-0 shadow-sm" style="border-radius: 18px !important;">
+                <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center"
+                    style="border-bottom: 1px solid #f1f5f9; gap: 0.75rem;">
+                    <div class="d-flex align-items-center" style="gap: 0.75rem;">
+                        <span class="d-inline-flex align-items-center justify-content-center"
+                            style="width: 36px; height: 36px; border-radius: 10px; background: #fff7ed; color: #ea580c;">
+                            <i class="fa fa-chalkboard-teacher"></i>
+                        </span>
+                        <div>
+                            <h6 class="m-0 font-weight-bold" style="color: #0f172a;">Rekap Beban Mengajar Guru (Per Minggu)</h6>
+                            <div class="small text-muted">
+                                Hanya menghitung jam mengajar aktif dari jadwal reguler (tanpa asistensi/tambahan) &bull;
+                                <strong>{{ (int) ($workloadTotals['guru'] ?? 0) }}</strong> Guru &bull;
+                                <strong>{{ (int) ($workloadTotals['mengajar'] ?? 0) }}</strong> Mengajar &bull;
+                                <strong style="color: #c2410c;">{{ (int) ($workloadTotals['jp'] ?? 0) }}</strong> JP/Minggu
+                            </div>
+                        </div>
+                    </div>
+                    <div class="d-flex flex-wrap align-items-center" style="gap: 0.5rem;">
+                        <a href="{{ route('jadwal-pelajaran.export-guru-pdf', $workloadExportParams) }}"
+                            target="_blank" rel="noopener"
+                            class="btn btn-sm font-weight-bold px-3"
+                            style="border-radius: 10px; background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca;">
+                            <i class="fa fa-file-pdf mr-1"></i> Cetak PDF
+                        </a>
+                        <a href="{{ route('jadwal-pelajaran.export-guru-excel', $workloadExportParams) }}"
+                            class="btn btn-sm font-weight-bold px-3"
+                            style="border-radius: 10px; background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0;">
+                            <i class="fa fa-file-excel mr-1"></i> Export Excel
+                        </a>
+                    </div>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive" style="max-height: 580px; overflow-y: auto;">
+                        <table class="table table-sm table-hover mb-0" style="font-size: 0.85rem;">
+                            <thead style="position: sticky; top: 0; z-index: 2;">
+                                <tr style="background: #1e4b85; color: #ffffff;">
+                                    <th rowspan="2" class="text-center align-middle" style="width: 52px; border-color: #2c5d99;">No</th>
+                                    <th rowspan="2" class="align-middle" style="min-width: 240px; border-color: #2c5d99;">Guru</th>
+                                    <th colspan="4" class="text-center py-2" style="border-color: #2c5d99;">Jumlah</th>
+                                </tr>
+                                <tr style="background: #163d6e; color: #e2e8f0; font-size: 0.78rem;">
+                                    <th class="text-center py-1" style="width: 110px; border-color: #2c5d99;">Mengajar</th>
+                                    <th class="text-center py-1" style="width: 100px; border-color: #2c5d99;">JP</th>
+                                    <th class="text-center py-1" style="min-width: 160px; border-color: #2c5d99;">Kelas</th>
+                                    <th class="text-center py-1" style="min-width: 170px; border-color: #2c5d99;">Hari</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @forelse ($workloadRows as $idx => $tRow)
+                                    @php
+                                        $shortDays = array_map(
+                                            static fn (string $d): string => \Illuminate\Support\Str::limit($d, 3, ''),
+                                            $tRow['hari_names'] ?? []
+                                        );
+                                    @endphp
+                                    <tr>
+                                        <td class="text-center align-middle text-muted font-weight-bold">{{ $idx + 1 }}</td>
+                                        <td class="align-middle">
+                                            <div class="font-weight-bold" style="color: #0f172a;">{{ $tRow['nama_guru'] }}</div>
+                                            <div class="small text-muted" style="font-size: 0.74rem;">{{ $tRow['nipy'] }}</div>
+                                        </td>
+                                        <td class="text-center align-middle font-weight-bold" style="color: #0f172a;">
+                                            {{ (int) $tRow['mengajar_count'] }}
+                                        </td>
+                                        <td class="text-center align-middle font-weight-bold" style="color: #c2410c;">
+                                            {{ (int) $tRow['jp_count'] }}
+                                        </td>
+                                        <td class="text-center align-middle">
+                                            <span class="font-weight-bold" style="color: #0f172a;">{{ (int) $tRow['kelas_count'] }}</span>
+                                            @if (! empty($tRow['kelas_names']))
+                                                <div class="text-muted" style="font-size: 0.72rem; line-height: 1.25;">
+                                                    {{ implode(', ', $tRow['kelas_names']) }}
+                                                </div>
+                                            @endif
+                                        </td>
+                                        <td class="text-center align-middle">
+                                            <span class="font-weight-bold" style="color: #0f172a;">{{ (int) $tRow['hari_count'] }}</span>
+                                            @if (! empty($shortDays))
+                                                <div class="text-muted" style="font-size: 0.72rem; line-height: 1.25;">
+                                                    {{ implode(', ', $shortDays) }}
+                                                </div>
+                                            @endif
+                                        </td>
+                                    </tr>
+                                @empty
+                                    <tr>
+                                        <td colspan="6" class="text-center py-4 text-muted">
+                                            Belum ada slot jadwal aktif yang memiliki guru pada filter saat ini.
+                                        </td>
+                                    </tr>
+                                @endforelse
+                            </tbody>
+                            @if (count($workloadRows) > 0)
+                                <tfoot>
+                                    <tr style="background: #f8fafc; border-top: 2px solid #cbd5e1;">
+                                        <td colspan="2" class="text-right font-weight-bold py-2" style="color: #0f172a;">
+                                            Total Keseluruhan ({{ (int) ($workloadTotals['guru'] ?? 0) }} Guru)
+                                        </td>
+                                        <td class="text-center font-weight-bold py-2" style="color: #0f172a;">{{ (int) ($workloadTotals['mengajar'] ?? 0) }}</td>
+                                        <td class="text-center font-weight-bold py-2" style="color: #c2410c;">{{ (int) ($workloadTotals['jp'] ?? 0) }}</td>
+                                        <td class="text-center font-weight-bold py-2" style="color: #0f172a;">{{ (int) ($workloadTotals['kelas'] ?? 0) }}</td>
+                                        <td class="text-center font-weight-bold py-2" style="color: #0f172a;">{{ (int) ($workloadTotals['hari'] ?? 0) }}</td>
+                                    </tr>
+                                </tfoot>
+                            @endif
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
 @endsection
 
 @push('js')
     <script>
         document.addEventListener('DOMContentLoaded', function () {
+            const tabButtons = document.querySelectorAll('.jp-tab-btn[data-jp-tab]');
+            const paneJadwal = document.getElementById('jpPaneJadwal');
+            const paneRekap = document.getElementById('jpPaneRekap');
+            const activeTabInput = document.getElementById('jpActiveTabInput');
+
+            function syncLinksTabParam(tabKey) {
+                document.querySelectorAll('.jp-day-pill, #jpResetFilterBtn').forEach(function (linkEl) {
+                    if (!linkEl.href) {
+                        return;
+                    }
+                    try {
+                        const url = new URL(linkEl.href, window.location.origin);
+                        if (tabKey === 'rekap') {
+                            url.searchParams.set('tab', 'rekap');
+                        } else {
+                            url.searchParams.delete('tab');
+                        }
+                        linkEl.href = url.toString();
+                    } catch (e) {
+                        // abaikan jika URL tidak valid
+                    }
+                });
+            }
+
+            function activateTab(tabKey) {
+                const targetTab = tabKey === 'rekap' ? 'rekap' : 'jadwal';
+
+                tabButtons.forEach(function (btn) {
+                    const isMatch = btn.getAttribute('data-jp-tab') === targetTab;
+                    btn.classList.toggle('is-active', isMatch);
+                    btn.setAttribute('aria-selected', isMatch ? 'true' : 'false');
+                });
+
+                if (paneJadwal) {
+                    paneJadwal.classList.toggle('is-hidden', targetTab !== 'jadwal');
+                }
+                if (paneRekap) {
+                    paneRekap.classList.toggle('is-hidden', targetTab !== 'rekap');
+                }
+                if (activeTabInput) {
+                    activeTabInput.value = targetTab;
+                }
+
+                syncLinksTabParam(targetTab);
+
+                if (window.history && window.history.replaceState) {
+                    try {
+                        const currentUrl = new URL(window.location.href);
+                        if (targetTab === 'rekap') {
+                            currentUrl.searchParams.set('tab', 'rekap');
+                        } else {
+                            currentUrl.searchParams.delete('tab');
+                        }
+                        window.history.replaceState(null, '', currentUrl.toString());
+                    } catch (e) {
+                        // abaikan
+                    }
+                }
+
+                if (targetTab === 'jadwal' && window.jQuery && window.jQuery.fn && window.jQuery.fn.dataTable) {
+                    window.jQuery.fn.dataTable.tables({ visible: true, api: true }).columns.adjust();
+                }
+            }
+
+            tabButtons.forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    activateTab(btn.getAttribute('data-jp-tab') || 'jadwal');
+                });
+            });
+
             const filterForm = document.getElementById('jadwalFilterForm');
             if (!filterForm) {
                 return;

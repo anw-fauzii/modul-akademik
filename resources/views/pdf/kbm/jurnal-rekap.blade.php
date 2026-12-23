@@ -91,22 +91,22 @@
 
     <!-- 1. REKAP PELAKSANAAN & KETERLAMBATAN GURU -->
     <div style="font-size: 8.4pt; font-weight: bold; color: #0f172a; margin: 6px 0 4px 0;">
-        1. Rekap Pelaksanaan Mengajar &amp; Keterlambatan Guru
+        1. Rekap Realisasi Mengajar &amp; Keterlambatan Guru (Tanpa Tugas Mandiri / Dibatalkan pada JP)
     </div>
     <table class="pr-table" style="margin-bottom: 10px;">
         <thead>
             <tr>
                 <th style="width: 24px;">No</th>
                 <th style="width: 170px;">Nama Guru Pengajar</th>
-                <th>Kelas Diajar</th>
-                <th style="width: 36px;">Sesi</th>
+                <th style="width: 48px;">Mengajar</th>
                 <th style="width: 34px;">JP</th>
-                <th style="width: 44px;">Normal</th>
-                <th style="width: 36px;">Inval</th>
-                <th style="width: 40px;">Tugas</th>
-                <th style="width: 52px;">Tepat Wkt</th>
-                <th style="width: 52px;">Telat (x)</th>
-                <th style="width: 48px;">Telat (m)</th>
+                <th style="width: 90px;">Kelas</th>
+                <th style="width: 34px;">Hari</th>
+                <th style="width: 38px;">Tugas</th>
+                <th style="width: 38px;">Batal</th>
+                <th style="width: 48px;">Tepat Wkt</th>
+                <th style="width: 44px;">Telat (x)</th>
+                <th style="width: 44px;">Telat (m)</th>
                 <th>Keterangan Keterlambatan Guru</th>
             </tr>
         </thead>
@@ -114,21 +114,39 @@
             @forelse ($teacherRows as $tRow)
                 @php
                     $ketTelatList = $tRow['keterangan_telat_list'] ?? [];
+                    $mengajarSesi = (int) ($tRow['mengajar_sesi'] ?? $tRow['total_sesi'] ?? 0);
+                    $mengajarJp = (int) ($tRow['mengajar_jp'] ?? $tRow['total_jp'] ?? 0);
+                    $kelasCount = (int) ($tRow['kelas_count'] ?? count($tRow['kelas_list'] ?? []));
+                    $hariCount = (int) ($tRow['hari_count'] ?? 0);
+                    $kelasListStr = implode(', ', $tRow['kelas_list'] ?? []);
                 @endphp
                 <tr>
                     <td class="text-center">{{ $loop->iteration }}</td>
-                    <td class="font-bold">{{ $tRow['nama_guru'] }}</td>
-                    <td>{{ implode(', ', $tRow['kelas_list'] ?? []) ?: '-' }}</td>
-                    <td class="text-center font-bold">{{ (int) $tRow['total_sesi'] }}</td>
-                    <td class="text-center">{{ (int) $tRow['total_jp'] }}</td>
-                    <td class="text-center">{{ (int) $tRow['terlaksana'] }}</td>
-                    <td class="text-center">{{ (int) $tRow['inval'] }}</td>
-                    <td class="text-center">{{ (int) $tRow['tugas_mandiri'] }}</td>
-                    <td class="text-center pr-text-ok">{{ (int) $tRow['tepat_waktu'] }}</td>
-                    <td class="text-center {{ (int) $tRow['terlambat_count'] > 0 ? 'pr-text-danger font-bold' : '' }}">
-                        {{ (int) $tRow['terlambat_count'] }}
+                    <td>
+                        <div class="font-bold">{{ $tRow['nama_guru'] }}</div>
+                        <div class="muted" style="font-size: 7px;">{{ $tRow['nipy'] ?? '-' }}</div>
                     </td>
-                    <td class="text-center">{{ (int) $tRow['total_telat_menit'] }}</td>
+                    <td class="text-center font-bold">
+                        {{ $mengajarSesi }}
+                        @if ((int) ($tRow['inval'] ?? 0) > 0)
+                            <div class="muted" style="font-size: 6.5px; font-weight: normal;">Inval: {{ (int) $tRow['inval'] }}</div>
+                        @endif
+                    </td>
+                    <td class="text-center font-bold">{{ $mengajarJp }}</td>
+                    <td class="text-center">
+                        <span class="font-bold">{{ $kelasCount }}</span>
+                        @if ($kelasListStr !== '')
+                            <div class="muted" style="font-size: 6.5px;">{{ $kelasListStr }}</div>
+                        @endif
+                    </td>
+                    <td class="text-center font-bold">{{ $hariCount }}</td>
+                    <td class="text-center">{{ (int) ($tRow['tugas_mandiri'] ?? 0) }}</td>
+                    <td class="text-center">{{ (int) ($tRow['dibatalkan'] ?? 0) }}</td>
+                    <td class="text-center pr-text-ok">{{ (int) ($tRow['tepat_waktu'] ?? 0) }}</td>
+                    <td class="text-center {{ (int) ($tRow['terlambat_count'] ?? 0) > 0 ? 'pr-text-danger font-bold' : '' }}">
+                        {{ (int) ($tRow['terlambat_count'] ?? 0) }}
+                    </td>
+                    <td class="text-center">{{ (int) ($tRow['total_telat_menit'] ?? 0) }}</td>
                     <td>{{ $ketTelatList !== [] ? implode(' | ', $ketTelatList) : '-' }}</td>
                 </tr>
             @empty

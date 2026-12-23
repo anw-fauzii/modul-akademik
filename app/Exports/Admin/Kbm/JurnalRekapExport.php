@@ -54,38 +54,74 @@ class JurnalRekapExport implements Export, WithMultipleSheets, WithStrictNullCom
 
         // Sheet 1: Rekap Pelaksanaan & Keterlambatan Guru
         $teacherFormatted = [];
+        $sumMengajarSesi = 0;
+        $sumMengajarJp = 0;
+        $sumTerlaksana = 0;
+        $sumInval = 0;
+        $sumTugas = 0;
+        $sumBatal = 0;
+        $sumTepat = 0;
+        $sumTelatCount = 0;
+        $sumTelatMenit = 0;
+
         foreach ($teacherRows as $idx => $tRow) {
             $ketList = $tRow['keterangan_telat_list'] ?? [];
+            $mengajarSesi = (int) ($tRow['mengajar_sesi'] ?? $tRow['total_sesi'] ?? 0);
+            $mengajarJp = (int) ($tRow['mengajar_jp'] ?? $tRow['total_jp'] ?? 0);
+            $kelasCount = (int) ($tRow['kelas_count'] ?? count($tRow['kelas_list'] ?? []));
+            $hariCount = (int) ($tRow['hari_count'] ?? 0);
+            $terlaksana = (int) ($tRow['terlaksana'] ?? 0);
+            $inval = (int) ($tRow['inval'] ?? 0);
+            $tugas = (int) ($tRow['tugas_mandiri'] ?? 0);
+            $batal = (int) ($tRow['dibatalkan'] ?? 0);
+            $tepat = (int) ($tRow['tepat_waktu'] ?? 0);
+            $telatCount = (int) ($tRow['terlambat_count'] ?? 0);
+            $telatMenit = (int) ($tRow['total_telat_menit'] ?? 0);
+
+            $sumMengajarSesi += $mengajarSesi;
+            $sumMengajarJp += $mengajarJp;
+            $sumTerlaksana += $terlaksana;
+            $sumInval += $inval;
+            $sumTugas += $tugas;
+            $sumBatal += $batal;
+            $sumTepat += $tepat;
+            $sumTelatCount += $telatCount;
+            $sumTelatMenit += $telatMenit;
+
             $teacherFormatted[] = [
                 $idx + 1,
                 (string) ($tRow['nipy'] ?? '-'),
                 (string) ($tRow['nama_guru'] ?? '-'),
+                $mengajarSesi,
+                $mengajarJp,
+                $kelasCount,
+                $hariCount,
                 implode(', ', $tRow['kelas_list'] ?? []) ?: '-',
-                (int) ($tRow['total_sesi'] ?? 0),
-                (int) ($tRow['total_jp'] ?? 0),
-                (int) ($tRow['terlaksana'] ?? 0),
-                (int) ($tRow['inval'] ?? 0),
-                (int) ($tRow['tugas_mandiri'] ?? 0),
-                (int) ($tRow['dibatalkan'] ?? 0),
-                (int) ($tRow['tepat_waktu'] ?? 0),
-                (int) ($tRow['terlambat_count'] ?? 0),
-                (int) ($tRow['total_telat_menit'] ?? 0),
+                $terlaksana,
+                $inval,
+                $tugas,
+                $batal,
+                $tepat,
+                $telatCount,
+                $telatMenit,
                 $ketList !== [] ? implode(' | ', $ketList) : '-',
             ];
         }
 
         $sheets[] = new PresensiSummaryTableSheet(
             sheetTitle: 'Rekap Guru',
-            headingTitle: 'REKAP SEMESTER JURNAL KBM (SD) - PELAKSANAAN & KETERLAMBATAN GURU',
+            headingTitle: 'REKAP SEMESTER JURNAL KBM (SD) - REALISASI MENGAJAR & KETERLAMBATAN GURU',
             metaRows: $commonMeta,
             headers: [
                 'No',
                 'NIPY',
                 'Nama Guru',
+                'Mengajar (Sesi)',
+                'JP',
+                'Kelas',
+                'Hari',
                 'Kelas Diajar',
-                'Total Sesi',
-                'Total JP',
-                'Terlaksana',
+                'Normal',
                 'Inval',
                 'Tugas Mandiri',
                 'Dibatalkan',
@@ -99,16 +135,18 @@ class JurnalRekapExport implements Export, WithMultipleSheets, WithStrictNullCom
                 'Total Keseluruhan',
                 '',
                 count($teacherFormatted).' Guru',
+                $sumMengajarSesi,
+                $sumMengajarJp,
                 '',
-                (int) ($totals['sesi'] ?? 0),
-                (int) ($totals['jp'] ?? 0),
-                (int) ($summary['terlaksana'] ?? 0),
-                (int) ($summary['inval'] ?? 0),
-                (int) ($summary['tugas_mandiri'] ?? 0),
-                max(0, (int) ($totals['sesi'] ?? 0) - (int) ($summary['terlaksana'] ?? 0) - (int) ($summary['inval'] ?? 0) - (int) ($summary['tugas_mandiri'] ?? 0)),
-                max(0, (int) ($totals['sesi'] ?? 0) - (int) ($summary['guru_terlambat'] ?? 0)),
-                (int) ($summary['guru_terlambat'] ?? 0),
-                (int) ($summary['total_telat_menit'] ?? 0),
+                '',
+                '-',
+                $sumTerlaksana,
+                $sumInval,
+                $sumTugas,
+                $sumBatal,
+                $sumTepat,
+                $sumTelatCount,
+                $sumTelatMenit,
                 '',
             ],
             emptyMessage: 'Belum ada data pelaksanaan guru pada periode ini.',
@@ -295,4 +333,3 @@ class JurnalRekapExport implements Export, WithMultipleSheets, WithStrictNullCom
         return $sheets;
     }
 }
-
